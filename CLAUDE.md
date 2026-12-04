@@ -77,6 +77,9 @@ Passwords are hard for this audience to remember and type, so the app has none.
 ## Planned production stack
 
 - **Server:** a DigitalOcean droplet running Nginx, uWSGI (Python) and MariaDB, matching the owner's existing "blog" server. Certificates from Certbot.
+  - Size (decided 2026-12-04): Ubuntu 24.04 LTS, 1 vCPU, 2 GB RAM, 30 GB NVMe, about $0.028/hr ($20.45/month). Memory matters more than CPU at this scale. Resize up if needed; CPU and RAM can grow later, but the disk can't shrink.
+  - Fitting in 2 GB: run OSRM with `osrm-routed --mmap`, so the Arizona map is read from disk rather than held in RAM. Keep the MariaDB buffer pool small (about 256 MB). Add a 2 GB swap file as a safety net. Production and staging share the box.
+  - Backups: DO weekly droplet backups, keeping 4 weeks, at $0.04/GiB-month of retained data (about $1 to $2/month at under 10 GB used). Nightly encrypted `mysqldump`s are only a few MB each, so they can go to the club's Google Drive at no cost. Restore-test both.
 - **Framework:** leaning toward Django for its migrations, sessions, CSRF protection and admin. Flask is acceptable if it matches the owner's existing stack. Not yet decided.
 - **DNS:** a subdomain of azavclub.com. The domain is registered at GoDaddy, and the subdomain is either delegated to DigitalOcean DNS with NS records or pointed at the droplet with a single A record.
 - **Hardening:**
@@ -96,6 +99,13 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Publish the Google Cloud app as "In production"; tokens for apps left in "Testing" expire every 7 days.
   - A Gmail password change revokes the token. The officer screen should show a clear "Club email is disconnected" state.
   - Put sending behind one small interface, so switching to Postmark or SES is only a config change.
+
+- **Audit log of member-data access (a promise in the SC proposal, so it's required):**
+  - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: approximate location (city and region, derived from the IP address and stored at the time of access, since geolocation data changes), the IP address itself, app, device or browser, and the passkey or sign-in session used. Officers see the location first; the IP is there for incidents.
+  - Append-only. The app's database user gets INSERT and SELECT on the audit table, never UPDATE or DELETE.
+  - Hash-chain each entry to the previous one, so any later tampering is detectable. Copy the log off the droplet nightly with the backups.
+  - Give officers a simple quarterly review screen in the SC app.
+- **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
 
 - **Wallet passes (club card):**
   - Google Wallet: a Generic pass saved through a signed "Save to Google Wallet" JWT link. Needs a free Google Wallet API issuer account, a service account, and Google's approval for publishing access. Update the pass object through the API when membership status changes.
