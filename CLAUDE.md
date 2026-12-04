@@ -13,16 +13,23 @@ Most members are older men, many with less-than-perfect eyesight, and many split
 ## Current state: the prototype
 
 - A single file, `index.html`, written in vanilla HTML, CSS and JS. There's no build step; open it in a browser.
-- Hash routing: `#join`, `#renew`, `#profile`, plus the sign-in screens `#link`, `#passkey`, `#signin` and `#officer`. `#renew`, `#profile` and `#officer` require sign-in. The prototype's fake `auth` state redirects to `#signin` when signed out.
+- Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey`, `#signin` and `#officer`. Everything except `#join` and the sign-in screens requires sign-in. The prototype's fake `auth` state redirects to `#signin` when signed out.
 - The sample data is realistic but fictional. The signed-in member is "Robert (Bob) Hennessey" with a Peoria, AZ winter address and a summer address elsewhere. The officer roster and link log are made up.
 - PayPal and the phone's fingerprint prompt are prototype stand-ins, shown as bottom sheets and clearly labelled as prototypes.
-- The **Prototype tour** card at the bottom of My Profile jumps to each sign-in screen.
+- The **Prototype tour** cards at the bottom of My Profile jump to each sign-in screen and switch Bob between membership states (current, renewing soon, in the 60-day grace period, lapsed).
+- The prototype's "today" is fixed at Dec 3, 2026 (`TODAY`) so sample dates stay consistent.
 - A copy is published as a private claude.ai artifact that the owner shares with two club members for review. Republish only `index.html` unless the assets change.
+
+### Privacy rules the screens must follow (agreed with the Steering Committee draft)
+- **Visitors (public Join page):** no names at all. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. Name a city only if 3 or more members live there; otherwise use a region.
+- **Candidates (paid, awaiting the welcome call):** unnamed counts by interest only. Their 12 months start on approval, not payment.
+- **Approved members:** name, picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city.
+- **Club card QR:** holds an opaque token only, never a name, number or address. Scanning another member's card shows what that member already shares; the scanner's notes are private to them.
 
 ### Layout rules
 - Mobile-first, single column only.
 - On wide screens, the app sits in a centered, framed column at most 600px wide. From 640px up, the frame has a fixed height, `main` is the scroller and the tab bar sits at the bottom of the frame. On phones the window scrolls and the tab bar is `position: fixed`.
-- A 68px bottom tab bar with three tabs (Join Club, Renew, My Profile). Each tab has an icon and a 14px bold label.
+- A 68px bottom tab bar with five tabs (Join, Renew, Members, My Card, Profile). Each tab has an icon and a 14px bold label. Keep labels to one short word or two so five fit at 360px.
 - `overflow-anchor: none` on `html`, `body` and `main` prevents scroll jumps when content expands. Keep it.
 - `[hidden] { display: none !important }` is global, because flex rules would otherwise override `hidden`.
 
@@ -89,6 +96,13 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Publish the Google Cloud app as "In production"; tokens for apps left in "Testing" expire every 7 days.
   - A Gmail password change revokes the token. The officer screen should show a clear "Club email is disconnected" state.
   - Put sending behind one small interface, so switching to Postmark or SES is only a config change.
+
+- **Wallet passes (club card):**
+  - Google Wallet: a Generic pass saved through a signed "Save to Google Wallet" JWT link. Needs a free Google Wallet API issuer account, a service account, and Google's approval for publishing access. Update the pass object through the API when membership status changes.
+  - Apple Wallet: **on hold** (2026-12-04). The SC is cost-conscious because the club's balance is falling, and $99/yr isn't justified yet. iPhone users get an "Add to Home Screen" tip on My Card instead. If it's revived: a `.pkpass` signed with a Pass Type ID certificate (Apple Developer Program, $99/yr), served as `application/vnd.apple.pkpass`. Implement the pass web service and push updates over APNs so the status refreshes after renewal.
+  - The barcode holds the same opaque card token as the in-app QR. Keep it stable per member and revocable, because wallets cache it.
+  - Use Google's official "Add to Google Wallet" badge.
+  - Wake lock (`navigator.wakeLock`) keeps the screen on while My Card is open. Web apps cannot set brightness; the wallet apps do.
 
 ## Repository rules
 

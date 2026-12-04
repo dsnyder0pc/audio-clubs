@@ -162,7 +162,7 @@ main {
   width: 100%; max-width: 600px;
   height: calc(68px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line-strong);
   box-shadow: 0 -6px 18px rgba(0,0,0,.18);
@@ -544,6 +544,89 @@ legend { padding: 0; }
 .center { text-align: center; }
 .divider { height: 1px; background: var(--line); border: 0; margin: 4px 0; }
 
+/* ============ NEW MEMBER: WHAT HAPPENS NEXT ============ */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.steps li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
+.steps li:first-child { border-top: 0; padding-top: 0; }
+.steps .mark {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line-strong); color: var(--text-2);
+}
+.steps .mark svg { width: 20px; height: 20px; }
+.steps li.done .mark { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.steps li.next .mark { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.steps b { display: block; font-size: 19px; }
+.steps p { color: var(--text-2); margin-top: 2px; }
+.counts { list-style: none; margin: 0; padding: 0; }
+.counts li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.counts li:first-child { border-top: 0; padding-top: 0; }
+.counts .n { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-line { color: var(--text-2); }
+
+/* ============ MEMBERS NEAR YOU / SHARING PREVIEW ============ */
+.finder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.finder-card { display: flex; flex-direction: column; gap: 12px; }
+.finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
+.finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
+.finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
+.finder-card .chips { margin-top: 0; }
+.chip.match { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.finder-card .fc-line { color: var(--text-2); }
+.finder-card .btn-row { gap: 10px; }
+.share-preview { border: 1px dashed var(--accent-line); border-radius: 18px; padding: 18px; background: var(--inset); }
+.share-preview .btn { pointer-events: none; }
+
+/* ============ MY CLUB CARD ============ */
+.club-card { align-items: center; }
+.club-card-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.club-card-head .brand-name { font-family: "Newsreader", serif; font-size: 24px; font-weight: 600; }
+.qr-frame { background: #fff; border-radius: 16px; padding: 16px; width: 252px; margin: 4px auto; }
+.qr-frame canvas { display: none !important; }
+.qr-frame img, .qr-frame svg { display: block; width: 220px; height: 220px; }
+.club-card-name { font-size: 30px; }
+.viewfinder {
+  width: 240px; height: 240px; margin: 4px auto; border-radius: 20px;
+  background: var(--inset); border: 2px dashed var(--accent-line);
+  display: grid; place-items: center; color: var(--text-2);
+}
+.viewfinder svg { width: 64px; height: 64px; }
+button.qr-frame { border: 0; cursor: zoom-in; font: inherit; -webkit-tap-highlight-color: transparent; }
+button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.qr-hint { color: var(--text-2); font-size: 16px; }
+
+/* Full-screen code: always black on white, whatever the display setting */
+.qr-full {
+  position: fixed; inset: 0; z-index: 70;
+  background: #fff; color: #111;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; cursor: zoom-out;
+}
+.qr-full[hidden] { display: none; }
+.qr-full canvas { display: none !important; }
+.qr-full img, .qr-full svg { display: block; width: min(86vw, 66vh); height: auto; }
+.qr-full-name { font-family: "Newsreader", serif; font-size: 30px; font-weight: 600; }
+.qr-full-hint { font-size: 18px; color: #444; }
+
+/* Wallet */
+.wallet-btn { background: #000; color: #fff; border-color: #000; }
+.wallet-btn svg { width: 24px; height: 24px; }
+.wallet-btn[disabled] { opacity: .7; cursor: default; }
+.pass {
+  background: #1A1D22; color: #F3EFE8; border-radius: 18px; padding: 18px;
+  display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+.pass-head { display: flex; align-items: center; gap: 10px; font-family: "Newsreader", serif; font-size: 22px; font-weight: 600; }
+.pass-head img { border-radius: 50%; }
+.pass-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 8px; }
+.pass-row span { color: #C2BBB0; font-size: 16px; }
+.pass-qr { background: #fff; border-radius: 12px; padding: 12px; width: 176px; margin: 6px auto 0; }
+.pass-qr canvas { display: none !important; }
+.pass-qr img, .pass-qr svg { display: block; width: 152px; height: 152px; }
+.pass-foot { text-align: center; color: #C2BBB0; font-size: 16px; }
+
 /* ============ SIGN-IN SCREENS ============ */
 .big-icon {
   width: 96px; height: 96px; border-radius: 50%;
@@ -604,6 +687,9 @@ legend { padding: 0; }
     <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5z"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="7.5" width="16.5" height="12" rx="2.5"/><path d="M16 13.5h2"/></symbol>
+    <symbol id="i-card"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M4 12h16"/></symbol>
   </defs>
 </svg>
 
@@ -662,16 +748,17 @@ legend { padding: 0; }
 
           <div class="card">
             <div class="card-head">
-              <h3>Members within ~30 minutes</h3>
+              <h3>Members near you</h3>
             </div>
-            <p class="muted" style="margin-bottom:10px">Near Peoria, AZ <span class="num">85383</span>. You'll see full names after you join.</p>
+            <p class="muted" style="margin-bottom:10px">Here's what a few of the members within about 30 minutes of you enjoy. You'll meet them at our gatherings.</p>
             <ul class="members">
-              <li><div class="avatar" aria-hidden="true">G</div><div class="who"><b>Gary M.</b><span class="num">Sun City West, 12 min away</span><span>Vintage Marantz, open-reel tape</span></div></li>
-              <li><div class="avatar" aria-hidden="true">D</div><div class="who"><b>Denise R.</b><span class="num">Glendale, 18 min away</span><span>Vinyl, tube amplification</span></div></li>
-              <li><div class="avatar" aria-hidden="true">A</div><div class="who"><b>Arturo V.</b><span class="num">Surprise, 21 min away</span><span>Room acoustics, DSP, measurement</span></div></li>
-              <li><div class="avatar" aria-hidden="true">P</div><div class="who"><b>Pat &amp; Lynn O.</b><span class="num">Litchfield Park, 27 min away</span><span>Home cinema, Dolby Atmos</span></div></li>
+              <li><div class="avatar" aria-hidden="true"><svg style="width:22px;height:22px"><use href="#i-people"/></svg></div><div class="who"><span>A member in Sun City West enjoys</span><b>Vintage Gear and Vinyl Collecting</b></div></li>
+              <li><div class="avatar" aria-hidden="true"><svg style="width:22px;height:22px"><use href="#i-people"/></svg></div><div class="who"><span>A member in Glendale enjoys</span><b>Vinyl Collecting and Tube Amplification</b></div></li>
+              <li><div class="avatar" aria-hidden="true"><svg style="width:22px;height:22px"><use href="#i-people"/></svg></div><div class="who"><span>A member in Surprise enjoys</span><b>Room Acoustics &amp; DSP and Lossless Streaming</b></div></li>
+              <li><div class="avatar" aria-hidden="true"><svg style="width:22px;height:22px"><use href="#i-people"/></svg></div><div class="who"><span>A couple in Litchfield Park enjoy</span><b>Home Cinema / Atmos</b></div></li>
+              <li><div class="avatar" aria-hidden="true"><svg style="width:22px;height:22px"><use href="#i-people"/></svg></div><div class="who"><span>A member in Peoria enjoys</span><b>DIY Audio and Headphones</b></div></li>
             </ul>
-            <p class="muted" style="margin-top:8px">+ <span class="num">23</span> more members in the West Valley</p>
+            <p class="muted" style="margin-top:8px">Plus <span class="num">22</span> more members across the West Valley.</p>
           </div>
 
           <figure class="photo">
@@ -803,9 +890,9 @@ legend { padding: 0; }
             <h3 style="margin:6px 0 14px" data-join-name>Margaret “Peggy” Ellison</h3>
             <div class="dues-line"><span>Annual membership</span><span class="amt">$45.00</span></div>
             <div class="dues-line"><span>Monthly gatherings &amp; shootouts</span><span class="amt">Included</span></div>
-            <div class="dues-line"><span>Member directory &amp; expert help</span><span class="amt">Included</span></div>
+            <div class="dues-line"><span>Expert help &amp; members near you</span><span class="amt">Included</span></div>
             <div class="dues-total"><span>Due today</span><span class="amt">$45.00</span></div>
-            <p class="muted num" style="margin-top:6px">Membership runs from Dec 3, 2026 to Dec 3, 2027</p>
+            <p class="muted" style="margin-top:6px">Your 12 months begin the day you're welcomed in as a full member, so the wait for your welcome call doesn't count against you.</p>
           </div>
 
           <div class="toggle-row" data-toggle-row>
@@ -824,12 +911,36 @@ legend { padding: 0; }
         </div>
 
         <!-- DONE -->
-        <div class="stack-lg center" data-step="4" hidden>
-          <div class="success-mark"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
-          <h1>Welcome to the club, <span data-join-first>Peggy</span>.</h1>
-          <p style="color:var(--text-2)">A confirmation is on its way to <b style="color:var(--text)" data-join-email>peggy.ellison@example.com</b>. Your first gathering is <b style="color:var(--text)" class="num">Saturday, Dec 12</b> in Tempe. We'll save you a seat.</p>
+        <div class="stack-lg" data-step="4" hidden>
+          <div class="stack center">
+            <div class="success-mark"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
+            <h1>Welcome aboard, <span data-join-first>Peggy</span>.</h1>
+            <p style="color:var(--text-2)">Your dues are paid. A receipt is on its way to <b style="color:var(--text)" data-join-email>peggy.ellison@example.com</b>.</p>
+          </div>
+
+          <div class="card stack">
+            <div class="section-title"><h2>What happens next</h2></div>
+            <ol class="steps">
+              <li class="done"><span class="mark"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Dues paid</b><p class="num">Today, Dec 3, 2026</p></div></li>
+              <li class="next"><span class="mark">2</span><div><b>A welcome call</b><p>Within a week, someone from our Steering Committee, usually the Vice President, will call you or meet you for coffee. You'll hear about the club and can ask anything you like.</p></div></li>
+              <li><span class="mark">3</span><div><b>Full membership</b><p>After that conversation, you're a full member. Your 12 months start that day.</p></div></li>
+            </ol>
+          </div>
+
+          <div class="card stack">
+            <div class="section-title"><h2>Until then</h2></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p>Your first could be the turntable cartridge shootout in Tempe on <span class="num">Saturday, Dec 12</span>. We'll save you a seat.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter starts arriving right away.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names after your welcome call. Every new member is welcomed the same way, and it protects you too.</p></div></div>
+          </div>
+
+          <div class="card stack">
+            <div class="section-title"><h2>People who share your interests</h2><p class="muted">Members within about 30 minutes of <span data-join-city>Peoria</span>.</p></div>
+            <ul class="counts" data-interest-counts></ul>
+            <p class="muted" data-counts-foot></p>
+          </div>
+
           <div class="btn-row">
-            <button class="btn btn-primary" type="button" data-goto="profile">View my profile</button>
             <button class="btn btn-secondary" type="button" data-restart>Start over (prototype)</button>
           </div>
         </div>
@@ -848,11 +959,13 @@ legend { padding: 0; }
         <div class="card walnut member-card">
           <p class="eyebrow">Member card</p>
           <h2 style="margin:6px 0 10px">Robert “Bob” Hennessey</h2>
-          <div class="row"><span class="k">Status</span><span class="v"><span class="badge due"><span class="led"></span>Active, renewal due soon</span></span></div>
-          <div class="row"><span class="k">Anniversary date</span><span class="v num">January 15, 2027</span><span class="muted num">43 days from today</span></div>
+          <div class="row"><span class="k">Status</span><span class="v" data-status-badge></span></div>
+          <div class="row"><span class="k">Renewal date</span><span class="v num" data-status-date>January 15, 2027</span><span class="muted num" data-status-when>43 days from today</span></div>
           <div class="row"><span class="k">Member since</span><span class="v num">2017</span></div>
           <div class="row"><span class="k">Member number</span><span class="v num">0412</span></div>
         </div>
+
+        <div class="notice" data-status-note hidden></div>
 
         <figure class="photo">
           <div class="frame"><img alt="Dimly lit home cinema with wood-paneled walls, sconces, deep sofas and a large projection screen" src="assets/home-cinema-placeholder.webp" style="object-position: 60% 55%" loading="lazy"></div>
@@ -869,10 +982,13 @@ legend { padding: 0; }
           </div>
         </div>
 
+        <div class="notice on" id="renew-done" hidden></div>
+
+        <div class="stack-lg" id="renew-pay">
         <div class="card walnut">
           <p class="eyebrow">Renewal</p>
           <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt">$45.00</span></div>
-          <div class="dues-line"><span>New term</span><span class="amt num">Jan 15, 2027 to Jan 15, 2028</span></div>
+          <div class="dues-line"><span>New term</span><span class="amt num" data-new-term>Jan 15, 2027 to Jan 15, 2028</span></div>
           <div class="dues-total"><span>Total</span><span class="amt">$45.00</span></div>
         </div>
 
@@ -888,6 +1004,7 @@ legend { padding: 0; }
           </button>
           <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
         </div>
+        </div>
       </div>
     </section>
 
@@ -899,6 +1016,13 @@ legend { padding: 0; }
         <div class="stack">
           <h1 id="profile-title">Hello, Bob</h1>
           <p style="color:var(--text-2)">Keep your details current so invitations and the newsletter reach you, wherever you're spending the season.</p>
+        </div>
+
+        <div class="card walnut stack" id="p-status">
+          <div class="section-title"><h3>Your membership</h3></div>
+          <div data-status-badge></div>
+          <p class="status-line" data-status-line></p>
+          <button class="btn btn-primary" type="button" data-goto="renew" data-status-cta>Renew now</button>
         </div>
 
         <figure class="photo">
@@ -919,6 +1043,38 @@ legend { padding: 0; }
             <textarea class="input" id="p-note" maxlength="280" rows="4">Restored Marantz 2270 into Klipsch Heresy IIs. Rega P6 for vinyl. Working on room treatment for a bright, tiled living room.</textarea>
             <p class="help num" id="p-note-count">0 / 280 characters</p>
           </div>
+        </div>
+
+        <div class="card stack" id="share-card">
+          <div class="section-title"><h3>What other members see</h3><p class="muted">Visitors, and new members waiting for their welcome call, never see your name.</p></div>
+          <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.</span></div>
+
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt" id="s-email-lbl"><b>Share my email address</b><span>So members near you can write to you.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-email-lbl" id="s-email"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt" id="s-phone-lbl"><b>Share my phone number</b><span>So members near you can call or text you.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-phone-lbl" id="s-phone"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt" id="s-avail-lbl"><b>Share when I'm usually free</b><span>Helps members suggest a time to get together.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-avail-lbl" id="s-avail"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+
+          <div class="stack" id="avail-fields" hidden>
+            <div class="field"><span class="label">Days</span><div class="pills" data-pills="days"></div><p class="pill-count" data-pill-count="days" hidden></p></div>
+            <div class="field"><span class="label">Times</span><div class="pills" data-pills="times"></div><p class="pill-count" data-pill-count="times" hidden></p></div>
+            <div class="field">
+              <label for="av-busy">Usually busy <span class="optional">(optional)</span></label>
+              <input class="input" id="av-busy" maxlength="60" placeholder="For example, Sunday mornings">
+            </div>
+            <p class="help" id="av-months"></p>
+          </div>
+
+          <hr class="divider">
+          <div class="section-title"><h3>Preview</h3><p class="muted">This is how you appear to a member who lives near you.</p></div>
+          <div class="share-preview" id="share-preview"></div>
         </div>
 
         <div class="btn-row">
@@ -943,6 +1099,16 @@ legend { padding: 0; }
             <button class="btn btn-secondary" type="button" data-tour="link">A member opens a renewal link</button>
             <button class="btn btn-secondary" type="button" data-tour="signin">The everyday sign-in screen</button>
             <button class="btn btn-secondary" type="button" data-tour="officer">An officer sends a sign-in link</button>
+          </div>
+        </div>
+
+        <div class="card stack tour-card">
+          <div class="section-title"><h3 id="tour-status-title">Prototype tour: membership status</h3><p class="muted">For reviewers only. Pick a point in Bob's membership year, then look at this page, the Renew tab and My Card.</p></div>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="tour-status-title" id="status-choice">
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-scenario="current"><span class="dot"></span><span><b>Current</b><span class="sub">Renewal date is months away</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-scenario="soon"><span class="dot"></span><span><b>Renewing soon</b><span class="sub">Renewal date is in the next 60 days</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-scenario="grace"><span class="dot"></span><span><b>Just lapsed</b><span class="sub">Within the 60-day grace period</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-scenario="lapsed"><span class="dot"></span><span><b>Lapsed</b><span class="sub">Past the grace period</span></span></button>
           </div>
         </div>
       </div>
@@ -1065,13 +1231,85 @@ legend { padding: 0; }
       </div>
     </section>
 
+    <!-- =========================================================
+         MEMBERS NEAR YOU (planned for March, after the A7 vote)
+    ========================================================== -->
+    <section class="view" id="view-members" aria-labelledby="members-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="members-title">Members near you</h1>
+          <p style="color:var(--text-2)">Members within about 30 minutes of your Peoria home. Drive times are rounded up to the next 5 minutes, and nobody's address is ever shown.</p>
+        </div>
+
+        <div class="card stack">
+          <div class="section-title"><h3>Show members who enjoy</h3><p class="muted">Tap any that interest you. With none picked, you'll see everyone nearby.</p></div>
+          <div class="pills" data-pills="finder"></div>
+          <p class="pill-count" data-pill-count="finder" hidden></p>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt" id="mf-az-lbl"><b>Only members in Arizona now</b><span>Hides members who are away for the season.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="mf-az-lbl" id="mf-az"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+        </div>
+
+        <p class="muted" id="mf-count" aria-live="polite"></p>
+        <ul class="finder-list" id="mf-list"></ul>
+
+        <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Other members see you here too. <a href="#profile" data-goto-share>See what they can see about you</a>.</span></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MY CLUB CARD (check-in at the door, and meeting members)
+    ========================================================== -->
+    <section class="view" id="view-card" aria-labelledby="card-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="card-title">My club card</h1>
+          <p style="color:var(--text-2)">Show this at the door when you arrive. The greeter scans it to check you in.</p>
+        </div>
+
+        <div class="card walnut stack club-card center">
+          <div class="club-card-head"><img src="assets/azav-logo-96.png" width="44" height="44" alt=""><span class="brand-name">AZAVClub</span></div>
+          <button type="button" class="qr-frame" id="qr-open" aria-label="Show the code full screen"><div id="qr" role="img" aria-label="Your check-in code"></div></button>
+          <p class="qr-hint">Tap the code to make it bigger.</p>
+          <h2 class="club-card-name">Bob Hennessey</h2>
+          <div data-status-badge></div>
+          <p class="muted num">Member 0412, a member since 2017</p>
+        </div>
+
+        <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span><span id="wake-note"></span>If the scanner has trouble, turn your screen brightness up, or just tell the greeter your name. The code only checks you in. It doesn't hold your address or any other details.</span></div>
+
+        <div class="card stack" id="wallet-card">
+          <div class="section-title"><h3>Keep your card in your phone's wallet</h3><p class="muted">Your wallet app turns the brightness up when it shows the code, works without a signal, and can show your card on your watch.</p></div>
+          <div class="btn-row">
+            <button class="btn wallet-btn" type="button" data-wallet="google"><svg aria-hidden="true"><use href="#i-wallet"/></svg> Add to Google Wallet</button>
+          </div>
+          <p class="muted">Prototype: the live button uses Google's own badge.</p>
+        </div>
+
+        <div class="card stack">
+          <div class="section-title"><h2>Met someone today?</h2><p class="muted">Scan another member's card to remember who you met and what you talked about.</p></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>No need to swap numbers</b><p>You'll see their name and interests right away, plus their email or phone if they've chosen to share them.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-pen"/></svg></div><div><b>Notes only you can see</b><p>Jot down a record they recommended, or plans to hear their system.</p></div></div>
+          <button class="btn btn-primary" type="button" id="scan-open"><svg aria-hidden="true"><use href="#i-scan"/></svg> Scan a member's card</button>
+        </div>
+
+        <div class="card stack">
+          <div class="section-title"><h3>People I've met</h3></div>
+          <ul class="members" id="met-list"></ul>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ============ BOTTOM TAB BAR ============ -->
   <nav class="tabbar" aria-label="Main">
-    <button class="tab" type="button" data-tab="join" aria-current="page"><svg aria-hidden="true"><use href="#i-join"/></svg>Join Club</button>
+    <button class="tab" type="button" data-tab="join" aria-current="page"><svg aria-hidden="true"><use href="#i-join"/></svg>Join</button>
     <button class="tab" type="button" data-tab="renew"><svg aria-hidden="true"><use href="#i-renew"/></svg>Renew</button>
-    <button class="tab" type="button" data-tab="profile"><svg aria-hidden="true"><use href="#i-profile"/></svg>My Profile</button>
+    <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
+    <button class="tab" type="button" data-tab="card"><svg aria-hidden="true"><use href="#i-card"/></svg>My Card</button>
+    <button class="tab" type="button" data-tab="profile"><svg aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
   </nav>
 </div>
 
@@ -1096,6 +1334,65 @@ legend { padding: 0; }
   </div>
 </div>
 
+<!-- ============ SCAN ANOTHER MEMBER'S CARD (prototype stand-in for the camera) ============ -->
+<div class="scrim" id="scan-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scan-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack" id="scan-step1">
+      <p class="muted">Prototype: in the live app, your phone's camera opens here.</p>
+      <h2 id="scan-title">Point your camera at their card</h2>
+      <div class="viewfinder" aria-hidden="true"><svg><use href="#i-scan"/></svg></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="scan-sim">Simulate scanning Gary's card</button>
+        <button class="btn btn-secondary" type="button" data-scan-cancel>Cancel</button>
+      </div>
+    </div>
+    <div class="stack" id="scan-step2" hidden>
+      <h2 id="scan-found">You met Gary Morales</h2>
+      <div class="share-preview" id="scan-card"></div>
+      <div class="field">
+        <label for="scan-note">A note for yourself <span class="optional">(optional)</span></label>
+        <textarea class="input" id="scan-note" rows="3" maxlength="280" placeholder="What did you talk about? Any plans?"></textarea>
+        <p class="help">Only you can see this note.</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="scan-save">Save to People I've met</button>
+        <button class="btn btn-secondary" type="button" data-scan-cancel>Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FULL-SCREEN CHECK-IN CODE ============ -->
+<div class="qr-full" id="qr-full" role="dialog" aria-modal="true" aria-label="Your check-in code, full screen" tabindex="-1" hidden>
+  <div id="qr-full-code"></div>
+  <p class="qr-full-name">Bob Hennessey</p>
+  <p class="qr-full-hint">Tap anywhere to close</p>
+</div>
+
+<!-- ============ ADD TO WALLET (prototype stand-in) ============ -->
+<div class="scrim" id="wallet-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wallet-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <p class="muted">Prototype: in the live app, this opens <span data-wallet-name>Google Wallet</span> on your phone.</p>
+      <h2 id="wallet-title">Your club card in <span data-wallet-name>Google Wallet</span></h2>
+      <div class="pass">
+        <div class="pass-head"><img src="assets/azav-logo-96.png" width="36" height="36" alt="">AZAVClub</div>
+        <div class="pass-row"><span>Member</span><b>Bob Hennessey</b></div>
+        <div class="pass-row"><span>Membership</span><b data-pass-status class="num"></b></div>
+        <div class="pass-qr" id="pass-qr"></div>
+        <p class="pass-foot num">Member 0412</p>
+      </div>
+      <p style="color:var(--text-2)" data-wallet-note></p>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="wallet-ok">Simulate saving the card</button>
+        <button class="btn btn-secondary" type="button" id="wallet-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ============ PHONE'S OWN FINGERPRINT / FACE PROMPT (prototype stand-in) ============ -->
 <div class="scrim" id="os-scrim" hidden>
   <div class="sheet os-sheet" role="dialog" aria-modal="true" aria-labelledby="os-title">
@@ -1115,6 +1412,7 @@ legend { padding: 0; }
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -1166,8 +1464,8 @@ legend { padding: 0; }
   };
 
   /* ---------- Tabs ---------- */
-  const views = ['join', 'renew', 'profile', 'link', 'passkey', 'signin', 'officer'];
-  const needsSignIn = ['renew', 'profile', 'officer'];
+  const views = ['join', 'renew', 'members', 'card', 'profile', 'link', 'passkey', 'signin', 'officer'];
+  const needsSignIn = ['renew', 'members', 'card', 'profile', 'officer'];
   const tabOf = { link: 'renew', passkey: 'renew', officer: 'profile' };
   const auth = { signedIn: true, hasPasskey: false, after: 'renew' };
   const showTab = (name, focus) => {
@@ -1195,22 +1493,48 @@ legend { padding: 0; }
   $$('.switch').forEach(sw => sw.addEventListener('click', e => { e.stopPropagation(); flip(sw); }));
   $$('[data-toggle-row]').forEach(row => row.addEventListener('click', () => flip($('.switch', row))));
 
+  /* ---------- Membership year (anniversary renewals) ----------
+     The prototype's "today" is fixed so the sample dates stay consistent. */
+  const TODAY = new Date(2026, 11, 3);
+  const SOON_DAYS = 60, GRACE_DAYS = 60;
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const addYear = d => new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
+  const daysFrom = d => Math.round((d - TODAY) / 864e5);
+  const fmtLong = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const fmtShort = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtMD = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const monthName = d => d.toLocaleDateString('en-US', { month: 'long' });
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const SCENARIOS = { current: new Date(2027, 7, 20), soon: new Date(2027, 0, 15), grace: new Date(2026, 10, 20), lapsed: new Date(2026, 7, 1) };
+  const membership = { end: SCENARIOS.soon, renewed: false };
+  const statusOf = () => {
+    const d = daysFrom(membership.end);
+    if (d > SOON_DAYS) return 'current';
+    if (d >= 0) return 'soon';
+    if (d >= -GRACE_DAYS) return 'grace';
+    return 'lapsed';
+  };
+  // Renewing before the date, or within the grace period, keeps the member's date. After that, the new year starts today.
+  const newTerm = () => { const start = statusOf() === 'lapsed' ? TODAY : membership.end; return [start, addYear(start)]; };
+
   /* ---------- Auto-renew notes ---------- */
   const autoText = {
     join: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 on <span class="num">Dec 3, 2027</span>. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
       off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $45.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
     },
     renew: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 each <span class="num">January 15</span>. We\'ll email a reminder 2 weeks before. You can turn it off anytime.</span>',
-      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $45.00, and nothing more will be charged. We\'ll send you a friendly email reminder next December to renew.</span>'
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime.</span>`,
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $45.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
   const autoState = { join: true, renew: true };
+  const repaintAuto = {};
   $$('[data-autorenew]').forEach(sw => {
     const k = sw.dataset.autorenew;
     const note = $(`[data-autorenew-note="${k}"]`);
-    const paint = on => { autoState[k] = on; note.innerHTML = autoText[k][on ? 'on' : 'off']; note.classList.toggle('on', on); };
+    const paint = on => { autoState[k] = on; const t = autoText[k][on ? 'on' : 'off']; note.innerHTML = typeof t === 'function' ? t() : t; note.classList.toggle('on', on); };
+    repaintAuto[k] = () => paint(autoState[k]);
     sw.addEventListener('switch', e => paint(e.detail));
     paint(true);
   });
@@ -1219,12 +1543,18 @@ legend { padding: 0; }
   const INTERESTS = ['DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming', 'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music'];
   const pillSel = {
     join: new Set(['Vinyl Collecting', 'Lossless Streaming', 'Live Music']),
-    profile: new Set(['Vintage Gear', 'Vinyl Collecting', 'Room Acoustics & DSP', 'Tube Amplification', 'DIY Audio'])
+    profile: new Set(['Vintage Gear', 'Vinyl Collecting', 'Room Acoustics & DSP', 'Tube Amplification', 'DIY Audio']),
+    finder: new Set(),
+    days: new Set(['Weekends']),
+    times: new Set(['Afternoons'])
   };
-  const renderPills = key => {
+  const DAYS = ['Weekdays', 'Weekends'];
+  const TIMES = ['Mornings', 'Afternoons', 'Evenings'];
+  const pillHooks = {};
+  const renderPills = (key, options = INTERESTS) => {
     const wrap = $(`[data-pills="${key}"]`);
     wrap.innerHTML = '';
-    INTERESTS.forEach(name => {
+    options.forEach(name => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'pill';
       b.setAttribute('aria-pressed', String(pillSel[key].has(name)));
@@ -1233,7 +1563,8 @@ legend { padding: 0; }
         pillSel[key].has(name) ? pillSel[key].delete(name) : pillSel[key].add(name);
         b.setAttribute('aria-pressed', String(pillSel[key].has(name)));
         countPills(key);
-        if (key === 'profile') markDirty();
+        if (['profile', 'days', 'times'].includes(key)) markDirty();
+        if (pillHooks[key]) pillHooks[key]();
       });
       wrap.appendChild(b);
     });
@@ -1241,7 +1572,9 @@ legend { padding: 0; }
   };
   const countPills = key => {
     const n = pillSel[key].size;
-    $(`[data-pill-count="${key}"]`).textContent = n ? `${n} selected` : 'None selected yet. That\'s fine too.';
+    const out = $(`[data-pill-count="${key}"]`);
+    if (!out) return;
+    out.textContent = n ? `${n} selected` : 'None selected yet. That\'s fine too.';
   };
 
   /* ---------- Season selectors ---------- */
@@ -1284,6 +1617,24 @@ legend { padding: 0; }
     $('[data-join-name]').textContent = nick ? `${parts[0]} “${nick}” ${parts.slice(1).join(' ')}` : full;
     $('[data-join-first]').textContent = nick || parts[0];
     $('[data-join-email]').textContent = $('#j-email').value.trim();
+    $('[data-join-city]').textContent = $('#j-city').value.trim() || 'you';
+    renderCounts();
+  };
+
+  // Candidates see how many members nearby share each interest, never who they are.
+  // Sample counts. Anything under 3 shows as "a few" so nobody can be singled out.
+  const NEARBY_BY_INTEREST = { 'DIY Audio': 5, 'Vintage Gear': 8, 'Vinyl Collecting': 11, 'CD/SACD Collecting': 2, 'Lossless Streaming': 9, 'Room Acoustics & DSP': 6, 'Home Cinema / Atmos': 5, 'Headphones': 3, 'Tube Amplification': 7, 'Live Music': 10 };
+  const NEARBY_TOTAL = 27;
+  const renderCounts = () => {
+    const picked = INTERESTS.filter(n => pillSel.join.has(n));
+    const list = $('[data-interest-counts]');
+    list.hidden = picked.length === 0;
+    list.innerHTML = picked.map(n => {
+      const c = NEARBY_BY_INTEREST[n] || 0;
+      const label = c < 3 ? 'A few members' : `${c} members`;
+      return `<li><span>${esc(n)}</span><span class="n">${label}</span></li>`;
+    }).join('');
+    $('[data-counts-foot]').innerHTML = `<span class="num">${NEARBY_TOTAL}</span> members in all live within about 30 minutes. You'll see who they are after your welcome call.`;
   };
   $$('#view-join [data-next]').forEach(b => b.addEventListener('click', () => {
     if (step === 2) { if (!validateStep2()) return; fillSummary(); }
@@ -1314,7 +1665,7 @@ legend { padding: 0; }
     ppContext = ctx;
     const auto = autoState[ctx];
     $('#pp-billing').textContent = auto ? 'Yearly, auto-renew' : 'One-time, 1 year';
-    $('#pp-next').textContent = auto ? (ctx === 'join' ? 'Dec 3, 2027' : 'Jan 15, 2028') : 'None. We\'ll email a reminder.';
+    $('#pp-next').textContent = auto ? (ctx === 'join' ? 'A year after your welcome call' : fmtShort(newTerm()[1])) : 'None. We\'ll email a reminder.';
     $('#pp-scrim').hidden = false;
     $('#pp-confirm').focus();
   };
@@ -1327,12 +1678,60 @@ legend { padding: 0; }
     closePP();
     if (ppContext === 'join') goStep(4);
     else {
-      const badge = $('#view-renew .badge');
-      badge.className = 'badge ok';
-      badge.innerHTML = '<span class="led"></span>Renewed through Jan 15, 2028';
-      toast('Thanks, Bob. You\'re renewed through Jan 15, 2028.');
+      membership.end = newTerm()[1];
+      membership.renewed = true;
+      renderStatus();
+      toast(`Thanks, Bob. You're current through ${fmtShort(membership.end)}.`);
     }
   });
+
+  /* ---------- Membership status: the same answer on Renew and My Profile ---------- */
+  const renderStatus = () => {
+    const s = statusOf(), end = membership.end, d = daysFrom(end);
+    const graceEnd = addDays(end, GRACE_DAYS);
+    const [badgeKind, badgeText] = membership.renewed ? ['ok', `Current through ${fmtShort(end)}`] : {
+      current: ['ok', `Current through ${fmtShort(end)}`],
+      soon: ['wait', `Renews in ${plural(d, 'day')}`],
+      grace: ['due', `Lapsed ${plural(-d, 'day')} ago`],
+      lapsed: ['due', `Lapsed since ${fmtShort(end)}`]
+    }[s];
+    $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${badgeText}</span>`);
+
+    // Renew tab
+    $('[data-status-date]').textContent = fmtLong(end);
+    $('[data-status-when]').textContent = d > 0 ? `${plural(d, 'day')} from today` : d === 0 ? 'Today' : `${plural(-d, 'day')} ago`;
+    const note = $('[data-status-note]');
+    const noteText = {
+      grace: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.</span>`,
+      lapsed: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. When you renew, your new year starts that day.</span>`
+    }[s];
+    note.hidden = membership.renewed || !noteText;
+    if (noteText) note.innerHTML = noteText;
+    $('[data-new-term]').textContent = newTerm().map(fmtShort).join(' to ');
+    $('#renew-pay').hidden = membership.renewed;
+    $('#renew-done').hidden = !membership.renewed;
+    $('#renew-done').innerHTML = `<svg aria-hidden="true"><use href="#i-check"/></svg><span><b>You're renewed.</b> You're current through <span class="num">${fmtLong(end)}</span>. There's nothing more to do.</span>`;
+    repaintAuto.renew();
+
+    // My Profile
+    const reminder = monthName(addDays(end, -30));
+    $('[data-status-line]').innerHTML = membership.renewed
+      ? `Thanks for renewing. You're current through <span class="num">${fmtLong(end)}</span>.`
+      : {
+        current: `You're current through <span class="num">${fmtLong(end)}</span>. Nothing to do until we send a reminder in ${reminder}.`,
+        soon: `Your renewal date is <span class="num">${fmtLong(end)}</span>. Renewing early doesn't shorten your year. Your next year still starts on <span class="num">${fmtMD(end)}</span>.`,
+        grace: `Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.`,
+        lapsed: `Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew any time, and your new year starts the day you renew.`
+      }[s];
+    $('[data-status-cta]').hidden = membership.renewed || s === 'current';
+  };
+  $$('#status-choice .seg-option').forEach(opt => opt.addEventListener('click', () => {
+    $$('#status-choice .seg-option').forEach(o => o.setAttribute('aria-checked', String(o === opt)));
+    membership.end = SCENARIOS[opt.dataset.scenario];
+    membership.renewed = false;
+    renderStatus();
+  }));
+  renderStatus();
 
   /* ---------- PROFILE ---------- */
   const profile = {
@@ -1681,13 +2080,220 @@ legend { padding: 0; }
   });
   document.addEventListener('view', e => { if (e.detail === 'officer') renderOfficer(); });
 
+  /* ---------- One member, as another member sees them ----------
+     Used by Members near you, the sharing preview in My Profile, and a scanned card. */
+  const driveText = mins => `Under ${Math.ceil(mins / 5) * 5} minutes away`;
+  const listJoin = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
+  const finderCard = (m, highlight = new Set()) => {
+    const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
+    const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
+    const sub = m.away ? `${esc(m.away)}. ${driveText(m.mins)} when home.` : driveText(m.mins);
+    const contact = [];
+    if (m.email) contact.push(`<a class="btn btn-secondary" href="mailto:${esc(m.email)}"><svg aria-hidden="true"><use href="#i-mail"/></svg> Email ${esc(m.first)}</a>`);
+    if (m.phone) contact.push(`<a class="btn btn-secondary" href="tel:${esc(m.phone.replace(/[^0-9+]/g, ''))}"><svg aria-hidden="true"><use href="#i-phone"/></svg> Call ${esc(m.first)}</a>`);
+    return `<div class="finder-card">
+      <div class="fc-head"><div class="avatar" aria-hidden="true">${esc(initials)}</div><div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${sub}</span></div></div>
+      ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${m.avail ? `<p class="fc-line">Usually free: ${esc(m.avail)}.</p>` : ''}
+      ${contact.length ? `<div class="btn-row">${contact.join('')}</div>` : `<p class="fc-line">${esc(m.first)} hasn't shared an email or phone number. Say hello at the next gathering.</p>`}
+    </div>`;
+  };
+
+  /* ---------- MEMBERS NEAR YOU (sample members, all fictional) ---------- */
+  const NEARBY_MEMBERS = [
+    { name: 'Walt Brenner', first: 'Walt', mins: 9, interests: ['DIY Audio', 'Headphones', 'Tube Amplification'], email: 'walt.brenner@example.com', avail: 'Weekends, afternoons. Busy Sunday mornings' },
+    { name: 'Gary Morales', first: 'Gary', mins: 12, interests: ['Vintage Gear', 'Vinyl Collecting'], email: 'gary.morales@example.com', avail: 'Weekdays, afternoons' },
+    { name: 'Denise Rowan', first: 'Denise', mins: 18, interests: ['Vinyl Collecting', 'Tube Amplification', 'Live Music'], phone: '(623) 555-0119' },
+    { name: 'Ray Lindqvist', first: 'Ray', mins: 19, interests: ['Vintage Gear', 'Live Music'], away: 'Away until April' },
+    { name: 'Arturo Villalobos', first: 'Arturo', mins: 21, interests: ['Room Acoustics & DSP', 'Lossless Streaming', 'DIY Audio'], email: 'arturo.v@example.com', phone: '(623) 555-0164', avail: 'Weekdays, evenings' },
+    { name: 'Frank Delgado', first: 'Frank', mins: 24, interests: ['CD/SACD Collecting', 'Vinyl Collecting'] },
+    { name: 'Pat and Lynn Okafor', first: 'Pat and Lynn', mins: 27, interests: ['Home Cinema / Atmos'], email: 'okafor.home@example.com' }
+  ];
+  const isOn = sel => $(sel).getAttribute('aria-checked') === 'true';
+  const renderFinder = () => {
+    const want = pillSel.finder;
+    const matches = NEARBY_MEMBERS.filter(m => !want.size || m.interests.some(i => want.has(i)));
+    const shown = matches.filter(m => !isOn('#mf-az') || !m.away);
+    const away = matches.length - shown.length;
+    const highlight = want.size ? want : pillSel.profile;
+    $('#mf-list').innerHTML = shown.map(m => `<li class="card">${finderCard(m, highlight)}</li>`).join('');
+    $('#mf-count').textContent = !shown.length
+      ? 'Nobody nearby matches those interests yet. Try picking a few more.'
+      : `${plural(shown.length, 'member')} nearby.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
+  };
+  pillHooks.finder = renderFinder;
+  $('#mf-az').addEventListener('switch', renderFinder);
+
+  /* ---------- What other members see (My Profile) ---------- */
+  const monthsHere = () => ({ 'Summer Away': 'October to April', 'Winter Away': 'May to September' })[profile.addresses[1] && profile.addresses[1].season] || null;
+  const availText = () => {
+    const parts = [];
+    const d = DAYS.filter(x => pillSel.days.has(x)), t = TIMES.filter(x => pillSel.times.has(x));
+    if (d.length) parts.push(listJoin(d));
+    if (t.length) parts.push(listJoin(t).toLowerCase());
+    let s = parts.join(', ');
+    const busy = $('#av-busy').value.trim();
+    if (busy) s += `${s ? '. ' : ''}Busy ${busy}`;
+    const m = monthsHere();
+    if (m) s += `${s ? '. ' : ''}In Arizona ${m}`;
+    return s || null;
+  };
+  const renderSharePreview = () => {
+    const avail = isOn('#s-avail');
+    $('#avail-fields').hidden = !avail;
+    const m = monthsHere();
+    $('#av-months').textContent = m ? `Because you have a summer address, members will also see that you're in Arizona ${m}.` : '';
+    const c = profile.contact, parts = c.name.split(/\s+/);
+    const first = c.nickname || parts[0];
+    $('#share-preview').innerHTML = finderCard({
+      name: `${first} ${parts.slice(1).join(' ')}`, first, mins: 22,
+      interests: INTERESTS.filter(i => pillSel.profile.has(i)),
+      email: isOn('#s-email') ? c.email : null,
+      phone: isOn('#s-phone') ? c.phone : null,
+      avail: avail ? availText() : null
+    });
+  };
+  ['#s-email', '#s-phone', '#s-avail'].forEach(sel => $(sel).addEventListener('switch', () => { renderSharePreview(); markDirty(); }));
+  $('#av-busy').addEventListener('input', () => { renderSharePreview(); markDirty(); });
+  pillHooks.profile = pillHooks.days = pillHooks.times = renderSharePreview;
+  $('[data-goto-share]').addEventListener('click', e => {
+    e.preventDefault();
+    showTab('profile', true);
+    requestAnimationFrame(() => $('#share-card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  });
+
+  /* ---------- MY CLUB CARD ---------- */
+  // In the live app the code holds a random token that only the club's server can look up.
+  // It carries no name, address or member number.
+  const CARD_CODE = 'https://members.azavclub.com/c/K7QD-2M9X';
+  const makeQR = (box, size) => {
+    if (box.dataset.done) return;
+    box.dataset.done = '1';
+    if (window.QRCode) {
+      new QRCode(box, { text: CARD_CODE, width: size, height: size, colorDark: '#111111', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      box.removeAttribute('title');
+    } else {
+      box.innerHTML = sampleCode();
+    }
+  };
+  const renderQR = () => makeQR($('#qr'), 220);
+
+  // Full-screen code: black on white, as large as the screen allows
+  const openFull = () => {
+    makeQR($('#qr-full-code'), 600);
+    $('#qr-full').hidden = false;
+    $('#qr-full').focus();
+  };
+  const closeFull = () => { $('#qr-full').hidden = true; $('#qr-open').focus(); };
+  $('#qr-open').addEventListener('click', openFull);
+  $('#qr-full').addEventListener('click', closeFull);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#qr-full').hidden) closeFull(); });
+
+  // Keep the screen on while the card is showing, so it doesn't dim while you wait at the door.
+  let wakeLock = null, onCard = false;
+  const lockScreen = async () => {
+    if (!('wakeLock' in navigator) || !onCard || document.visibilityState !== 'visible' || wakeLock) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (e) { wakeLock = null; }
+  };
+  const unlockScreen = () => { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
+  document.addEventListener('visibilitychange', lockScreen);
+  $('#wake-note').textContent = 'wakeLock' in navigator ? 'Your screen stays on while this card is open. ' : '';
+
+  // Add to Google Wallet / Apple Wallet. Each phone sees only the button it can use.
+  const ua = navigator.userAgent;
+  const platform = /Android/i.test(ua) ? 'google' : /iPhone|iPad|iPod/i.test(ua) ? 'apple' : null;
+  // Apple Wallet is on hold (it needs a $99/year Apple Developer account). iPhones get a Home Screen tip instead.
+  if (platform === 'apple') {
+    $('#wallet-card').innerHTML = '<div class="section-title"><h3>Open your card with one tap</h3><p class="muted">In Safari, tap the Share button, then Add to Home Screen. Your club card is then one tap away at the door.</p></div>';
+  }
+  const WALLET = {
+    google: { name: 'Google Wallet', note: 'Google Wallet shows the code at full brightness, works without a signal, and also puts the card on a Wear OS watch paired with this phone. When you renew, the card updates by itself.' }
+  };
+  let walletPick = 'google';
+  const passStatus = () => {
+    const s = statusOf(), end = fmtShort(membership.end);
+    if (membership.renewed || s === 'current') return `Current through ${end}`;
+    if (s === 'soon') return `Renews ${end}`;
+    return `Lapsed ${end}`;
+  };
+  const closeWallet = () => { $('#wallet-scrim').hidden = true; };
+  $$('[data-wallet]').forEach(b => b.addEventListener('click', () => {
+    walletPick = b.dataset.wallet;
+    const w = WALLET[walletPick];
+    $$('[data-wallet-name]').forEach(el => el.textContent = w.name);
+    $('[data-wallet-note]').textContent = w.note;
+    $('[data-pass-status]').textContent = passStatus();
+    makeQR($('#pass-qr'), 300);
+    $('#wallet-scrim').hidden = false;
+    $('#wallet-ok').focus();
+  }));
+  $('#wallet-cancel').addEventListener('click', closeWallet);
+  $('#wallet-scrim').addEventListener('click', e => { if (e.target.id === 'wallet-scrim') closeWallet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#wallet-scrim').hidden) closeWallet(); });
+  $('#wallet-ok').addEventListener('click', () => {
+    closeWallet();
+    const b = $(`[data-wallet="${walletPick}"]`);
+    b.disabled = true;
+    b.innerHTML = `<svg aria-hidden="true"><use href="#i-check"/></svg> Saved in ${WALLET[walletPick].name}`;
+    toast(`Your club card is in ${WALLET[walletPick].name}.`);
+  });
+
+  const met = [
+    { name: 'Denise Rowan', when: 'Met Nov 19, 2026, at the Tempe shootout', note: 'Recommended the Analogue Productions pressing of Kind of Blue. Wants to hear my Heresys.' }
+  ];
+  const renderMet = () => {
+    $('#met-list').innerHTML = met.map(p => `<li><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span class="num">${esc(p.when)}</span>${p.note ? `<span>Your note: ${esc(p.note)}</span>` : ''}</div></li>`).join('');
+  };
+  const scanned = NEARBY_MEMBERS.find(m => m.first === 'Gary');
+  const closeScan = () => { $('#scan-scrim').hidden = true; };
+  $('#scan-open').addEventListener('click', () => {
+    $('#scan-step1').hidden = false;
+    $('#scan-step2').hidden = true;
+    $('#scan-note').value = '';
+    $('#scan-scrim').hidden = false;
+    $('#scan-sim').focus();
+  });
+  $$('[data-scan-cancel]').forEach(b => b.addEventListener('click', closeScan));
+  $('#scan-scrim').addEventListener('click', e => { if (e.target.id === 'scan-scrim') closeScan(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#scan-scrim').hidden) closeScan(); });
+  $('#scan-sim').addEventListener('click', () => {
+    $('#scan-card').innerHTML = finderCard(scanned, pillSel.profile);
+    $('#scan-step1').hidden = true;
+    $('#scan-step2').hidden = false;
+    $('#scan-note').focus();
+  });
+  $('#scan-save').addEventListener('click', () => {
+    const i = met.findIndex(p => p.name === scanned.name);
+    if (i >= 0) met.splice(i, 1);
+    met.unshift({ name: scanned.name, when: `Met today, ${fmtShort(TODAY)}`, note: $('#scan-note').value.trim() });
+    renderMet();
+    closeScan();
+    toast(`Saved. ${scanned.first} is in People I've met.`);
+  });
+
+  document.addEventListener('view', e => {
+    onCard = e.detail === 'card';
+    if (onCard) { renderQR(); lockScreen(); } else unlockScreen();
+    if (e.detail === 'members') renderFinder();
+    if (e.detail === 'profile') renderSharePreview();
+  });
+
   /* ---------- Init ---------- */
   renderSecurity();
   renderEmailCard();
   renderPills('join');
   renderPills('profile');
+  renderPills('finder');
+  renderPills('days', DAYS);
+  renderPills('times', TIMES);
   renderContact();
   renderAddresses();
+  renderSharePreview();
+  renderFinder();
+  renderMet();
   countNote();
   showTab(location.hash.slice(1) || 'join');
 })();
