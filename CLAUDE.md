@@ -123,4 +123,4 @@ This repository is intended to be **public**.
   - the owner's AXPONA 2026 photos
   - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** Replace it with a real member's home cinema photo.
 - Never commit real member data. Sample data stays fictional.
-- Add a license before the first public push (MIT suggested).
+- Licensed under MIT (see `LICENSE`).
