@@ -109,7 +109,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
 
 - **Wallet passes (club card):**
   - Google Wallet: a Generic pass saved through a signed "Save to Google Wallet" JWT link. Needs a free Google Wallet API issuer account, a service account, and Google's approval for publishing access. Update the pass object through the API when membership status changes.
-  - Apple Wallet: **on hold** (2026-12-04). The SC is cost-conscious because the club's balance is falling, and $99/yr isn't justified yet. iPhone users get an "Add to Home Screen" tip on My Card instead. If it's revived: a `.pkpass` signed with a Pass Type ID certificate (Apple Developer Program, $99/yr), served as `application/vnd.apple.pkpass`. Implement the pass web service and push updates over APNs so the status refreshes after renewal.
+  - Apple Wallet: **on hold** (2026-12-04) for cost reasons; the $99/yr Apple Developer fee isn't justified yet. iPhone users get an "Add to Home Screen" tip on My Card instead. If it's revived: a `.pkpass` signed with a Pass Type ID certificate (Apple Developer Program, $99/yr), served as `application/vnd.apple.pkpass`. Implement the pass web service and push updates over APNs so the status refreshes after renewal.
   - The barcode holds the same opaque card token as the in-app QR. Keep it stable per member and revocable, because wallets cache it.
   - Use Google's official "Add to Google Wallet" badge.
   - Wake lock (`navigator.wakeLock`) keeps the screen on while My Card is open. Web apps cannot set brightness; the wallet apps do.
