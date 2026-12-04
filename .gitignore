@@ -1,0 +1,32 @@
+# Site assets: logo, photos and placeholders stay out of the public repo
+assets/
+
+# Secrets and site-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+local_settings.py
+instance/
+
+# Claude Code per-machine settings
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Databases and dumps
+*.sqlite3
+*.sql
+*.sql.gz
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

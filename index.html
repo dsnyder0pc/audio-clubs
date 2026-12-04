@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en" data-room="dim">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121417">
+<title>AZAVClub Members</title>
+<link rel="icon" type="image/png" href="assets/azav-logo-96.png">
+<link rel="apple-touch-icon" href="assets/azav-logo-256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============ THEME TOKENS ============ */
+:root, [data-room="dim"] {
+  --backdrop: #0A0B0D;
+  --surface: #121417;
+  --card: #1A1D22;
+  --card-raised: #20242A;
+  --inset: #0F1114;
+  --line: #2F333A;
+  --line-strong: #454A52;
+  --walnut: #2B1F17;
+  --walnut-line: #4A3526;
+  --accent: #D4A359;
+  --accent-soft: rgba(212,163,89,.14);
+  --accent-line: rgba(212,163,89,.45);
+  --red: #D9786C;
+  --red-soft: rgba(217,120,108,.14);
+  --red-line: rgba(217,120,108,.45);
+  --on-accent: #1A1206;
+  --text: #F3EFE8;
+  --text-2: #C2BBB0;
+  --ok: #8FC79A;
+  --ok-soft: rgba(143,199,154,.14);
+  --warn: #E8B86A;
+  --danger: #E89A8A;
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.35);
+  --knob: linear-gradient(180deg,#F1ECE3 0%,#C9C2B6 55%,#A9A296 100%);
+  --track-off: #2A2E35;
+  color-scheme: dark;
+}
+[data-room="light"] {
+  --backdrop: #24211D;
+  --surface: #F6F2EB;
+  --card: #FFFDF9;
+  --card-raised: #FFFFFF;
+  --inset: #EFE9DF;
+  --line: #DDD3C4;
+  --line-strong: #BFB3A1;
+  --walnut: #EFE3D3;
+  --walnut-line: #D2BEA3;
+  --accent: #8C5E1A;
+  --accent-soft: rgba(140,94,26,.10);
+  --accent-line: rgba(140,94,26,.45);
+  --red: #A4422F;
+  --red-soft: rgba(164,66,47,.10);
+  --red-line: rgba(164,66,47,.40);
+  --on-accent: #FFFBF3;
+  --text: #1F1B16;
+  --text-2: #554C41;
+  --ok: #2F7A43;
+  --ok-soft: rgba(47,122,67,.10);
+  --warn: #8F5B0C;
+  --danger: #A2402C;
+  --shadow: 0 1px 2px rgba(60,40,20,.06), 0 6px 18px rgba(60,40,20,.07);
+  --knob: linear-gradient(180deg,#FFFFFF 0%,#ECE6DC 60%,#D6CEC1 100%);
+  --track-off: #D9D0C2;
+  color-scheme: light;
+}
+
+/* ============ BASE ============ */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+/* Opening a section (snowbird address, inline edits) must never move the page under the reader's thumb. */
+html, body, main { overflow-anchor: none; }
+body {
+  margin: 0;
+  background: var(--backdrop);
+  color: var(--text);
+  font-family: "Source Sans 3", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, .serif {
+  font-family: "Newsreader", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+h1 { font-size: 32px; }
+h2 { font-size: 26px; }
+h3 { font-size: 22px; }
+p { margin: 0; }
+.num, input[inputmode="tel"], input[inputmode="numeric"], input[type="email"] { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-2); font-size: 16px; }
+.eyebrow {
+  font-size: 17px; font-weight: 600;
+  color: var(--accent);
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+/* ============ APP SHELL ============ */
+.app {
+  position: relative;
+  max-width: 600px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface);
+  transition: background .25s ease;
+}
+@media (min-width: 640px) {
+  body { padding: 24px 0; height: 100dvh; overflow: hidden; }
+  .app {
+    height: calc(100dvh - 48px); min-height: 0;
+    display: flex; flex-direction: column;
+    border: 1px solid var(--line-strong);
+    border-radius: 28px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 8px rgba(255,255,255,.02);
+    overflow: clip;
+  }
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; display: block; }
+[data-room="light"] .brand-logo { box-shadow: 0 0 0 1px var(--line-strong); }
+.hero-logo { display: block; width: 112px; height: 112px; border-radius: 50%; margin: 0 0 4px; box-shadow: 0 0 0 1px var(--accent-line), 0 0 0 4px var(--surface), 0 0 0 5px var(--red-line), 0 10px 30px rgba(0,0,0,.35); }
+.brand-name { font-family: "Newsreader", serif; font-size: 24px; font-weight: 600; white-space: nowrap; }
+
+main {
+  padding: 20px 18px calc(68px + 32px + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px 32px; }
+  .topbar { position: relative; }
+}
+.view[hidden] { display: none; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.stack-lg { display: flex; flex-direction: column; gap: 24px; }
+
+/* ============ BOTTOM TAB BAR ============ */
+.tabbar {
+  position: fixed; z-index: 30;
+  left: 50%; bottom: 0; transform: translateX(-50%);
+  width: 100%; max-width: 600px;
+  height: calc(68px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  background: var(--card);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -6px 18px rgba(0,0,0,.18);
+}
+@media (min-width: 640px) {
+  .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex: none; height: 68px; padding-bottom: 0; }
+}
+.tab {
+  border: 0; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--text-2);
+  font-size: 14px; font-weight: 700; letter-spacing: .01em;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab svg { width: 26px; height: 26px; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"]::before {
+  content: ""; position: absolute; top: -1px; left: 26%; right: 26%;
+  height: 3px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, var(--accent), var(--red));
+}
+.tab:active { transform: translateY(1px); }
+
+/* ============ CARDS ============ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head h3 { font-size: 22px; }
+.card.walnut {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.03), transparent 40%),
+    repeating-linear-gradient(100deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px),
+    var(--walnut);
+  border-color: var(--walnut-line);
+}
+
+/* Photo cards (16:9) */
+.photo {
+  margin: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.photo .frame {
+  position: relative; aspect-ratio: 16 / 9;
+  background: radial-gradient(120% 90% at 30% 20%, #3a2c20 0%, #1a1714 55%, #0e0d0c 100%);
+}
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.92) contrast(1.02); }
+[data-room="dim"] .photo img { filter: saturate(.85) brightness(.88); }
+.photo .frame.noimg img { display: none; }
+.photo .frame.noimg::after {
+  content: ""; position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90'%3E%3Cg fill='none' stroke='%23D4A359' stroke-opacity='.55' stroke-width='1.2'%3E%3Crect x='52' y='20' width='22' height='50' rx='3'/%3E%3Ccircle cx='63' cy='34' r='5'/%3E%3Ccircle cx='63' cy='54' r='9'/%3E%3Crect x='86' y='20' width='22' height='50' rx='3'/%3E%3Ccircle cx='97' cy='34' r='5'/%3E%3Ccircle cx='97' cy='54' r='9'/%3E%3C/g%3E%3C/svg%3E") center/50% no-repeat;
+}
+.photo figcaption {
+  padding: 10px 16px 12px;
+  font-size: 16px; color: var(--text-2);
+  border-top: 1px solid var(--line);
+}
+
+
+/* Benefit callouts */
+.benefit { display: flex; gap: 16px; align-items: flex-start; }
+.benefit .icon {
+  flex: none; width: 48px; height: 48px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+}
+.benefit .icon svg { width: 26px; height: 26px; }
+.benefit h3 { font-size: 21px; margin-bottom: 4px; }
+.benefit p { color: var(--text-2); }
+
+/* Chips used for expert topics */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip {
+  font-size: 16px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); color: var(--text-2);
+}
+
+/* Member preview list */
+.members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.members li { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.members li:first-child { border-top: 0; padding-top: 4px; }
+.avatar {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: "Newsreader", serif; font-size: 20px; font-weight: 600;
+  color: var(--on-accent);
+  background: linear-gradient(160deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000));
+  border: 1px solid var(--accent-line);
+}
+.members .who { min-width: 0; }
+.members .who b { display: block; font-weight: 600; }
+.members .who span { display: block; color: var(--text-2); font-size: 16px; }
+
+/* ============ PROGRESS ============ */
+.progress { display: flex; flex-direction: column; gap: 10px; }
+.progress-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--text-2); }
+.progress-label strong { color: var(--text); font-size: 18px; font-weight: 700; }
+.progress-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.progress-track span { height: 6px; border-radius: 6px; background: var(--line); transition: background .3s; }
+.progress-track span.on { background: var(--accent); }
+.progress-track span.on.current { background: linear-gradient(90deg, var(--accent), var(--red)); }
+
+/* ============ FORMS ============ */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .label { font-size: 17px; font-weight: 600; color: var(--text); }
+.field .optional { font-weight: 400; color: var(--text-2); font-size: 16px; }
+.field .help { font-size: 16px; color: var(--text-2); }
+.input, textarea.input, select.input {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  font: inherit; font-size: 18px; color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.18);
+  transition: border-color .15s, box-shadow .15s;
+  -webkit-appearance: none; appearance: none;
+}
+textarea.input { min-height: 120px; resize: vertical; line-height: 1.5; }
+select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23C2BBB0' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 18px center; padding-right: 44px;
+}
+.input::placeholder { color: color-mix(in srgb, var(--text-2) 70%, transparent); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 2px rgba(0,0,0,.18); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { color: var(--danger); font-size: 16px; font-weight: 600; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+
+.section-title { display: flex; flex-direction: column; gap: 4px; margin-bottom: 2px; }
+.section-title h3 { font-size: 22px; }
+
+/* Address sub-card */
+.addr-card {
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--card-raised);
+  display: flex; flex-direction: column; gap: 16px;
+}
+#j-second { scroll-margin-top: 84px; }
+@media (min-width: 640px) { #j-second { scroll-margin-top: 20px; } }
+.addr-tag {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 16px; font-weight: 700;
+  padding: 4px 12px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+}
+.addr-tag svg { width: 18px; height: 18px; }
+
+/* Season segmented (stacks vertically: single column) */
+.seg-stack { display: flex; flex-direction: column; gap: 8px; }
+.seg-option {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 54px; padding: 10px 16px;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--inset); cursor: pointer; text-align: left;
+}
+.seg-option .dot {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--line-strong); display: grid; place-items: center;
+}
+.seg-option[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.seg-option[aria-checked="true"] .dot { border-color: var(--accent); }
+.seg-option[aria-checked="true"] .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.seg-option b { font-weight: 600; display: block; }
+.seg-option span.sub { display: block; font-size: 16px; color: var(--text-2); }
+
+/* ============ TOGGLE SWITCH ============ */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong); border-radius: 16px;
+  background: var(--card-raised);
+  cursor: pointer;
+}
+.toggle-row .txt b { display: block; font-weight: 700; font-size: 18px; }
+.toggle-row .txt span { display: block; color: var(--text-2); font-size: 16px; }
+.switch {
+  flex: none; position: relative;
+  width: 68px; height: 38px; border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--track-off);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.35);
+  cursor: pointer; padding: 0;
+  transition: background .2s, border-color .2s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 2px 4px rgba(0,0,0,.45), inset 0 -1px 0 rgba(0,0,0,.15), inset 0 1px 0 rgba(255,255,255,.7);
+  transition: transform .22s cubic-bezier(.3,1.4,.5,1);
+}
+.switch .state {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 14px; font-weight: 700; letter-spacing: .02em; pointer-events: none;
+}
+.switch .state.on { left: 10px; color: var(--on-accent); opacity: 0; }
+.switch .state.off { right: 9px; color: var(--text-2); }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(30px); }
+.switch[aria-checked="true"] .state.on { opacity: 1; }
+.switch[aria-checked="true"] .state.off { opacity: 0; }
+.switch:active::after { width: 34px; }
+.switch[aria-checked="true"]:active::after { transform: translateX(26px); }
+
+/* ============ PILLS ============ */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 8px 18px;
+  font-size: 18px; font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--inset); color: var(--text);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill .tick {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  display: grid; place-items: center; flex: none;
+}
+.pill .tick svg { width: 12px; height: 12px; opacity: 0; }
+.pill[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.pill[aria-pressed="true"] .tick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pill[aria-pressed="true"] .tick svg { opacity: 1; }
+.pill:active { transform: scale(.97); }
+.pill-count { font-size: 16px; color: var(--text-2); }
+
+/* ============ BUTTONS ============ */
+.btn {
+  width: 100%; min-height: 56px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 19px; font-weight: 700; letter-spacing: .01em;
+  border-radius: 14px; border: 1px solid transparent;
+  cursor: pointer; padding: 0 20px;
+  transition: transform .08s, box-shadow .12s, filter .12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: translateY(2px); }
+.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff) 0%, var(--accent) 45%, color-mix(in srgb, var(--accent) 82%, #000) 100%);
+  color: var(--on-accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, #000);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 color-mix(in srgb, var(--accent) 50%, #000), 0 6px 14px rgba(0,0,0,.25);
+}
+.btn-primary:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 0 color-mix(in srgb, var(--accent) 50%, #000); }
+.btn-secondary {
+  background: transparent; color: var(--text);
+  border-color: var(--line-strong);
+}
+.btn-secondary:active { background: var(--inset); }
+.btn-ghost {
+  width: auto; min-height: 44px; padding: 0 14px;
+  font-size: 17px; font-weight: 700;
+  background: transparent; color: var(--accent);
+  border: 1px solid var(--accent-line); border-radius: 999px;
+}
+.btn-danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.btn svg { width: 22px; height: 22px; }
+.btn-row { display: flex; flex-direction: column; gap: 12px; }
+
+.btn-paypal {
+  background: #FFC439; color: #111;
+  border-color: #E6AE24;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 3px 0 #C8901A, 0 6px 14px rgba(0,0,0,.25);
+  min-height: 60px;
+}
+.btn-paypal:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 0 #C8901A; }
+.secure-note { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--text-2); font-size: 16px; text-align: center; }
+.secure-note svg { width: 18px; height: 18px; flex: none; }
+
+/* ============ DUES / STATUS ============ */
+.dues-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dues-line:first-of-type { border-top: 0; }
+.dues-line > span:first-child { white-space: nowrap; }
+.dues-line .amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.dues-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; margin-top: 6px; border-top: 1px solid var(--line-strong); }
+.dues-total .amt { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--inset);
+  font-size: 17px;
+}
+.notice svg { width: 24px; height: 24px; flex: none; margin-top: 1px; color: var(--accent); }
+.notice.on { border-color: var(--accent-line); background: var(--accent-soft); }
+
+.member-card { position: relative; overflow: hidden; }
+.member-card::before {
+  content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 0 0 18px transparent, 0 0 0 19px var(--red-line), 0 0 0 38px transparent, 0 0 0 39px var(--walnut-line);
+  opacity: .7;
+}
+.member-card > * { position: relative; z-index: 1; }
+.member-card .row { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--walnut-line); position: relative; }
+.member-card .row:first-of-type { border-top: 0; }
+.member-card .k { font-size: 16px; color: var(--text-2); }
+.member-card .v { font-size: 20px; font-weight: 600; }
+.badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 12px; border-radius: 999px; font-size: 16px; font-weight: 700;
+  border: 1px solid currentColor;
+}
+.badge .led { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.badge.ok { color: var(--ok); background: var(--ok-soft); }
+.badge.due { color: var(--red); background: var(--red-soft); }
+
+/* Profile read-only rows */
+.kv { display: flex; flex-direction: column; }
+.kv .row { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); }
+.kv .row:first-child { border-top: 0; padding-top: 0; }
+.kv .k { font-size: 16px; color: var(--text-2); }
+.kv .v { font-size: 19px; word-break: break-word; }
+.addr-text { font-size: 19px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* ============ SHEET / TOAST ============ */
+.scrim {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: fade .2s ease;
+}
+.scrim[hidden] { display: none; }
+.sheet {
+  width: 100%; max-width: 600px;
+  background: var(--card);
+  border: 1px solid var(--line-strong); border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+  max-height: 90dvh; overflow: auto;
+  animation: rise .28s cubic-bezier(.2,.9,.3,1);
+}
+.sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: var(--line-strong); margin: 0 auto 16px; }
+@keyframes rise { from { transform: translateY(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.toast {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  bottom: calc(68px + 16px + env(safe-area-inset-bottom));
+  width: calc(100% - 36px); max-width: 560px;
+  padding: 14px 18px; border-radius: 14px;
+  background: var(--text); color: var(--surface);
+  font-weight: 600; font-size: 18px;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  animation: rise .25s ease;
+}
+.toast[hidden] { display: none; }
+.toast svg { width: 22px; height: 22px; flex: none; }
+@media (min-width: 640px) { .toast { bottom: calc(68px + 40px); } }
+
+.success-mark {
+  width: 72px; height: 72px; border-radius: 50%; margin: 8px auto 0;
+  display: grid; place-items: center;
+  background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent);
+}
+.success-mark svg { width: 36px; height: 36px; }
+.center { text-align: center; }
+.divider { height: 1px; background: var(--line); border: 0; margin: 4px 0; }
+
+/* ============ SIGN-IN SCREENS ============ */
+.big-icon {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 0 0 6px var(--surface), 0 0 0 7px var(--red-line);
+}
+.big-icon svg { width: 52px; height: 52px; }
+.or-divider { display: flex; align-items: center; gap: 14px; color: var(--text-2); font-size: 17px; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.who-card .v { font-size: 20px; font-weight: 600; }
+.badge.wait { color: var(--accent); background: var(--accent-soft); }
+.badge.muted { color: var(--text-2); background: var(--inset); }
+.badge .led { flex: none; }
+.log { list-style: none; margin: 0; padding: 0; }
+.log li { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-top: 1px solid var(--line); }
+.log li:first-child { border-top: 0; padding-top: 0; }
+.log .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.log b { font-weight: 600; }
+.qr-box { background: #fff; border-radius: 14px; padding: 14px; width: 232px; margin: 4px auto 0; }
+.qr-box svg { display: block; width: 100%; height: auto; }
+.os-sheet { text-align: center; }
+.os-sheet .big-icon { margin: 8px auto 4px; box-shadow: none; }
+.btn-back { align-self: flex-start; }
+.tour-card { border-style: dashed; border-color: var(--line-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ SVG ICON SPRITE ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-join" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></symbol>
+    <symbol id="i-renew" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.5-1.8 1.8-2.8 3.5-2.8s3 1 3.5 2.8M15 10h3.5M15 13.5h3.5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19c.5-3 2.8-4.6 5.5-4.6s5 1.6 5.5 4.6M14 14.6c.8-.3 1.6-.4 2.5-.4 2.3 0 4.2 1.4 4.6 4"/></symbol>
+    <symbol id="i-knob" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 12l3.5-3.5"/><path d="M12 2v1.5M21.5 12H20M2.5 12H4M5.3 5.3l1 1M18.7 5.3l-1 1"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 7l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/></symbol>
+    <symbol id="i-pine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5L12 13l8.5-6.5"/></symbol>
+    <symbol id="i-arrow-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-arrow-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-finger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.2A8 8 0 0 1 20 12v1"/><path d="M4 10.5A8 8 0 0 0 4 14"/><path d="M8 18.5c.6-1.6 1-3.4 1-5.5a3 3 0 0 1 6 0c0 1.2-.1 2.3-.3 3.4"/><path d="M12 13c0 3-.7 5.6-2 7.5"/><path d="M17.5 13c0 2.6-.5 5-1.4 7"/><path d="M6.6 17.5c.6-1.4.9-3 .9-4.5a4.5 4.5 0 0 1 7.4-3.4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/azav-logo-96.png" width="42" height="42" alt="">
+      <div class="brand-name">AZAVClub</div>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- =========================================================
+         1. JOIN CLUB: 3-STEP WIZARD
+    ========================================================== -->
+    <section class="view" id="view-join" aria-labelledby="join-title">
+      <div class="stack-lg">
+        <div class="progress" id="join-progress">
+          <div class="progress-label"><strong id="step-label">Step 1 of 3</strong><span id="step-name">Welcome</span></div>
+          <div class="progress-track" aria-hidden="true"><span class="on current"></span><span></span><span></span></div>
+        </div>
+
+        <!-- STEP 1 -->
+        <div class="stack-lg" data-step="1">
+          <div class="stack">
+            <img class="hero-logo" src="assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+            <p class="eyebrow">Arizona Audio/Video Club</p>
+            <h1 id="join-title">Pull up a chair. The music's better with company.</h1>
+            <p style="color:var(--text-2)">We're a friendly group of Valley music lovers, tinkerers and home-theater fans who meet every month to listen, compare and learn from each other. No sales pitch, no gear snobbery.</p>
+          </div>
+
+          <figure class="photo">
+            <div class="frame"><img alt="Pair of light-wood open-baffle speakers flanking a turntable and tube amplifier on an orange wooden stand" src="assets/axpona-open-baffle.jpg" style="object-position: 50% 60%" loading="eager"></div>
+            <figcaption>Open-baffle speakers and a tube amp, photographed by a member at AXPONA 2026.</figcaption>
+          </figure>
+
+          <div class="section-title"><h2>What membership gives you</h2></div>
+
+          <div class="card benefit">
+            <div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div>
+            <div>
+              <h3>Free monthly gatherings &amp; shootouts</h3>
+              <p>Hosted in members' rooms and local venues across Phoenix, Scottsdale, Tempe and the West Valley. Bring a record, hear a new amp, compare DACs blind.</p>
+              <p class="muted" style="margin-top:8px">Next up: a turntable cartridge shootout in Tempe on <span class="num">Saturday, Dec 12 at 1:00 PM</span>.</p>
+            </div>
+          </div>
+
+          <div class="card benefit">
+            <div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div>
+            <div>
+              <h3>Fellowship with local audiophiles</h3>
+              <p>Meet people who care about sound as much as you do. Many of them live just down the road.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Members within ~30 minutes</h3>
+            </div>
+            <p class="muted" style="margin-bottom:10px">Near Peoria, AZ <span class="num">85383</span>. You'll see full names after you join.</p>
+            <ul class="members">
+              <li><div class="avatar" aria-hidden="true">G</div><div class="who"><b>Gary M.</b><span class="num">Sun City West, 12 min away</span><span>Vintage Marantz, open-reel tape</span></div></li>
+              <li><div class="avatar" aria-hidden="true">D</div><div class="who"><b>Denise R.</b><span class="num">Glendale, 18 min away</span><span>Vinyl, tube amplification</span></div></li>
+              <li><div class="avatar" aria-hidden="true">A</div><div class="who"><b>Arturo V.</b><span class="num">Surprise, 21 min away</span><span>Room acoustics, DSP, measurement</span></div></li>
+              <li><div class="avatar" aria-hidden="true">P</div><div class="who"><b>Pat &amp; Lynn O.</b><span class="num">Litchfield Park, 27 min away</span><span>Home cinema, Dolby Atmos</span></div></li>
+            </ul>
+            <p class="muted" style="margin-top:8px">+ <span class="num">23</span> more members in the West Valley</p>
+          </div>
+
+          <figure class="photo">
+            <div class="frame"><img alt="Close-up of a turntable with a black record clamp and a ribbed brass platter edge" src="assets/axpona-turntable-clamp.jpg" style="object-position: 60% 65%" loading="lazy"></div>
+            <figcaption>A turntable with a brass platter at AXPONA 2026.</figcaption>
+          </figure>
+
+          <figure class="photo">
+            <div class="frame"><img alt="Tall floor-standing speakers and an equipment rack in front of a wall of wooden block diffusers" src="assets/axpona-diffuser-room.jpg" style="object-position: 50% 40%" loading="lazy"></div>
+            <figcaption>Wooden diffusers on the back wall of a listening room at AXPONA 2026.</figcaption>
+          </figure>
+
+          <div class="card benefit">
+            <div class="icon"><svg aria-hidden="true"><use href="#i-knob"/></svg></div>
+            <div>
+              <h3>Help from club experts</h3>
+              <p>Get practical advice on your own system from members who've done it before.</p>
+              <div class="chips"><span class="chip">Acoustics</span><span class="chip">DSP</span><span class="chip">Analog</span><span class="chip">Streaming</span><span class="chip">DIY</span><span class="chip">Home Cinema</span></div>
+            </div>
+          </div>
+
+          <div class="card benefit">
+            <div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div>
+            <div>
+              <h3>Share what you know</h3>
+              <p>Host a listening session, give a short talk, or help a newer member set up their room. Every member makes the club better.</p>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" data-next>Continue <svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
+          </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <form class="stack-lg" data-step="2" hidden novalidate id="join-form">
+          <div class="stack">
+            <h1>Tell us about you</h1>
+            <p style="color:var(--text-2)">So we can send event invitations and connect you with members nearby. We never sell or share your details.</p>
+          </div>
+
+          <fieldset class="card stack">
+            <legend class="sr-only">Contact information</legend>
+            <div class="section-title"><h3>Contact</h3></div>
+            <div class="field">
+              <label for="j-name">Full name</label>
+              <input class="input" id="j-name" name="name" autocomplete="name" value="Margaret Ellison">
+              <p class="error" id="j-name-err" hidden>Please enter your full name.</p>
+            </div>
+            <div class="field">
+              <label for="j-nick">Nickname <span class="optional">(optional)</span></label>
+              <input class="input" id="j-nick" name="nickname" autocomplete="nickname" value="Peggy">
+              <p class="help">What you'd like on your name badge at gatherings.</p>
+            </div>
+            <div class="field">
+              <label for="j-email">Email address</label>
+              <input class="input" id="j-email" type="email" name="email" autocomplete="email" inputmode="email" value="peggy.ellison@example.com">
+              <p class="error" id="j-email-err" hidden>Please enter a valid email address.</p>
+            </div>
+            <div class="field">
+              <label for="j-phone">Phone number</label>
+              <input class="input" id="j-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" value="(623) 555-0147">
+            </div>
+          </fieldset>
+
+          <fieldset class="card stack">
+            <legend class="sr-only">Mailing addresses</legend>
+            <div class="section-title"><h3>Mailing address</h3><p class="muted">Where we'll send your member card and newsletter.</p></div>
+
+            <div class="addr-card">
+              <span class="addr-tag"><svg aria-hidden="true"><use href="#i-home"/></svg><span data-primary-tag>Home in Arizona</span></span>
+              <div class="field"><label for="j-a1">Street address</label><input class="input" id="j-a1" autocomplete="address-line1" value="9418 W Lone Cactus Dr"></div>
+              <div class="field"><label for="j-a2">Apt, suite or unit <span class="optional">(optional)</span></label><input class="input" id="j-a2" autocomplete="address-line2" value=""></div>
+              <div class="field"><label for="j-city">City</label><input class="input" id="j-city" autocomplete="address-level2" value="Peoria"></div>
+              <div class="field"><label for="j-state">State</label><input class="input" id="j-state" autocomplete="address-level1" value="AZ"></div>
+              <div class="field"><label for="j-zip">ZIP code</label><input class="input" id="j-zip" inputmode="numeric" autocomplete="postal-code" value="85383"></div>
+            </div>
+
+            <div class="toggle-row" data-toggle-row>
+              <div class="txt" id="j-snow-lbl"><b>Add a second / snowbird address</b><span>For members who spend part of the year away from Arizona.</span></div>
+              <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="j-snow-lbl" id="j-snow"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+            </div>
+
+            <div class="addr-card" id="j-second" hidden>
+              <span class="addr-tag"><svg aria-hidden="true"><use href="#i-pine"/></svg><span data-season-tag>Summer address</span></span>
+              <div class="field">
+                <span class="label" id="j-season-lbl">When do you use this address?</span>
+                <div class="seg-stack" role="radiogroup" aria-labelledby="j-season-lbl" data-season-group="j">
+                  <button type="button" class="seg-option" role="radio" aria-checked="true" data-season="Summer Away"><span class="dot"></span><span><b>Winter AZ / Summer Away</b><span class="sub">Here October to April, away May to September</span></span></button>
+                  <button type="button" class="seg-option" role="radio" aria-checked="false" data-season="Winter Away"><span class="dot"></span><span><b>Summer AZ / Winter Away</b><span class="sub">Away during the cooler months</span></span></button>
+                  <button type="button" class="seg-option" role="radio" aria-checked="false" data-season="Occasional"><span class="dot"></span><span><b>Occasional / year-round</b><span class="sub">Cabin, family home or business address</span></span></button>
+                </div>
+              </div>
+              <div class="field"><label for="j-b1">Street address</label><input class="input" id="j-b1" value="2207 Lakeshore Rd"></div>
+              <div class="field"><label for="j-b2">Apt, suite or unit <span class="optional">(optional)</span></label><input class="input" id="j-b2" value=""></div>
+              <div class="field"><label for="j-bcity">City</label><input class="input" id="j-bcity" value="Petoskey"></div>
+              <div class="field"><label for="j-bstate">State</label><input class="input" id="j-bstate" value="MI"></div>
+              <div class="field"><label for="j-bzip">ZIP code</label><input class="input" id="j-bzip" inputmode="numeric" value="49770"></div>
+            </div>
+          </fieldset>
+
+          <fieldset class="card stack">
+            <legend class="sr-only">Areas of interest</legend>
+            <div class="section-title"><h3>What do you enjoy?</h3><p class="muted">Tap all that apply. We'll use these to suggest events and members to meet.</p></div>
+            <div class="pills" data-pills="join"></div>
+            <p class="pill-count" data-pill-count="join"></p>
+          </fieldset>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" data-next>Continue to dues <svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
+            <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
+          </div>
+        </form>
+
+        <!-- STEP 3 -->
+        <div class="stack-lg" data-step="3" hidden>
+          <div class="stack">
+            <h1>Annual dues</h1>
+            <p style="color:var(--text-2)">One simple yearly membership. Every monthly gathering is included, and there's never a door charge.</p>
+          </div>
+
+          <figure class="photo">
+            <div class="frame"><img alt="Pair of wood-cabinet horn speakers with a tall cylindrical column between them" src="assets/axpona-wood-horns.jpg" style="object-position: 50% 55%" loading="lazy"></div>
+            <figcaption>Wood horn speakers at AXPONA 2026.</figcaption>
+          </figure>
+
+          <div class="card walnut">
+            <p class="eyebrow">Membership summary</p>
+            <h3 style="margin:6px 0 14px" data-join-name>Margaret “Peggy” Ellison</h3>
+            <div class="dues-line"><span>Annual membership</span><span class="amt">$45.00</span></div>
+            <div class="dues-line"><span>Monthly gatherings &amp; shootouts</span><span class="amt">Included</span></div>
+            <div class="dues-line"><span>Member directory &amp; expert help</span><span class="amt">Included</span></div>
+            <div class="dues-total"><span>Due today</span><span class="amt">$45.00</span></div>
+            <p class="muted num" style="margin-top:6px">Membership runs from Dec 3, 2026 to Dec 3, 2027</p>
+          </div>
+
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>Through PayPal. Turn off anytime.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="j-auto-lbl" id="j-auto" data-autorenew="join"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+          <div class="notice on" data-autorenew-note="join" aria-live="polite"></div>
+
+          <div class="btn-row">
+            <button class="btn btn-paypal" type="button" data-paypal="join">
+              Pay $45.00 with PayPal
+            </button>
+            <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
+            <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
+          </div>
+        </div>
+
+        <!-- DONE -->
+        <div class="stack-lg center" data-step="4" hidden>
+          <div class="success-mark"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
+          <h1>Welcome to the club, <span data-join-first>Peggy</span>.</h1>
+          <p style="color:var(--text-2)">A confirmation is on its way to <b style="color:var(--text)" data-join-email>peggy.ellison@example.com</b>. Your first gathering is <b style="color:var(--text)" class="num">Saturday, Dec 12</b> in Tempe. We'll save you a seat.</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" data-goto="profile">View my profile</button>
+            <button class="btn btn-secondary" type="button" data-restart>Start over (prototype)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. RENEW
+    ========================================================== -->
+    <section class="view" id="view-renew" aria-labelledby="renew-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="renew-title">Renew your membership</h1>
+        </div>
+
+        <div class="card walnut member-card">
+          <p class="eyebrow">Member card</p>
+          <h2 style="margin:6px 0 10px">Robert “Bob” Hennessey</h2>
+          <div class="row"><span class="k">Status</span><span class="v"><span class="badge due"><span class="led"></span>Active, renewal due soon</span></span></div>
+          <div class="row"><span class="k">Anniversary date</span><span class="v num">January 15, 2027</span><span class="muted num">43 days from today</span></div>
+          <div class="row"><span class="k">Member since</span><span class="v num">2017</span></div>
+          <div class="row"><span class="k">Member number</span><span class="v num">0412</span></div>
+        </div>
+
+        <figure class="photo">
+          <div class="frame"><img alt="Dimly lit home cinema with wood-paneled walls, sconces, deep sofas and a large projection screen" src="assets/home-cinema-placeholder.webp" style="object-position: 60% 55%" loading="lazy"></div>
+          <figcaption>A dedicated home cinema room.</figcaption>
+        </figure>
+
+        <div class="card">
+          <div class="card-head"><h3>Another year of good listening</h3></div>
+          <div class="stack">
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Free monthly gatherings</b><p>12 meetings a year, plus shootouts and room tours.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>Local peer connections</b><p><span class="num">27</span> members live within 30 minutes of you.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-knob"/></svg></div><div><b>Expert help</b><p>Acoustics, DSP, analog, streaming, DIY and home cinema.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p>Your vintage-restoration know-how helps newer members.</p></div></div>
+          </div>
+        </div>
+
+        <div class="card walnut">
+          <p class="eyebrow">Renewal</p>
+          <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt">$45.00</span></div>
+          <div class="dues-line"><span>New term</span><span class="amt num">Jan 15, 2027 to Jan 15, 2028</span></div>
+          <div class="dues-total"><span>Total</span><span class="amt">$45.00</span></div>
+        </div>
+
+        <div class="toggle-row" data-toggle-row>
+          <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>Through PayPal. Turn off anytime.</span></div>
+          <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="r-auto-lbl" id="r-auto" data-autorenew="renew"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+        </div>
+        <div class="notice on" data-autorenew-note="renew" aria-live="polite"></div>
+
+        <div class="btn-row">
+          <button class="btn btn-paypal" type="button" data-paypal="renew">
+            Renew $45.00 with PayPal
+          </button>
+          <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. MY PROFILE
+    ========================================================== -->
+    <section class="view" id="view-profile" aria-labelledby="profile-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="profile-title">Hello, Bob</h1>
+          <p style="color:var(--text-2)">Keep your details current so invitations and the newsletter reach you, wherever you're spending the season.</p>
+        </div>
+
+        <figure class="photo">
+          <div class="frame"><img alt="Bookshelf speakers and a turntable on a walnut mid-century credenza in front of a slatted wall" src="assets/axpona-walnut-credenza.jpg" style="object-position: 45% 60%" loading="lazy"></div>
+          <figcaption>Soon you'll be able to add a photo of your own listening room here.</figcaption>
+        </figure>
+
+        <div class="card" id="contact-card"></div>
+        <div class="card" id="address-card"></div>
+
+        <div class="card stack">
+          <div class="section-title"><h3>Areas of interest</h3><p class="muted">Tap to turn on or off.</p></div>
+          <div class="pills" data-pills="profile"></div>
+          <p class="pill-count" data-pill-count="profile"></p>
+          <hr class="divider">
+          <div class="field">
+            <label for="p-note">My system / focus <span class="optional">(optional)</span></label>
+            <textarea class="input" id="p-note" maxlength="280" rows="4">Restored Marantz 2270 into Klipsch Heresy IIs. Rega P6 for vinyl. Working on room treatment for a bright, tiled living room.</textarea>
+            <p class="help num" id="p-note-count">0 / 280 characters</p>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" id="p-save">Save changes</button>
+          <p class="secure-note" id="p-dirty" hidden><svg aria-hidden="true"><use href="#i-info"/></svg>You have unsaved changes.</p>
+        </div>
+
+        <div class="card stack" id="security-card"></div>
+
+        <div class="card stack">
+          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this phone or computer. Nothing to save.</p></div>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+          </div>
+        </div>
+
+        <div class="card stack tour-card">
+          <div class="section-title"><h3>Prototype tour: signing in</h3><p class="muted">For reviewers only. Members won't see this card.</p></div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" data-tour="link">A member opens a renewal link</button>
+            <button class="btn btn-secondary" type="button" data-tour="signin">The everyday sign-in screen</button>
+            <button class="btn btn-secondary" type="button" data-tour="officer">An officer sends a sign-in link</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SIGN-IN: LINK LANDING (what a member sees after tapping a link)
+    ========================================================== -->
+    <section class="view" id="view-link" aria-labelledby="link-title" hidden>
+      <div class="stack-lg">
+        <img class="hero-logo" src="assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+        <div class="stack">
+          <h1 id="link-title">Welcome back, Bob</h1>
+          <p style="color:var(--text-2)" id="link-why">Linda Park, the club Treasurer, sent you this link so you can renew your membership.</p>
+        </div>
+        <div class="card walnut who-card">
+          <p class="eyebrow">Signing in as</p>
+          <p class="v" style="margin-top:6px">Robert Hennessey</p>
+          <p class="muted num">bob.hennessey@example.com</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" id="link-signin">Sign in</button>
+          <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>No password needed.</p>
+        </div>
+        <p class="muted" id="link-expiry">This link works once and expires on Thursday, Dec 10, 2026. If you're not Bob, simply close this page.</p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SIGN-IN: OFFER FINGERPRINT OR FACE (a passkey, never called that)
+    ========================================================== -->
+    <section class="view" id="view-passkey" aria-labelledby="passkey-title" hidden>
+      <div class="stack-lg">
+        <div class="big-icon"><svg aria-hidden="true"><use href="#i-finger"/></svg></div>
+        <div class="stack">
+          <h1 id="passkey-title">Use your fingerprint or face to sign in next time?</h1>
+          <p style="color:var(--text-2)">Next time, just touch the sensor or look at your phone. No email link, no password.</p>
+        </div>
+        <div class="card stack">
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>It stays on your phone</b><p>Your fingerprint or face never leaves your phone. The club never sees it.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></div><div><b>It comes with you to a new phone</b><p>If your phone is signed in to an Apple or Google account, this moves with you.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-info"/></svg></div><div><b>You can change your mind</b><p>Turn it off any time in My Profile. Email links will always work too.</p></div></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" id="passkey-yes"><svg aria-hidden="true"><use href="#i-finger"/></svg>Yes, set it up</button>
+          <button class="btn btn-secondary" type="button" id="passkey-no">Not now</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SIGN-IN: EVERYDAY SCREEN
+    ========================================================== -->
+    <section class="view" id="view-signin" aria-labelledby="signin-title" hidden>
+      <div class="stack-lg">
+        <img class="hero-logo" src="assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+        <div class="stack">
+          <h1 id="signin-title">Sign in</h1>
+          <p style="color:var(--text-2)">Welcome back. There's no password to remember.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" id="signin-bio"><svg aria-hidden="true"><use href="#i-finger"/></svg>Sign in with fingerprint or face</button>
+        </div>
+        <div class="or-divider">or</div>
+        <div class="card stack" id="email-link-card"></div>
+        <p class="muted">Need a hand? Any club officer can help at a monthly gathering, or send you a sign-in link.</p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         OFFICER: SEND A SIGN-IN LINK
+    ========================================================== -->
+    <section class="view" id="view-officer" aria-labelledby="officer-title" hidden>
+      <div class="stack-lg">
+        <button class="btn btn-ghost btn-back" type="button" data-goto="profile"><svg aria-hidden="true"><use href="#i-arrow-l"/></svg>My Profile</button>
+        <div class="stack">
+          <h1 id="officer-title">Send a sign-in link</h1>
+          <p style="color:var(--text-2)">Signed in as Linda Park, Treasurer. The member gets a link that works once. They never need a password.</p>
+        </div>
+
+        <div class="card stack">
+          <span class="label" id="o-purpose-lbl">What is the link for?</span>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="o-purpose-lbl" id="o-purpose">
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-v="renew"><span class="dot"></span><span><b>Renew membership</b><span class="sub">Opens the Renew screen after they sign in</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="join"><span class="dot"></span><span><b>Join the club</b><span class="sub">For someone who isn't a member yet</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="help"><span class="dot"></span><span><b>Help signing in</b><span class="sub">New phone, lost link, or fingerprint trouble</span></span></button>
+          </div>
+        </div>
+
+        <div class="card stack" id="o-member-card">
+          <div class="field">
+            <label for="o-search">Member</label>
+            <input class="input" id="o-search" type="search" placeholder="Type part of a name" autocomplete="off">
+          </div>
+          <div class="seg-stack" role="radiogroup" aria-label="Matching members" id="o-results"></div>
+        </div>
+
+        <div class="card stack" id="o-new-card" hidden>
+          <div class="field"><label for="o-new-name">New member's name</label><input class="input" id="o-new-name" autocomplete="off" value="Walter Brandt"></div>
+          <div class="field"><label for="o-new-email">Their email address</label><input class="input" id="o-new-email" type="email" inputmode="email" autocomplete="off" value="walt.brandt@example.com"></div>
+        </div>
+
+        <div class="card stack">
+          <span class="label" id="o-via-lbl">How should they get it?</span>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="o-via-lbl" id="o-via">
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-v="email"><span class="dot"></span><span><b>Send by email</b><span class="sub num" id="o-via-email">bob.hennessey@example.com</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="code"><span class="dot"></span><span><b>Show a code to scan in person</b><span class="sub">Handy at a monthly gathering</span></span></button>
+          </div>
+        </div>
+
+        <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>The link works once and expires in 7 days. Every link you send is listed below, so the other officers can see it too.</span></div>
+        <div class="btn-row"><button class="btn btn-primary" type="button" id="o-send"><svg aria-hidden="true"><use href="#i-send"/></svg>Send link</button></div>
+        <div id="o-result" aria-live="polite"></div>
+
+        <div class="card">
+          <div class="card-head"><h3>Recent links</h3></div>
+          <ul class="log" id="o-log"></ul>
+        </div>
+        <p class="muted">Officers always sign in with fingerprint or face. Email links can't open these tools.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============ BOTTOM TAB BAR ============ -->
+  <nav class="tabbar" aria-label="Main">
+    <button class="tab" type="button" data-tab="join" aria-current="page"><svg aria-hidden="true"><use href="#i-join"/></svg>Join Club</button>
+    <button class="tab" type="button" data-tab="renew"><svg aria-hidden="true"><use href="#i-renew"/></svg>Renew</button>
+    <button class="tab" type="button" data-tab="profile"><svg aria-hidden="true"><use href="#i-profile"/></svg>My Profile</button>
+  </nav>
+</div>
+
+<!-- ============ PAYPAL SHEET (prototype) ============ -->
+<div class="scrim" id="pp-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pp-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <p class="eyebrow">Prototype</p>
+      <h2 id="pp-title">Continue to PayPal</h2>
+      <p style="color:var(--text-2)">In the live app, this opens PayPal's secure checkout in a new window. No payment is taken in this prototype.</p>
+      <div class="card" style="padding:16px">
+        <div class="dues-line"><span>Amount</span><span class="amt">$45.00</span></div>
+        <div class="dues-line"><span>Billing</span><span class="amt" id="pp-billing">Yearly, auto-renew</span></div>
+        <div class="dues-line"><span>Next charge</span><span class="amt num" id="pp-next">Dec 3, 2027</span></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="pp-confirm">Simulate successful payment</button>
+        <button class="btn btn-secondary" type="button" id="pp-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PHONE'S OWN FINGERPRINT / FACE PROMPT (prototype stand-in) ============ -->
+<div class="scrim" id="os-scrim" hidden>
+  <div class="sheet os-sheet" role="dialog" aria-modal="true" aria-labelledby="os-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <p class="muted">Prototype: your phone shows its own version of this.</p>
+      <div class="big-icon"><svg aria-hidden="true"><use href="#i-finger"/></svg></div>
+      <h2 id="os-title">Save a sign-in for AZAVClub?</h2>
+      <p style="color:var(--text-2)" id="os-text">Your phone will confirm it's you with your fingerprint, face or screen lock.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="os-ok">Simulate fingerprint</button>
+        <button class="btn btn-secondary" type="button" id="os-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  /* ---------- Theme: "Match my phone" by default, or a member's own choice ---------- */
+  const root = document.documentElement;
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  let pref = 'auto';
+  try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+  const deviceRoom = () => {
+    const host = root.dataset.theme; // set by the claude.ai viewer, if any
+    if (host === 'light') return 'light';
+    if (host === 'dark') return 'dim';
+    return darkQuery.matches ? 'dim' : 'light';
+  };
+  const applyRoom = () => {
+    const room = pref === 'auto' ? deviceRoom() : pref;
+    root.dataset.room = room;
+    $('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+    $$('#display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
+  };
+  $$('#display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
+    pref = b.dataset.pref;
+    try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+    applyRoom();
+  }));
+  darkQuery.addEventListener('change', applyRoom);
+  const hostWatch = new MutationObserver(applyRoom);
+  hostWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  applyRoom();
+  /* ---------- Image fallback ---------- */
+  $$('.photo img').forEach(img => {
+    const fail = () => img.parentElement.classList.add('noimg');
+    if (img.complete && img.naturalWidth === 0) fail();
+    img.addEventListener('error', fail);
+  });
+
+  /* ---------- Scrolling: the window on phones, the framed column on wider screens ---------- */
+  const toTop = behavior => { const m = $('#main'); if (m.scrollHeight > m.clientHeight) m.scrollTo({ top: 0, behavior }); window.scrollTo({ top: 0, behavior }); };
+
+  /* ---------- Toast ---------- */
+  let toastTimer;
+  const toast = msg => {
+    $('#toast-msg').textContent = msg;
+    $('#toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('#toast').hidden = true, 2800);
+  };
+
+  /* ---------- Tabs ---------- */
+  const views = ['join', 'renew', 'profile', 'link', 'passkey', 'signin', 'officer'];
+  const needsSignIn = ['renew', 'profile', 'officer'];
+  const tabOf = { link: 'renew', passkey: 'renew', officer: 'profile' };
+  const auth = { signedIn: true, hasPasskey: false, after: 'renew' };
+  const showTab = (name, focus) => {
+    if (!views.includes(name)) name = 'join';
+    if (needsSignIn.includes(name) && !auth.signedIn) { auth.after = name; name = 'signin'; }
+    if (name === 'signin' && auth.signedIn) name = auth.after;
+    document.dispatchEvent(new CustomEvent('view', { detail: name }));
+    views.forEach(v => $('#view-' + v).hidden = v !== name);
+    const tab = name === 'signin' ? (tabOf[auth.after] || auth.after) : (tabOf[name] || name);
+    $$('.tab').forEach(t => t.dataset.tab === tab ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+    if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    toTop();
+    if (focus) $('#view-' + name + ' h1').setAttribute('tabindex', '-1'), $('#view-' + name + ' h1').focus({ preventScroll: true });
+  };
+  $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab, true)));
+  $$('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto, true)));
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+  /* ---------- Switches ---------- */
+  const setSwitch = (sw, on) => {
+    sw.setAttribute('aria-checked', String(on));
+    sw.dispatchEvent(new CustomEvent('switch', { detail: on }));
+  };
+  const flip = sw => setSwitch(sw, sw.getAttribute('aria-checked') !== 'true');
+  $$('.switch').forEach(sw => sw.addEventListener('click', e => { e.stopPropagation(); flip(sw); }));
+  $$('[data-toggle-row]').forEach(row => row.addEventListener('click', () => flip($('.switch', row))));
+
+  /* ---------- Auto-renew notes ---------- */
+  const autoText = {
+    join: {
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 on <span class="num">Dec 3, 2027</span>. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
+      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $45.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
+    },
+    renew: {
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 each <span class="num">January 15</span>. We\'ll email a reminder 2 weeks before. You can turn it off anytime.</span>',
+      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $45.00, and nothing more will be charged. We\'ll send you a friendly email reminder next December to renew.</span>'
+    }
+  };
+  const autoState = { join: true, renew: true };
+  $$('[data-autorenew]').forEach(sw => {
+    const k = sw.dataset.autorenew;
+    const note = $(`[data-autorenew-note="${k}"]`);
+    const paint = on => { autoState[k] = on; note.innerHTML = autoText[k][on ? 'on' : 'off']; note.classList.toggle('on', on); };
+    sw.addEventListener('switch', e => paint(e.detail));
+    paint(true);
+  });
+
+  /* ---------- Interest pills ---------- */
+  const INTERESTS = ['DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming', 'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music'];
+  const pillSel = {
+    join: new Set(['Vinyl Collecting', 'Lossless Streaming', 'Live Music']),
+    profile: new Set(['Vintage Gear', 'Vinyl Collecting', 'Room Acoustics & DSP', 'Tube Amplification', 'DIY Audio'])
+  };
+  const renderPills = key => {
+    const wrap = $(`[data-pills="${key}"]`);
+    wrap.innerHTML = '';
+    INTERESTS.forEach(name => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pill';
+      b.setAttribute('aria-pressed', String(pillSel[key].has(name)));
+      b.innerHTML = `<span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>${name.replace('&', '&amp;')}`;
+      b.addEventListener('click', () => {
+        pillSel[key].has(name) ? pillSel[key].delete(name) : pillSel[key].add(name);
+        b.setAttribute('aria-pressed', String(pillSel[key].has(name)));
+        countPills(key);
+        if (key === 'profile') markDirty();
+      });
+      wrap.appendChild(b);
+    });
+    countPills(key);
+  };
+  const countPills = key => {
+    const n = pillSel[key].size;
+    $(`[data-pill-count="${key}"]`).textContent = n ? `${n} selected` : 'None selected yet. That\'s fine too.';
+  };
+
+  /* ---------- Season selectors ---------- */
+  const primaryTag = s => ({ 'Summer Away': 'Winter home in Arizona', 'Winter Away': 'Summer home in Arizona' })[s] || 'Home in Arizona';
+  const seasonTag = s => ({ 'Summer Away': 'Summer address', 'Winter Away': 'Winter address', 'Occasional': 'Second address' })[s] || 'Second address';
+  const wireSeason = (group, onPick) => {
+    $$('.seg-option', group).forEach(opt => opt.addEventListener('click', () => {
+      $$('.seg-option', group).forEach(o => o.setAttribute('aria-checked', String(o === opt)));
+      onPick(opt.dataset.season);
+    }));
+  };
+
+  /* ---------- JOIN WIZARD ---------- */
+  const stepNames = { 1: 'Welcome', 2: 'Your details', 3: 'Dues & payment', 4: 'All set' };
+  let step = 1;
+  const goStep = n => {
+    step = n;
+    $$('#view-join [data-step]').forEach(s => s.hidden = Number(s.dataset.step) !== n);
+    $('#join-progress').hidden = n === 4;
+    $('#step-label').textContent = `Step ${Math.min(n, 3)} of 3`;
+    $('#step-name').textContent = stepNames[n];
+    $$('#join-progress .progress-track span').forEach((s, i) => { s.classList.toggle('on', i < n); s.classList.toggle('current', i === n - 1); });
+    toTop('smooth');
+    const h = $(`#view-join [data-step="${n}"] h1`);
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  };
+  const validateStep2 = () => {
+    const name = $('#j-name'), email = $('#j-email');
+    const nameOk = name.value.trim().split(/\s+/).length >= 2;
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    name.setAttribute('aria-invalid', String(!nameOk)); $('#j-name-err').hidden = nameOk;
+    email.setAttribute('aria-invalid', String(!emailOk)); $('#j-email-err').hidden = emailOk;
+    if (!nameOk) { name.focus(); return false; }
+    if (!emailOk) { email.focus(); return false; }
+    return true;
+  };
+  const fillSummary = () => {
+    const full = $('#j-name').value.trim(), nick = $('#j-nick').value.trim();
+    const parts = full.split(/\s+/);
+    $('[data-join-name]').textContent = nick ? `${parts[0]} “${nick}” ${parts.slice(1).join(' ')}` : full;
+    $('[data-join-first]').textContent = nick || parts[0];
+    $('[data-join-email]').textContent = $('#j-email').value.trim();
+  };
+  $$('#view-join [data-next]').forEach(b => b.addEventListener('click', () => {
+    if (step === 2) { if (!validateStep2()) return; fillSummary(); }
+    goStep(step + 1);
+  }));
+  $$('#view-join [data-back]').forEach(b => b.addEventListener('click', () => goStep(step - 1)));
+  $('[data-restart]').addEventListener('click', () => goStep(1));
+
+  const jSnow = $('#j-snow');
+  jSnow.addEventListener('switch', e => {
+    $('#j-second').hidden = !e.detail;
+    if (e.detail) {
+      // Bring the new form's top ("When do you use this address?") up under the header, smoothly.
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => $('#j-second').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
+    }
+    const s = $('[data-season-group="j"] [aria-checked="true"]').dataset.season;
+    $('[data-primary-tag]').textContent = primaryTag(e.detail ? s : null);
+  });
+  wireSeason($('[data-season-group="j"]'), s => {
+    $('[data-season-tag]').textContent = seasonTag(s);
+    $('[data-primary-tag]').textContent = primaryTag(s);
+  });
+
+  /* ---------- PayPal sheet ---------- */
+  let ppContext = 'join';
+  const openPP = ctx => {
+    ppContext = ctx;
+    const auto = autoState[ctx];
+    $('#pp-billing').textContent = auto ? 'Yearly, auto-renew' : 'One-time, 1 year';
+    $('#pp-next').textContent = auto ? (ctx === 'join' ? 'Dec 3, 2027' : 'Jan 15, 2028') : 'None. We\'ll email a reminder.';
+    $('#pp-scrim').hidden = false;
+    $('#pp-confirm').focus();
+  };
+  const closePP = () => { $('#pp-scrim').hidden = true; };
+  $$('[data-paypal]').forEach(b => b.addEventListener('click', () => openPP(b.dataset.paypal)));
+  $('#pp-cancel').addEventListener('click', closePP);
+  $('#pp-scrim').addEventListener('click', e => { if (e.target.id === 'pp-scrim') closePP(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#pp-scrim').hidden) closePP(); });
+  $('#pp-confirm').addEventListener('click', () => {
+    closePP();
+    if (ppContext === 'join') goStep(4);
+    else {
+      const badge = $('#view-renew .badge');
+      badge.className = 'badge ok';
+      badge.innerHTML = '<span class="led"></span>Renewed through Jan 15, 2028';
+      toast('Thanks, Bob. You\'re renewed through Jan 15, 2028.');
+    }
+  });
+
+  /* ---------- PROFILE ---------- */
+  const profile = {
+    contact: { name: 'Robert Hennessey', nickname: 'Bob', email: 'bob.hennessey@example.com', phone: '(623) 555-0182' },
+    addresses: [
+      { tag: 'Winter home in Arizona', icon: 'i-home', line1: '8742 W Calle Lejos', line2: '', city: 'Peoria', state: 'AZ', zip: '85383' },
+      { tag: 'Summer address', icon: 'i-pine', season: 'Summer Away', line1: '1180 N Lakeshore Dr', line2: 'Unit 4', city: 'Bayfield', state: 'WI', zip: '54814' }
+    ]
+  };
+  const editing = { contact: false, addr: [false, false], confirmRemove: false };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let dirty = false;
+  const markDirty = () => { dirty = true; $('#p-dirty').hidden = false; };
+
+  const field = (id, label, val, attrs = '', optional = false) =>
+    `<div class="field"><label for="${id}">${label}${optional ? ' <span class="optional">(optional)</span>' : ''}</label><input class="input" id="${id}" value="${esc(val)}" ${attrs}></div>`;
+
+  const renderContact = () => {
+    const c = profile.contact, el = $('#contact-card');
+    if (!editing.contact) {
+      el.innerHTML = `
+        <div class="card-head"><h3>Contact info</h3><button class="btn btn-ghost" type="button" data-act="edit-contact"><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit</button></div>
+        <div class="kv">
+          <div class="row"><span class="k">Full name</span><span class="v">${esc(c.name)}</span></div>
+          <div class="row"><span class="k">Nickname</span><span class="v">${esc(c.nickname) || '<span class="muted">None</span>'}</span></div>
+          <div class="row"><span class="k">Email address</span><span class="v num">${esc(c.email)}</span></div>
+          <div class="row"><span class="k">Phone number</span><span class="v num">${esc(c.phone)}</span></div>
+        </div>`;
+    } else {
+      el.innerHTML = `
+        <div class="card-head"><h3>Edit contact info</h3></div>
+        <div class="stack">
+          ${field('pc-name', 'Full name', c.name, 'autocomplete="name"')}
+          ${field('pc-nick', 'Nickname', c.nickname, 'autocomplete="nickname"', true)}
+          ${field('pc-email', 'Email address', c.email, 'type="email" inputmode="email" autocomplete="email"')}
+          ${field('pc-phone', 'Phone number', c.phone, 'type="tel" inputmode="tel" autocomplete="tel"')}
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" data-act="done-contact">Done</button>
+            <button class="btn btn-secondary" type="button" data-act="cancel-contact">Cancel</button>
+          </div>
+        </div>`;
+      $('#pc-name').focus();
+    }
+  };
+
+  const addrText = a => `${esc(a.line1)}${a.line2 ? ', ' + esc(a.line2) : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}`;
+  const seasonOptions = (sel) => [
+    ['Summer Away', 'Winter AZ / Summer Away', 'Here October to April, away May to September'],
+    ['Winter Away', 'Summer AZ / Winter Away', 'Away during the cooler months'],
+    ['Occasional', 'Occasional / year-round', 'Cabin, family home or business address']
+  ].map(([v, t, s]) => `<button type="button" class="seg-option" role="radio" aria-checked="${v === sel}" data-season="${v}"><span class="dot"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('');
+
+  const renderAddresses = () => {
+    profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
+    const el = $('#address-card');
+    const parts = [`<div class="card-head"><h3>Mailing addresses</h3><span class="muted num">${profile.addresses.length} of 2</span></div><div class="stack">`];
+    profile.addresses.forEach((a, i) => {
+      if (!editing.addr[i]) {
+        parts.push(`
+          <div class="addr-card">
+            <span class="addr-tag"><svg aria-hidden="true"><use href="#${a.icon}"/></svg>${esc(a.tag)}</span>
+            <p class="addr-text">${addrText(a)}</p>
+            ${i === 1 && editing.confirmRemove ? `
+              <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this address? Mail will only go to your primary address.</span></div>
+              <div class="btn-row">
+                <button class="btn btn-danger" type="button" data-act="remove-yes">Yes, remove it</button>
+                <button class="btn btn-secondary" type="button" data-act="remove-no">Keep it</button>
+              </div>` : `
+              <div class="btn-row">
+                <button class="btn btn-secondary" type="button" data-act="edit-addr" data-i="${i}"><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit address</button>
+                ${i === 1 ? '<button class="btn btn-danger" type="button" data-act="remove-addr">Remove second address</button>' : ''}
+              </div>`}
+          </div>`);
+      } else {
+        parts.push(`
+          <div class="addr-card">
+            <span class="addr-tag"><svg aria-hidden="true"><use href="#${a.icon}"/></svg>${esc(a.tag)}</span>
+            ${i === 1 ? `<div class="field"><span class="label" id="pa-season-lbl">When do you use this address?</span><div class="seg-stack" role="radiogroup" aria-labelledby="pa-season-lbl" data-season-group="p">${seasonOptions(a.season)}</div></div>` : ''}
+            ${field(`pa${i}-l1`, 'Street address', a.line1, 'autocomplete="address-line1"')}
+            ${field(`pa${i}-l2`, 'Apt, suite or unit', a.line2, 'autocomplete="address-line2"', true)}
+            ${field(`pa${i}-city`, 'City', a.city, 'autocomplete="address-level2"')}
+            ${field(`pa${i}-state`, 'State', a.state, 'autocomplete="address-level1"')}
+            ${field(`pa${i}-zip`, 'ZIP code', a.zip, 'inputmode="numeric" autocomplete="postal-code"')}
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" data-act="done-addr" data-i="${i}">Done</button>
+              <button class="btn btn-secondary" type="button" data-act="cancel-addr" data-i="${i}">Cancel</button>
+            </div>
+          </div>`);
+      }
+    });
+    if (profile.addresses.length < 2) {
+      parts.push(`<button class="btn btn-secondary" type="button" data-act="add-addr"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add a second / snowbird address</button>`);
+    }
+    parts.push('</div>');
+    el.innerHTML = parts.join('');
+    const grp = $('[data-season-group="p"]', el);
+    if (grp) wireSeason(grp, s => { grp.dataset.picked = s; });
+  };
+
+  $('#contact-card').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    if (act === 'edit-contact') editing.contact = true;
+    if (act === 'cancel-contact') editing.contact = false;
+    if (act === 'done-contact') {
+      Object.assign(profile.contact, { name: $('#pc-name').value.trim(), nickname: $('#pc-nick').value.trim(), email: $('#pc-email').value.trim(), phone: $('#pc-phone').value.trim() });
+      editing.contact = false; markDirty();
+      $('#profile-title').textContent = `Hello, ${profile.contact.nickname || profile.contact.name.split(' ')[0]}`;
+    }
+    renderContact();
+  });
+
+  $('#address-card').addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act, i = Number(btn.dataset.i);
+    if (act === 'edit-addr') { editing.addr[i] = true; editing.confirmRemove = false; }
+    if (act === 'cancel-addr') {
+      editing.addr[i] = false;
+      if (profile.addresses[i]._new) { profile.addresses.splice(i, 1); }
+    }
+    if (act === 'done-addr') {
+      const a = profile.addresses[i];
+      Object.assign(a, { line1: $(`#pa${i}-l1`).value.trim(), line2: $(`#pa${i}-l2`).value.trim(), city: $(`#pa${i}-city`).value.trim(), state: $(`#pa${i}-state`).value.trim().toUpperCase(), zip: $(`#pa${i}-zip`).value.trim() });
+      if (i === 1) {
+        const picked = $('[data-season-group="p"] [aria-checked="true"]')?.dataset.season || a.season;
+        a.season = picked; a.tag = seasonTag(picked);
+      }
+      if (!a.line1 || !a.city) { toast('Please add at least a street and city.'); return; }
+      delete a._new; editing.addr[i] = false; markDirty();
+    }
+    if (act === 'remove-addr') editing.confirmRemove = true;
+    if (act === 'remove-no') editing.confirmRemove = false;
+    if (act === 'remove-yes') { profile.addresses.splice(1, 1); editing.addr[1] = false; editing.confirmRemove = false; markDirty(); toast('Second address removed.'); }
+    if (act === 'add-addr') {
+      profile.addresses.push({ tag: 'Summer address', icon: 'i-pine', season: 'Summer Away', line1: '', line2: '', city: '', state: '', zip: '', _new: true });
+      editing.addr[1] = true;
+    }
+    renderAddresses();
+    if (act === 'edit-addr' || act === 'add-addr') $(`#pa${act === 'add-addr' ? 1 : i}-l1`)?.focus();
+  });
+
+  const note = $('#p-note');
+  const countNote = () => $('#p-note-count').textContent = `${note.value.length} / 280 characters`;
+  note.addEventListener('input', () => { countNote(); markDirty(); });
+
+  $('#p-save').addEventListener('click', () => {
+    if (editing.contact || editing.addr.some(Boolean)) { toast('Tap “Done” on the card you\'re editing first.'); return; }
+    dirty = false; $('#p-dirty').hidden = true;
+    toast('Profile saved. Thanks for keeping it current!');
+  });
+
+  /* ---------- SIGN-IN (prototype: no real accounts or links) ---------- */
+  const signedInAs = { name: 'Robert Hennessey', first: 'Bob', email: 'bob.hennessey@example.com' };
+
+  // The phone's own fingerprint / face prompt
+  let osDone = null;
+  const openOS = (mode, done) => {
+    osDone = done;
+    $('#os-title').textContent = mode === 'create' ? 'Save a sign-in for AZAVClub?' : 'Sign in to AZAVClub?';
+    $('#os-text').textContent = mode === 'create'
+      ? 'Your phone will confirm it\'s you with your fingerprint, face or screen lock.'
+      : 'Use your fingerprint, face or screen lock to sign in as ' + signedInAs.email + '.';
+    $('#os-scrim').hidden = false;
+    $('#os-ok').focus();
+  };
+  const closeOS = () => { $('#os-scrim').hidden = true; osDone = null; };
+  $('#os-ok').addEventListener('click', () => { const d = osDone; closeOS(); if (d) d(); });
+  $('#os-cancel').addEventListener('click', closeOS);
+  $('#os-scrim').addEventListener('click', e => { if (e.target.id === 'os-scrim') closeOS(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#os-scrim').hidden) closeOS(); });
+
+  const setUpPasskey = then => openOS('create', () => {
+    auth.hasPasskey = true;
+    renderSecurity();
+    toast('All set. Next time, sign in with your fingerprint or face.');
+    if (then) then();
+  });
+
+  // Link landing: from an officer (renewal) or from "Email me a link"
+  let linkGoesTo = 'renew';
+  const openLink = from => {
+    auth.signedIn = false;
+    linkGoesTo = from === 'officer' ? 'renew' : auth.after;
+    $('#link-why').textContent = from === 'officer'
+      ? 'Linda Park, the club Treasurer, sent you this link so you can renew your membership.'
+      : 'You asked for this link on the sign-in screen. Tap the button below to finish signing in.';
+    $('#link-expiry').textContent = from === 'officer'
+      ? 'This link works once and expires on Thursday, Dec 10, 2026. If you\'re not Bob, simply close this page.'
+      : 'This link works once and expires 30 minutes after it was sent. If you didn\'t ask for it, simply close this page.';
+    showTab('link', true);
+  };
+  $('#link-signin').addEventListener('click', () => {
+    auth.signedIn = true;
+    renderSecurity();
+    if (!auth.hasPasskey) { auth.after = linkGoesTo; showTab('passkey', true); }
+    else { showTab(linkGoesTo, true); toast('Signed in. Welcome back, ' + signedInAs.first + '.'); }
+  });
+  $('#passkey-yes').addEventListener('click', () => setUpPasskey(() => showTab(auth.after, true)));
+  $('#passkey-no').addEventListener('click', () => showTab(auth.after, true));
+
+  // Everyday sign-in
+  $('#signin-bio').addEventListener('click', () => openOS('get', () => {
+    auth.signedIn = true;
+    renderSecurity();
+    showTab(auth.after, true);
+    toast('Signed in. Welcome back, ' + signedInAs.first + '.');
+  }));
+  const renderEmailCard = (sentTo) => {
+    const el = $('#email-link-card');
+    if (!sentTo) {
+      el.innerHTML = `
+        <div class="section-title"><h3>Email me a sign-in link</h3><p class="muted">For a new phone, or if fingerprint or face isn't set up yet.</p></div>
+        <div class="field"><label for="si-email">Email address</label><input class="input" id="si-email" type="email" inputmode="email" autocomplete="email" value="${esc(signedInAs.email)}"></div>
+        <p class="error" id="si-email-err" hidden>Please enter the email address the club has for you.</p>
+        <button class="btn btn-secondary" type="button" data-si="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a link</button>`;
+    } else {
+      el.innerHTML = `
+        <div class="section-title"><h3>Check your email</h3></div>
+        <p>We sent a sign-in link to <b class="num">${esc(sentTo)}</b>. It works once and expires in 30 minutes.</p>
+        <p class="muted">Can't find it? Look in your spam or junk folder. It comes from the Arizona Audio/Video Club.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" data-si="open">Open the link (prototype)</button>
+          <button class="btn btn-secondary" type="button" data-si="again">Send it again</button>
+          <button class="btn btn-secondary" type="button" data-si="other">Use a different email</button>
+        </div>`;
+    }
+  };
+  $('#email-link-card').addEventListener('click', e => {
+    const act = e.target.closest('[data-si]')?.dataset.si;
+    if (!act) return;
+    if (act === 'send') {
+      const v = $('#si-email').value.trim();
+      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+      $('#si-email').setAttribute('aria-invalid', String(!ok)); $('#si-email-err').hidden = ok;
+      if (!ok) { $('#si-email').focus(); return; }
+      renderEmailCard(v);
+    }
+    if (act === 'again') toast('Sent again. The first link no longer works.');
+    if (act === 'other') { renderEmailCard(); $('#si-email').select(); }
+    if (act === 'open') openLink('self');
+  });
+
+  // My Profile: sign-in card
+  const renderSecurity = () => {
+    const el = $('#security-card');
+    el.innerHTML = `
+      <div class="section-title"><h3>Signing in</h3><p class="muted">You never need a password for the club.</p></div>
+      <div class="kv"><div class="row"><span class="k">Fingerprint or face sign-in</span>
+        <span class="v">${auth.hasPasskey ? '<span class="badge ok"><span class="led"></span>On for this phone</span>' : '<span class="badge muted"><span class="led"></span>Not set up on this phone</span>'}</span></div></div>
+      <div class="btn-row">
+        ${auth.hasPasskey
+          ? '<button class="btn btn-secondary" type="button" data-sec="off">Turn off on this phone</button>'
+          : '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>'}
+        <button class="btn btn-secondary" type="button" data-sec="out">Sign out</button>
+      </div>`;
+  };
+  $('#security-card').addEventListener('click', e => {
+    const act = e.target.closest('[data-sec]')?.dataset.sec;
+    if (act === 'on') setUpPasskey();
+    if (act === 'off') { auth.hasPasskey = false; renderSecurity(); toast('Turned off. You can still sign in with an email link.'); }
+    if (act === 'out') { auth.signedIn = false; auth.after = 'profile'; renderEmailCard(); showTab('signin', true); }
+  });
+
+  // Prototype tour
+  $$('[data-tour]').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.tour;
+    if (t === 'link') openLink('officer');
+    if (t === 'signin') { auth.signedIn = false; auth.after = 'profile'; renderEmailCard(); showTab('signin', true); }
+    if (t === 'officer') showTab('officer', true);
+  }));
+
+  // Officer: send a sign-in link
+  const roster = [
+    { name: 'Robert Hennessey', email: 'bob.hennessey@example.com', note: 'Renewal due Jan 15, 2027' },
+    { name: 'Denise Ruiz', email: 'denise.ruiz@example.com', note: 'Renewal overdue since Nov 1' },
+    { name: 'Gary Molina', email: 'gmolina@example.com', note: 'Active through Mar 2027' },
+    { name: 'Arturo Vega', email: 'arturo.vega@example.com', note: 'Active through Aug 2027' },
+    { name: 'Pat O\'Neill', email: 'pat.oneill@example.com', note: 'Household member, renewal due Feb 2027' },
+    { name: 'Lynn O\'Neill', email: 'lynn.oneill@example.com', note: 'Household member, renewal due Feb 2027' },
+    { name: 'Margaret Ellison', email: 'peggy.ellison@example.com', note: 'Joined Dec 3, 2026' }
+  ];
+  const purposeLabel = { renew: 'Renew membership', join: 'Join the club', help: 'Help signing in' };
+  const linkLog = [
+    { who: 'Denise Ruiz', what: 'Renew membership', when: 'Dec 1', by: 'Linda Park', status: 'Waiting' },
+    { who: 'Margaret Ellison', what: 'Join the club', when: 'Nov 28', by: 'Tom Alvarez, Secretary', status: 'Used' },
+    { who: 'Gary Molina', what: 'Help signing in', when: 'Nov 14', by: 'Linda Park', status: 'Expired' }
+  ];
+  const off = { purpose: 'renew', member: roster[0], via: 'email' };
+  const pickIn = (group, v) => $$('.seg-option', group).forEach(o => o.setAttribute('aria-checked', String(o.dataset.v === v)));
+  const renderResults = () => {
+    const q = $('#o-search').value.trim().toLowerCase();
+    const hits = roster.filter(m => !q || m.name.toLowerCase().includes(q)).slice(0, 5);
+    $('#o-results').innerHTML = hits.length
+      ? hits.map(m => `<button type="button" class="seg-option" role="radio" aria-checked="${m === off.member}" data-name="${esc(m.name)}"><span class="dot"></span><span><b>${esc(m.name)}</b><span class="sub">${esc(m.note)}</span></span></button>`).join('')
+      : '<p class="muted">No member by that name. To invite someone new, choose "Join the club" above.</p>';
+  };
+  const renderLog = () => {
+    const cls = { Waiting: 'wait', Used: 'ok', Expired: 'muted' };
+    $('#o-log').innerHTML = linkLog.map(l => `<li>
+      <div class="top"><b>${esc(l.who)}</b><span class="badge ${cls[l.status]}"><span class="led"></span>${esc(l.status)}</span></div>
+      <span class="muted">${esc(l.what)}. Sent ${esc(l.when)} by ${esc(l.by)}.</span></li>`).join('');
+  };
+  const renderOfficer = () => {
+    pickIn($('#o-purpose'), off.purpose);
+    pickIn($('#o-via'), off.via);
+    $('#o-member-card').hidden = off.purpose === 'join';
+    $('#o-new-card').hidden = off.purpose !== 'join';
+    $('#o-via-email').textContent = off.purpose === 'join' ? ($('#o-new-email').value.trim() || 'their email') : off.member.email;
+    $('#o-send').lastChild.textContent = off.via === 'email' ? 'Send link' : 'Show code';
+    renderResults();
+    renderLog();
+  };
+  $('#o-purpose').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.purpose = o.dataset.v; $('#o-result').innerHTML = ''; renderOfficer(); });
+  $('#o-via').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.via = o.dataset.v; $('#o-result').innerHTML = ''; renderOfficer(); });
+  $('#o-results').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.member = roster.find(m => m.name === o.dataset.name); $('#o-result').innerHTML = ''; renderOfficer(); });
+  $('#o-search').addEventListener('input', renderResults);
+  $('#o-new-email').addEventListener('input', () => { $('#o-via-email').textContent = $('#o-new-email').value.trim() || 'their email'; });
+
+  // A sample pattern that looks like a scan code. It does not encode anything.
+  const sampleCode = () => {
+    const n = 25, cell = 8; let seed = 7;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const finder = (x, y) => `<rect x="${x*cell}" y="${y*cell}" width="${7*cell}" height="${7*cell}" fill="#111"/><rect x="${(x+1)*cell}" y="${(y+1)*cell}" width="${5*cell}" height="${5*cell}" fill="#fff"/><rect x="${(x+2)*cell}" y="${(y+2)*cell}" width="${3*cell}" height="${3*cell}" fill="#111"/>`;
+    let dots = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const inFinder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+      if (!inFinder && rnd() > 0.52) dots += `<rect x="${x*cell}" y="${y*cell}" width="${cell}" height="${cell}" fill="#111"/>`;
+    }
+    return `<svg viewBox="0 0 ${n*cell} ${n*cell}" role="img" aria-label="Sample scan code (prototype, not a working code)">${dots}${finder(0,0)}${finder(n-7,0)}${finder(0,n-7)}</svg>`;
+  };
+
+  $('#o-send').addEventListener('click', () => {
+    let who, email;
+    if (off.purpose === 'join') {
+      who = $('#o-new-name').value.trim(); email = $('#o-new-email').value.trim();
+      if (!who || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Add the new member\'s name and email first.'); return; }
+    } else { who = off.member.name; email = off.member.email; }
+    linkLog.unshift({ who, what: purposeLabel[off.purpose], when: 'today', by: 'Linda Park', status: 'Waiting' });
+    renderLog();
+    const first = who.split(' ')[0];
+    $('#o-result').innerHTML = off.via === 'email'
+      ? `<div class="notice on"><svg aria-hidden="true"><use href="#i-check"/></svg><span><b>Sent.</b> ${esc(first)} will get an email at <span class="num">${esc(email)}</span>. The link expires Thursday, Dec 10, 2026.</span></div>`
+      : `<div class="card stack center"><h3>Ask ${esc(first)} to scan this</h3><p class="muted">They point their phone's camera at the code, then tap the link that appears.</p><div class="qr-box">${sampleCode()}</div><p class="muted">Prototype: a sample pattern, not a working code. The code expires in 15 minutes.</p></div>`;
+    $('#o-result').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  document.addEventListener('view', e => { if (e.detail === 'officer') renderOfficer(); });
+
+  /* ---------- Init ---------- */
+  renderSecurity();
+  renderEmailCard();
+  renderPills('join');
+  renderPills('profile');
+  renderContact();
+  renderAddresses();
+  countNote();
+  showTab(location.hash.slice(1) || 'join');
+})();
+</script>
+</body>
+</html>

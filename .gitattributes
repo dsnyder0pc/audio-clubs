@@ -1,0 +1,5 @@
+# Keep LF line endings on every machine (Windows laptop and Linux)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
