@@ -63,6 +63,8 @@ The owner will say openly that Claude Code helped build this, but the site must 
 ## Sign-in design (no reusable passwords)
 
 Passwords are hard for this audience to remember and type, so the app has none.
+
+**See `DESIGN.md` D1 before building sign-in.** Every sign-in email also carries a 6-digit code, and the code is the main path. On iPhone, an email link opens Safari, not the Home Screen app. The prototype doesn't show the code yet, on purpose.
 - **Officer-issued magic links:** the Secretary, Treasurer or other designated officers send a member a single-use link to renew or join.
   - Delivery is by email, or as a code to scan in person at a meeting.
   - Officer links expire after 7 days. Self-requested links expire after 30 minutes.
