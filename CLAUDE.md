@@ -12,22 +12,36 @@ Most members are older men, many with less-than-perfect eyesight, and many split
 
 ## Apps and roadmap (revised 2026-12-07)
 
-The SC proposal ("Building Member Engagement", a Claude Doc, also sent to the SC as Word) planned three apps, one a month from December to February. After feedback from two SC members that it was too much at once, that schedule is withdrawn. Members should only have to learn one new thing at first. Dates are to be set with the SC.
+The SC proposal ("Building Member Engagement", a Claude Doc, also sent to the SC as Word) lays out three apps. The line between them is the subject, not who uses it. The owner pays for hosting until GoDaddy is cancelled, so the April cutover date matters: don't let it drift into the second half of 2027.
 
-The line between the apps is the subject, not who uses it.
+| By | Milestone |
+| --- | --- |
+| Dec 31, 2026 | **Members app live**, including its officer tools |
+| Jan 31, 2027 | **SC app MVP** |
+| Feb 28, 2027 | **Communications app live on a subdomain** for member feedback |
+| March 2027 | Feedback, fixes and SC acceptance of all three |
+| April 2027 | Cut over: cancel GoDaddy, serve the public site at azavclub.com, 301-redirect the subdomain to it |
 
-1. **Members app first (this repo's prototype):** everything about membership, for members and for officers.
-   - Members: join, renew on their own anniversary date, the club card and their profile.
-   - Officers, behind their roles: door check-in (scanning cards, name search, guests), approving candidates after the welcome call, renewal follow-up (due, in grace, lapsed, sending renewal links), and the Treasurer entering cash and check payments.
-   - The officer pieces launch together with the member pieces. Check-in and sign-ups both need both halves on day one.
-   - PayPal, cash and check renewals stay open throughout. SC members try it on staging before any member uses it.
-   - Until the bylaw amendments pass, the app follows the current calendar-year rules.
-2. **Nearby-member finder (in the Members app) after amendment A7 passes**, since it depends on that vote and on the drive-time map.
-3. **Steering Committee (SC) app later, at its own pace:** the committee's own work, never seen by ordinary members. Approving minutes, budget, expenses and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, attendance and membership reports, the quarterly audit log review, and whatever else makes SC jobs easier. Nothing at events or sign-ups waits on it.
-4. **Communications app later:** event announcements and writeups, industry news, and a better home for the newsletter archive than the old GoDaddy site. It does not change how the newsletter is written, edited or published; the editor owns that.
-5. **Cutover:** move to the club-owned droplet, point azavclub.com at it and cancel GoDaddy, so the club never pays for both.
-
-Deferred until there's a reason: the $240 badge printer and setup-crew sign-ups. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause) and cleanups (A9 to A11) go first, with the welcome step, contact sharing, guest fee and mission (A6, A7, A8, A1) on a later ballot. If the welcome step (A6) is deferred, new joiners become members on payment and the Members app needs a mode without the candidate stage.
+- **Members app:** everything about membership, for members and for officers.
+  - Members: join, renew, the club card and their profile.
+  - Officers, behind their roles: door check-in (QR scanning, name search, guests), candidate approvals, renewal follow-up (due, in grace, lapsed, sending renewal links), and the Treasurer entering cash and check payments. These membership functions live here, not in the SC app, so check-in and sign-ups have both halves from day one.
+  - PayPal, cash and check renewals stay open throughout. SC members try it on staging before members use it.
+  - **Bylaw dependency.** The amendment ballot closes Feb 22, 2027. Until it passes, the app must follow the current rules: calendar-year terms at the quarterly dues the SC approved on Feb 5, 2026 ($35 in Q1, $25 in Q2, $15 in Q3, $35 in Q4 covering the next year), and no candidate stage. It records each payment's exact date, because the transition clause makes that date the anniversary. Anniversary terms and the candidate stage (A6) switch on by config once the ballot passes. If the SC splits the ballot and defers A6, joiners keep becoming members on payment.
+  - The nearby-member finder comes after amendment A7 passes and the drive-time map is set up.
+- **SC app:** the committee's own work, never seen by ordinary members. Approving minutes, budget, expenses and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, attendance and membership reports, the quarterly audit log review, and more over time. It is not on the critical path for cancelling GoDaddy.
+- **Communications app:** the public face of the club, replacing what the GoDaddy site does today. It must cover:
+  - the next meeting (when, where, topic, Zoom link) at the top of the home page, entered by officers in a short form
+  - join information that Google can find, linking to the Members app
+  - the newsletter archive and event writeups, uploaded as PDFs by year (Jim and David Das maintain these today)
+  - leadership: current SC members and roles, generated from role assignments
+  - later: event announcements, industry news and the no-endorsement line on dealer content
+  - It does not change how the newsletter is written, edited or published; the editor owns that.
+- **Cutover checklist:**
+  - Today's newsletter and writeup PDFs are hosted on GoDaddy's file server (`img1.wsimg.com`) and die with the account. Download and rehost them all before cancelling.
+  - Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
+  - Pages still to decide: `/gallery`, `/music`, `/for-sale`, `/community-1`, `/archives-2020-2021`.
+  - Keep the domain registered, check for GoDaddy mailboxes or forwarding, and get the itemized bill.
+- Deferred until there's a reason: the $240 badge printer and setup-crew sign-ups. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause) and cleanups (A9 to A11) go first, with A6, A7, A8 and A1 later.
 
 ## Current state: the prototype
 
