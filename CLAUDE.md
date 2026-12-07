@@ -10,17 +10,24 @@ Most members are older men, many with less-than-perfect eyesight, and many split
 - Nothing should jump or move unexpectedly. If something must scroll, scroll it deliberately and gently, and respect `prefers-reduced-motion`.
 - Use plain, friendly language. Say "fingerprint or face", not "passkey" or "WebAuthn".
 
-## Two apps: Members and Steering Committee (decided 2026-12-07)
+## Apps and roadmap (revised 2026-12-07)
 
-The line between the two is the subject, not who uses it.
+The SC proposal ("Building Member Engagement", a Claude Doc, also sent to the SC as Word) planned three apps, one a month from December to February. After feedback from two SC members that it was too much at once, that schedule is withdrawn. Members should only have to learn one new thing at first. Dates are to be set with the SC.
 
-- **Members app (this repo's prototype):** everything about membership, for members and for officers.
-  - Members: join, renew on their own anniversary date, the club card, the members list and their profile.
-  - Officers, behind their roles: door check-in (scanning cards), approving candidates after the welcome call, and renewal follow-up (renewals due, in grace, lapsed, and sending renewal links).
-  - The officer pieces launch together with the member pieces. Check-in and sign-ups both need both halves on day one.
-- **Steering Committee (SC) app:** the committee's own work, never seen by ordinary members. It covers approving minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the quarterly audit log review, and whatever else makes SC jobs easier. It follows the Members app at its own pace, because nothing at events or sign-ups waits on it.
-- **Communications app (later):** mainly a better home for the newsletter archive than the old GoDaddy site. It does not change how the newsletter is written, edited or published; the editor owns that.
-- Keep Phase 1 small for members. They should only have to learn one new thing, the Members app.
+The line between the apps is the subject, not who uses it.
+
+1. **Members app first (this repo's prototype):** everything about membership, for members and for officers.
+   - Members: join, renew on their own anniversary date, the club card and their profile.
+   - Officers, behind their roles: door check-in (scanning cards, name search, guests), approving candidates after the welcome call, renewal follow-up (due, in grace, lapsed, sending renewal links), and the Treasurer entering cash and check payments.
+   - The officer pieces launch together with the member pieces. Check-in and sign-ups both need both halves on day one.
+   - PayPal, cash and check renewals stay open throughout. SC members try it on staging before any member uses it.
+   - Until the bylaw amendments pass, the app follows the current calendar-year rules.
+2. **Nearby-member finder (in the Members app) after amendment A7 passes**, since it depends on that vote and on the drive-time map.
+3. **Steering Committee (SC) app later, at its own pace:** the committee's own work, never seen by ordinary members. Approving minutes, budget, expenses and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, attendance and membership reports, the quarterly audit log review, and whatever else makes SC jobs easier. Nothing at events or sign-ups waits on it.
+4. **Communications app later:** event announcements and writeups, industry news, and a better home for the newsletter archive than the old GoDaddy site. It does not change how the newsletter is written, edited or published; the editor owns that.
+5. **Cutover:** move to the club-owned droplet, point azavclub.com at it and cancel GoDaddy, so the club never pays for both.
+
+Deferred until there's a reason: the $240 badge printer and setup-crew sign-ups. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause) and cleanups (A9 to A11) go first, with the welcome step, contact sharing, guest fee and mission (A6, A7, A8, A1) on a later ballot. If the welcome step (A6) is deferred, new joiners become members on payment and the Members app needs a mode without the candidate stage.
 
 ## Current state: the prototype
 
