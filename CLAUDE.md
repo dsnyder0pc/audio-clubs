@@ -136,6 +136,7 @@ This repository is intended to be **public**.
 - `assets/` is git-ignored. Copy it between machines by hand. It contains:
   - the club logo and its original source file
   - the owner's AXPONA 2026 photos
-  - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** Replace it with a real member's home cinema photo.
+  - `home-theater-center.jpg`, the owner's own center speaker, cropped from their "Temporary Home Theater" album so the TV screen (a concert video) is out of frame. Used on Renew.
+  - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** No longer used by the prototype; it can be deleted.
 - Never commit real member data. Sample data stays fictional.
 - Licensed under MIT (see `LICENSE`).
