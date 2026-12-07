@@ -4,7 +4,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided, **NOT IMPLEMENTED.** On purpose, the prototype (`index.html`) still shows link-only sign-in on the `#link` and `#signin` screens. Don't change the prototype for this unless the owner asks. Build the code flow from the start when real sign-in is built for the Members app (planned for December 2026).
+- **Status:** decided, **NOT IMPLEMENTED.** On purpose, the prototype (`index.html`) still shows link-only sign-in on the `#link` and `#signin` screens. Don't change the prototype for this unless the owner asks. Build the code flow from the start when real sign-in is built. All three apps share it, and the Members and SC apps both go live by Dec 31, 2026.
 - **Decision (dsnyder, 2026-12-05):** sign-in stays passwordless. Every sign-in email contains both:
   1. a **6-digit code** that the member types into the app they're already using. This is the main path.
   2. a **link** as a shortcut, tap-to-confirm as described in `CLAUDE.md` ("Sign-in design").
@@ -26,3 +26,15 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Decision:** the Members, Steering Committee and Communications apps are web apps served from the club's domain. They're mobile-first, work on Android and iOS phones and tablets, and adapt to desktop browsers. Members can add them to their Home Screen. **Nothing is published to the Google Play Store or Apple's App Store.**
 - **Why:** no store fees (the $99/yr Apple Developer fee was already rejected for Apple Wallet), no store review delays, one codebase, and no store accounts required of members.
 - **Known limits on iOS:** there's no install prompt, so show members "Share, then Add to Home Screen" with a picture. Push notifications work only after the app is added to the Home Screen (iOS 16.4 or later), so use email for anything that must reach the member. Sign-in storage is separate from Safari (see D1).
+
+## D3. Each feature belongs to exactly one app, chosen by its subject
+
+- **Status:** decided (dsnyder, 2026-12-07). Supersedes an idea from earlier the same day to put officer check-in and approvals inside the Members app.
+- **Decision:** every feature lives in one of the three apps, and which one is always obvious from its subject:
+  - **Members:** me and my own membership. Sign-in, join, renew and pay, my club card, my profile and privacy choices, and finding other members.
+  - **Steering Committee (SC):** running the club, including anything that acts on other people's records. Roles, door check-in, approving new members, renewal follow-up, sending sign-in links, cash and check payments, reports, minutes and finance.
+  - **Communications:** telling people about the club. The public site, the next meeting, newsletter archive, event writeups and leadership list, and the screens for editing them.
+- **Never put SC or officer functions in the Members app**, not even temporarily or behind a role, and never put Communications functions in the other two. If a function is needed before its app is ready, ship a smaller version of the right app.
+- **Roles connect the apps.** They're assigned in the SC app. In a few cases a role unlocks something in another app, but only something that belongs to that app's subject. For example, a newsletter editor can upload to the archive in the Communications app.
+- **Why:** SC members and officers are members too. Keeping the Members app to one subject gives everyone, officers included, a simple, predictable experience, and it keeps the apps from growing into a tangle of unrelated features.
+- **Where it applies:** the prototype's officer "Send a sign-in link" screen (`#officer`) was removed from `index.html` for this reason. It belongs in an SC app prototype. The schedule consequence (a minimal SC app by Dec 31, 2026) is in `CLAUDE.md`, "Roadmap".

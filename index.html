@@ -642,13 +642,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .badge.wait { color: var(--accent); background: var(--accent-soft); }
 .badge.muted { color: var(--text-2); background: var(--inset); }
 .badge .led { flex: none; }
-.log { list-style: none; margin: 0; padding: 0; }
-.log li { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-top: 1px solid var(--line); }
-.log li:first-child { border-top: 0; padding-top: 0; }
-.log .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.log b { font-weight: 600; }
-.qr-box { background: #fff; border-radius: 14px; padding: 14px; width: 232px; margin: 4px auto 0; }
-.qr-box svg { display: block; width: 100%; height: auto; }
 .os-sheet { text-align: center; }
 .os-sheet .big-icon { margin: 8px auto 4px; box-shadow: none; }
 .btn-back { align-self: flex-start; }
@@ -686,7 +679,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     <symbol id="i-finger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.2A8 8 0 0 1 20 12v1"/><path d="M4 10.5A8 8 0 0 0 4 14"/><path d="M8 18.5c.6-1.6 1-3.4 1-5.5a3 3 0 0 1 6 0c0 1.2-.1 2.3-.3 3.4"/><path d="M12 13c0 3-.7 5.6-2 7.5"/><path d="M17.5 13c0 2.6-.5 5-1.4 7"/><path d="M6.6 17.5c.6-1.4.9-3 .9-4.5a4.5 4.5 0 0 1 7.4-3.4"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5z"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="7.5" width="16.5" height="12" rx="2.5"/><path d="M16 13.5h2"/></symbol>
     <symbol id="i-card"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M4 12h16"/></symbol>
@@ -1098,7 +1090,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="btn-row">
             <button class="btn btn-secondary" type="button" data-tour="link">A member opens a renewal link</button>
             <button class="btn btn-secondary" type="button" data-tour="signin">The everyday sign-in screen</button>
-            <button class="btn btn-secondary" type="button" data-tour="officer">An officer sends a sign-in link</button>
           </div>
         </div>
 
@@ -1175,59 +1166,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="or-divider">or</div>
         <div class="card stack" id="email-link-card"></div>
         <p class="muted">Need a hand? Any club officer can help at a monthly gathering, or send you a sign-in link.</p>
-      </div>
-    </section>
-
-    <!-- =========================================================
-         OFFICER: SEND A SIGN-IN LINK
-    ========================================================== -->
-    <section class="view" id="view-officer" aria-labelledby="officer-title" hidden>
-      <div class="stack-lg">
-        <button class="btn btn-ghost btn-back" type="button" data-goto="profile"><svg aria-hidden="true"><use href="#i-arrow-l"/></svg>My Profile</button>
-        <div class="stack">
-          <h1 id="officer-title">Send a sign-in link</h1>
-          <p style="color:var(--text-2)">Signed in as Linda Park, Treasurer. The member gets a link that works once. They never need a password.</p>
-        </div>
-
-        <div class="card stack">
-          <span class="label" id="o-purpose-lbl">What is the link for?</span>
-          <div class="seg-stack" role="radiogroup" aria-labelledby="o-purpose-lbl" id="o-purpose">
-            <button type="button" class="seg-option" role="radio" aria-checked="true" data-v="renew"><span class="dot"></span><span><b>Renew membership</b><span class="sub">Opens the Renew screen after they sign in</span></span></button>
-            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="join"><span class="dot"></span><span><b>Join the club</b><span class="sub">For someone who isn't a member yet</span></span></button>
-            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="help"><span class="dot"></span><span><b>Help signing in</b><span class="sub">New phone, lost link, or fingerprint trouble</span></span></button>
-          </div>
-        </div>
-
-        <div class="card stack" id="o-member-card">
-          <div class="field">
-            <label for="o-search">Member</label>
-            <input class="input" id="o-search" type="search" placeholder="Type part of a name" autocomplete="off">
-          </div>
-          <div class="seg-stack" role="radiogroup" aria-label="Matching members" id="o-results"></div>
-        </div>
-
-        <div class="card stack" id="o-new-card" hidden>
-          <div class="field"><label for="o-new-name">New member's name</label><input class="input" id="o-new-name" autocomplete="off" value="Walter Brandt"></div>
-          <div class="field"><label for="o-new-email">Their email address</label><input class="input" id="o-new-email" type="email" inputmode="email" autocomplete="off" value="walt.brandt@example.com"></div>
-        </div>
-
-        <div class="card stack">
-          <span class="label" id="o-via-lbl">How should they get it?</span>
-          <div class="seg-stack" role="radiogroup" aria-labelledby="o-via-lbl" id="o-via">
-            <button type="button" class="seg-option" role="radio" aria-checked="true" data-v="email"><span class="dot"></span><span><b>Send by email</b><span class="sub num" id="o-via-email">bob.hennessey@example.com</span></span></button>
-            <button type="button" class="seg-option" role="radio" aria-checked="false" data-v="code"><span class="dot"></span><span><b>Show a code to scan in person</b><span class="sub">Handy at a monthly gathering</span></span></button>
-          </div>
-        </div>
-
-        <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>The link works once and expires in 7 days. Every link you send is listed below, so the other officers can see it too.</span></div>
-        <div class="btn-row"><button class="btn btn-primary" type="button" id="o-send"><svg aria-hidden="true"><use href="#i-send"/></svg>Send link</button></div>
-        <div id="o-result" aria-live="polite"></div>
-
-        <div class="card">
-          <div class="card-head"><h3>Recent links</h3></div>
-          <ul class="log" id="o-log"></ul>
-        </div>
-        <p class="muted">Officers always sign in with fingerprint or face. Email links can't open these tools.</p>
       </div>
     </section>
 
@@ -1464,9 +1402,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
 
   /* ---------- Tabs ---------- */
-  const views = ['join', 'renew', 'members', 'card', 'profile', 'link', 'passkey', 'signin', 'officer'];
-  const needsSignIn = ['renew', 'members', 'card', 'profile', 'officer'];
-  const tabOf = { link: 'renew', passkey: 'renew', officer: 'profile' };
+  const views = ['join', 'renew', 'members', 'card', 'profile', 'link', 'passkey', 'signin'];
+  const needsSignIn = ['renew', 'members', 'card', 'profile'];
+  const tabOf = { link: 'renew', passkey: 'renew' };
   const auth = { signedIn: true, hasPasskey: false, after: 'renew' };
   const showTab = (name, focus) => {
     if (!views.includes(name)) name = 'join';
@@ -2001,55 +1939,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const t = b.dataset.tour;
     if (t === 'link') openLink('officer');
     if (t === 'signin') { auth.signedIn = false; auth.after = 'profile'; renderEmailCard(); showTab('signin', true); }
-    if (t === 'officer') showTab('officer', true);
   }));
-
-  // Officer: send a sign-in link
-  const roster = [
-    { name: 'Robert Hennessey', email: 'bob.hennessey@example.com', note: 'Renewal due Jan 15, 2027' },
-    { name: 'Denise Ruiz', email: 'denise.ruiz@example.com', note: 'Renewal overdue since Nov 1' },
-    { name: 'Gary Molina', email: 'gmolina@example.com', note: 'Active through Mar 2027' },
-    { name: 'Arturo Vega', email: 'arturo.vega@example.com', note: 'Active through Aug 2027' },
-    { name: 'Pat O\'Neill', email: 'pat.oneill@example.com', note: 'Household member, renewal due Feb 2027' },
-    { name: 'Lynn O\'Neill', email: 'lynn.oneill@example.com', note: 'Household member, renewal due Feb 2027' },
-    { name: 'Margaret Ellison', email: 'peggy.ellison@example.com', note: 'Joined Dec 3, 2026' }
-  ];
-  const purposeLabel = { renew: 'Renew membership', join: 'Join the club', help: 'Help signing in' };
-  const linkLog = [
-    { who: 'Denise Ruiz', what: 'Renew membership', when: 'Dec 1', by: 'Linda Park', status: 'Waiting' },
-    { who: 'Margaret Ellison', what: 'Join the club', when: 'Nov 28', by: 'Tom Alvarez, Secretary', status: 'Used' },
-    { who: 'Gary Molina', what: 'Help signing in', when: 'Nov 14', by: 'Linda Park', status: 'Expired' }
-  ];
-  const off = { purpose: 'renew', member: roster[0], via: 'email' };
-  const pickIn = (group, v) => $$('.seg-option', group).forEach(o => o.setAttribute('aria-checked', String(o.dataset.v === v)));
-  const renderResults = () => {
-    const q = $('#o-search').value.trim().toLowerCase();
-    const hits = roster.filter(m => !q || m.name.toLowerCase().includes(q)).slice(0, 5);
-    $('#o-results').innerHTML = hits.length
-      ? hits.map(m => `<button type="button" class="seg-option" role="radio" aria-checked="${m === off.member}" data-name="${esc(m.name)}"><span class="dot"></span><span><b>${esc(m.name)}</b><span class="sub">${esc(m.note)}</span></span></button>`).join('')
-      : '<p class="muted">No member by that name. To invite someone new, choose "Join the club" above.</p>';
-  };
-  const renderLog = () => {
-    const cls = { Waiting: 'wait', Used: 'ok', Expired: 'muted' };
-    $('#o-log').innerHTML = linkLog.map(l => `<li>
-      <div class="top"><b>${esc(l.who)}</b><span class="badge ${cls[l.status]}"><span class="led"></span>${esc(l.status)}</span></div>
-      <span class="muted">${esc(l.what)}. Sent ${esc(l.when)} by ${esc(l.by)}.</span></li>`).join('');
-  };
-  const renderOfficer = () => {
-    pickIn($('#o-purpose'), off.purpose);
-    pickIn($('#o-via'), off.via);
-    $('#o-member-card').hidden = off.purpose === 'join';
-    $('#o-new-card').hidden = off.purpose !== 'join';
-    $('#o-via-email').textContent = off.purpose === 'join' ? ($('#o-new-email').value.trim() || 'their email') : off.member.email;
-    $('#o-send').lastChild.textContent = off.via === 'email' ? 'Send link' : 'Show code';
-    renderResults();
-    renderLog();
-  };
-  $('#o-purpose').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.purpose = o.dataset.v; $('#o-result').innerHTML = ''; renderOfficer(); });
-  $('#o-via').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.via = o.dataset.v; $('#o-result').innerHTML = ''; renderOfficer(); });
-  $('#o-results').addEventListener('click', e => { const o = e.target.closest('.seg-option'); if (!o) return; off.member = roster.find(m => m.name === o.dataset.name); $('#o-result').innerHTML = ''; renderOfficer(); });
-  $('#o-search').addEventListener('input', renderResults);
-  $('#o-new-email').addEventListener('input', () => { $('#o-via-email').textContent = $('#o-new-email').value.trim() || 'their email'; });
 
   // A sample pattern that looks like a scan code. It does not encode anything.
   const sampleCode = () => {
@@ -2063,22 +1953,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }
     return `<svg viewBox="0 0 ${n*cell} ${n*cell}" role="img" aria-label="Sample scan code (prototype, not a working code)">${dots}${finder(0,0)}${finder(n-7,0)}${finder(0,n-7)}</svg>`;
   };
-
-  $('#o-send').addEventListener('click', () => {
-    let who, email;
-    if (off.purpose === 'join') {
-      who = $('#o-new-name').value.trim(); email = $('#o-new-email').value.trim();
-      if (!who || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Add the new member\'s name and email first.'); return; }
-    } else { who = off.member.name; email = off.member.email; }
-    linkLog.unshift({ who, what: purposeLabel[off.purpose], when: 'today', by: 'Linda Park', status: 'Waiting' });
-    renderLog();
-    const first = who.split(' ')[0];
-    $('#o-result').innerHTML = off.via === 'email'
-      ? `<div class="notice on"><svg aria-hidden="true"><use href="#i-check"/></svg><span><b>Sent.</b> ${esc(first)} will get an email at <span class="num">${esc(email)}</span>. The link expires Thursday, Dec 10, 2026.</span></div>`
-      : `<div class="card stack center"><h3>Ask ${esc(first)} to scan this</h3><p class="muted">They point their phone's camera at the code, then tap the link that appears.</p><div class="qr-box">${sampleCode()}</div><p class="muted">Prototype: a sample pattern, not a working code. The code expires in 15 minutes.</p></div>`;
-    $('#o-result').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
-  document.addEventListener('view', e => { if (e.detail === 'officer') renderOfficer(); });
 
   /* ---------- One member, as another member sees them ----------
      Used by Members near you, the sharing preview in My Profile, and a scanned card. */

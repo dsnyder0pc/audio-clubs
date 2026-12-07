@@ -10,32 +10,44 @@ Most members are older men, many with less-than-perfect eyesight, and many split
 - Nothing should jump or move unexpectedly. If something must scroll, scroll it deliberately and gently, and respect `prefers-reduced-motion`.
 - Use plain, friendly language. Say "fingerprint or face", not "passkey" or "WebAuthn".
 
-## Apps and roadmap (revised 2026-12-07)
+## Three apps, one rule (revised 2026-12-07)
 
-The SC proposal ("Building Member Engagement", a Claude Doc, also sent to the SC as Word) lays out three apps. The line between them is the subject, not who uses it. The owner pays for hosting until GoDaddy is cancelled, so the April cutover date matters: don't let it drift into the second half of 2027.
+See `DESIGN.md` D3. SC members and officers are members too, and everyone should have a good experience in every app. Each feature belongs to exactly one app, chosen by its subject. **Never put SC or officer functions in the Members app, not even temporarily, and never put Communications functions in either of the other two.** Which app to use for what must always be obvious.
+
+| App | Subject | Who uses it |
+| --- | --- | --- |
+| **Members** (this repo's prototype) | Me and my own membership | Every member, officers included, as members |
+| **Steering Committee (SC)** | Running the club, including acting on other people's records | SC members and officers, by role |
+| **Communications** | Telling people about the club | The public and members read it; editors by role |
+
+- **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, the nearby-member finder, and display settings. Nothing else.
+- **SC app:** roles and permissions (assigning members to SC positions, officer roles, greeter, welcome caller, editors), door check-in (QR scanning, name search, guests and guest fees), the candidate welcome queue and approvals, renewal follow-up, sending sign-in links to members, cash and check payments, attendance and membership reports, minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the no-endorsement acknowledgment and the quarterly audit log review.
+- **Communications app:** the public site that replaces GoDaddy, plus the editing screens for its content.
+  - the next meeting (when, where, topic, Zoom link) at the top of the home page
+  - join information that Google can find, linking to the Members app
+  - the newsletter archive and event writeups, uploaded as PDFs by year
+  - leadership: current SC members and roles, generated from the roles in the SC app
+  - later: event announcements, industry news and the no-endorsement line on dealer content
+  - It does not change how the newsletter is written, edited or published; the editor owns that.
+- **Roles connect the apps.** They're assigned in the SC app. In a few cases a role unlocks something in another app, but only something that belongs to that app's subject: a newsletter editor can upload to the archive in the Communications app. A role never adds SC screens to the Members app.
+- All three share one sign-in, the same account and the same fingerprint or face. They may share a server and database.
+
+## Roadmap (revised 2026-12-07)
+
+The owner pays for hosting until GoDaddy is cancelled, so the April cutover date matters: don't let it drift into the second half of 2027.
 
 | By | Milestone |
 | --- | --- |
-| Dec 31, 2026 | **Members app live**, including its officer tools |
-| Jan 31, 2027 | **SC app MVP** |
+| Dec 31, 2026 | **Members app live**, and with it a **minimal SC app**: roles, sending sign-in links, cash and check entry, member status lists (current, due, in grace, lapsed), and door check-in in time for the Jan 27 general meeting |
+| Feb 22, 2027 | Bylaw ballot closes. Candidate approvals must be in the SC app before A6 takes effect |
 | Feb 28, 2027 | **Communications app live on a subdomain** for member feedback |
 | March 2027 | Feedback, fixes and SC acceptance of all three |
-| April 2027 | Cut over: cancel GoDaddy, serve the public site at azavclub.com, 301-redirect the subdomain to it |
+| April 2027 | Cut over: cancel GoDaddy, serve the Communications app at azavclub.com, 301-redirect the subdomain to it |
 
-- **Members app:** everything about membership, for members and for officers.
-  - Members: join, renew, the club card and their profile.
-  - Officers, behind their roles: door check-in (QR scanning, name search, guests), candidate approvals, renewal follow-up (due, in grace, lapsed, sending renewal links), and the Treasurer entering cash and check payments. These membership functions live here, not in the SC app, so check-in and sign-ups have both halves from day one.
-  - PayPal, cash and check renewals stay open throughout. SC members try it on staging before members use it.
-  - **Bylaw dependency.** The amendment ballot closes Feb 22, 2027. Until it passes, the app must follow the current rules: calendar-year terms at the quarterly dues the SC approved on Feb 5, 2026 ($35 in Q1, $25 in Q2, $15 in Q3, $35 in Q4 covering the next year), and no candidate stage. It records each payment's exact date, because the transition clause makes that date the anniversary. Anniversary terms and the candidate stage (A6) switch on by config once the ballot passes. If the SC splits the ballot and defers A6, joiners keep becoming members on payment.
-  - The nearby-member finder comes after amendment A7 passes and the drive-time map is set up.
-- **SC app:** the committee's own work, never seen by ordinary members. Approving minutes, budget, expenses and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, attendance and membership reports, the quarterly audit log review, and more over time. It is not on the critical path for cancelling GoDaddy.
-- **Communications app:** the public face of the club, replacing what the GoDaddy site does today. It must cover:
-  - the next meeting (when, where, topic, Zoom link) at the top of the home page, entered by officers in a short form
-  - join information that Google can find, linking to the Members app
-  - the newsletter archive and event writeups, uploaded as PDFs by year (Jim and David Das maintain these today)
-  - leadership: current SC members and roles, generated from role assignments
-  - later: event announcements, industry news and the no-endorsement line on dealer content
-  - It does not change how the newsletter is written, edited or published; the editor owns that.
+- **Why the SC app can't wait.** January is renewal season. From Jan 1 the Treasurer needs to enter checks and officers need to send sign-in links, so a minimal SC app ships with the Members app. Keep it small; grow it after launch.
+- **Bylaw dependency.** Until the ballot passes, the Members app follows the current rules: calendar-year terms at the quarterly dues the SC approved on Feb 5, 2026 ($35 in Q1, $25 in Q2, $15 in Q3, $35 in Q4 covering the next year), and no candidate stage, so joiners are members on payment. It records each payment's exact date, because the transition clause makes that date the anniversary. Anniversary terms and the candidate stage (A6) switch on by config once the ballot passes. If the SC splits the ballot and defers A6, joiners keep becoming members on payment.
+- The nearby-member finder comes after amendment A7 passes and the drive-time map is set up.
+- PayPal, cash and check renewals stay open throughout. SC members try each app on staging before members use it.
 - **Cutover checklist:**
   - Today's newsletter and writeup PDFs are hosted on GoDaddy's file server (`img1.wsimg.com`) and die with the account. Download and rehost them all before cancelling.
   - Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
@@ -46,7 +58,7 @@ The SC proposal ("Building Member Engagement", a Claude Doc, also sent to the SC
 ## Current state: the prototype
 
 - A single file, `index.html`, written in vanilla HTML, CSS and JS. There's no build step; open it in a browser.
-- Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey`, `#signin` and `#officer`. Everything except `#join` and the sign-in screens requires sign-in. The prototype's fake `auth` state redirects to `#signin` when signed out.
+- Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey` and `#signin`. The officer "Send a sign-in link" screen was removed (see `DESIGN.md` D3); it belongs in the SC app. Everything except `#join` and the sign-in screens requires sign-in. The prototype's fake `auth` state redirects to `#signin` when signed out.
 - The sample data is realistic but fictional. The signed-in member is "Robert (Bob) Hennessey" with a Peoria, AZ winter address and a summer address elsewhere. The officer roster and link log are made up.
 - PayPal and the phone's fingerprint prompt are prototype stand-ins, shown as bottom sheets and clearly labelled as prototypes.
 - The **Prototype tour** cards at the bottom of My Profile jump to each sign-in screen and switch Bob between membership states (current, renewing soon, in the 60-day grace period, lapsed).
@@ -133,14 +145,14 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - The club owns the credentials. Add developers as limited-role users instead of sharing the main login.
 - **Email: the club's Gmail account through the Gmail API** (HTTPS, `gmail.send` scope only). DigitalOcean blocks SMTP ports.
   - Publish the Google Cloud app as "In production"; tokens for apps left in "Testing" expire every 7 days.
-  - A Gmail password change revokes the token. The officer screen should show a clear "Club email is disconnected" state.
+  - A Gmail password change revokes the token. The SC app should show a clear "Club email is disconnected" state.
   - Put sending behind one small interface, so switching to Postmark or SES is only a config change.
 
 - **Audit log of member-data access (a promise in the SC proposal, so it's required):**
   - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: approximate location (city and region, derived from the IP address and stored at the time of access, since geolocation data changes), the IP address itself, app, device or browser, and the passkey or sign-in session used. Officers see the location first; the IP is there for incidents.
   - Append-only. The app's database user gets INSERT and SELECT on the audit table, never UPDATE or DELETE.
   - Hash-chain each entry to the previous one, so any later tampering is detectable. Copy the log off the droplet nightly with the backups.
-  - Give officers a simple quarterly review screen in the SC app. The log records from day one in the Members app. The first review is due about three months after launch, which gives the SC app time to arrive. If it slips, a bare-bones review screen in the Members app is the fallback.
+  - Give officers a simple quarterly review screen in the SC app. The log records from the Members app's first day; the first review is due about three months after launch.
 - **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
 
 - **Wallet passes (club card):**
