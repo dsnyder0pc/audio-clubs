@@ -105,7 +105,8 @@ Passwords are hard for this audience to remember and type, so the app has none.
 - **Staging:** a second site on the same droplet with its own database, the PayPal sandbox and a test mailbox. Use it before any real member data goes in.
 - **Payments: the club's existing PayPal Business account.**
   - A REST app with separate sandbox and live credentials.
-  - A yearly subscription plan ($45) for auto-renew, which is on by default with an honest opt-out. A one-time payment for members who opt out.
+  - A yearly subscription plan for auto-renew, on by default with an honest opt-out. A one-time payment for members who opt out.
+  - Dues aren't decided. They are $35 today. The SC discussed $40 or $45 the week of 2026-11-30 without deciding. Take the amount from config, never hard-code it. The prototype uses $35.00 until the SC approves a change.
   - Webhooks, with their signatures verified, update memberships.
   - Store only PayPal's IDs, never card data.
   - The club owns the credentials. Add developers as limited-role users instead of sharing the main login.

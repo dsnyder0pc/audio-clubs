@@ -888,10 +888,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card walnut">
             <p class="eyebrow">Membership summary</p>
             <h3 style="margin:6px 0 14px" data-join-name>Margaret “Peggy” Ellison</h3>
-            <div class="dues-line"><span>Annual membership</span><span class="amt">$45.00</span></div>
+            <div class="dues-line"><span>Annual membership</span><span class="amt">$35.00</span></div>
             <div class="dues-line"><span>Monthly gatherings &amp; shootouts</span><span class="amt">Included</span></div>
             <div class="dues-line"><span>Expert help &amp; members near you</span><span class="amt">Included</span></div>
-            <div class="dues-total"><span>Due today</span><span class="amt">$45.00</span></div>
+            <div class="dues-total"><span>Due today</span><span class="amt">$35.00</span></div>
             <p class="muted" style="margin-top:6px">Your 12 months begin the day you're welcomed in as a full member, so the wait for your welcome call doesn't count against you.</p>
           </div>
 
@@ -903,7 +903,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
           <div class="btn-row">
             <button class="btn btn-paypal" type="button" data-paypal="join">
-              Pay $45.00 with PayPal
+              Pay $35.00 with PayPal
             </button>
             <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
             <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
@@ -987,9 +987,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="stack-lg" id="renew-pay">
         <div class="card walnut">
           <p class="eyebrow">Renewal</p>
-          <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt">$45.00</span></div>
+          <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt">$35.00</span></div>
           <div class="dues-line"><span>New term</span><span class="amt num" data-new-term>Jan 15, 2027 to Jan 15, 2028</span></div>
-          <div class="dues-total"><span>Total</span><span class="amt">$45.00</span></div>
+          <div class="dues-total"><span>Total</span><span class="amt">$35.00</span></div>
         </div>
 
         <div class="toggle-row" data-toggle-row>
@@ -1000,7 +1000,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="btn-row">
           <button class="btn btn-paypal" type="button" data-paypal="renew">
-            Renew $45.00 with PayPal
+            Renew $35.00 with PayPal
           </button>
           <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
         </div>
@@ -1322,7 +1322,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <h2 id="pp-title">Continue to PayPal</h2>
       <p style="color:var(--text-2)">In the live app, this opens PayPal's secure checkout in a new window. No payment is taken in this prototype.</p>
       <div class="card" style="padding:16px">
-        <div class="dues-line"><span>Amount</span><span class="amt">$45.00</span></div>
+        <div class="dues-line"><span>Amount</span><span class="amt">$35.00</span></div>
         <div class="dues-line"><span>Billing</span><span class="amt" id="pp-billing">Yearly, auto-renew</span></div>
         <div class="dues-line"><span>Next charge</span><span class="amt num" id="pp-next">Dec 3, 2027</span></div>
       </div>
@@ -1520,12 +1520,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- Auto-renew notes ---------- */
   const autoText = {
     join: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
-      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $45.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
+      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $35.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
     },
     renew: {
-      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $45.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime.</span>`,
-      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $45.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime.</span>`,
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $35.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
   const autoState = { join: true, renew: true };
