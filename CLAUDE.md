@@ -10,6 +10,18 @@ Most members are older men, many with less-than-perfect eyesight, and many split
 - Nothing should jump or move unexpectedly. If something must scroll, scroll it deliberately and gently, and respect `prefers-reduced-motion`.
 - Use plain, friendly language. Say "fingerprint or face", not "passkey" or "WebAuthn".
 
+## Two apps: Members and Steering Committee (decided 2026-12-07)
+
+The line between the two is the subject, not who uses it.
+
+- **Members app (this repo's prototype):** everything about membership, for members and for officers.
+  - Members: join, renew on their own anniversary date, the club card, the members list and their profile.
+  - Officers, behind their roles: door check-in (scanning cards), approving candidates after the welcome call, and renewal follow-up (renewals due, in grace, lapsed, and sending renewal links).
+  - The officer pieces launch together with the member pieces. Check-in and sign-ups both need both halves on day one.
+- **Steering Committee (SC) app:** the committee's own work, never seen by ordinary members. It covers approving minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the quarterly audit log review, and whatever else makes SC jobs easier. It follows the Members app at its own pace, because nothing at events or sign-ups waits on it.
+- **Communications app (later):** mainly a better home for the newsletter archive than the old GoDaddy site. It does not change how the newsletter is written, edited or published; the editor owns that.
+- Keep Phase 1 small for members. They should only have to learn one new thing, the Members app.
+
 ## Current state: the prototype
 
 - A single file, `index.html`, written in vanilla HTML, CSS and JS. There's no build step; open it in a browser.
@@ -106,7 +118,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: approximate location (city and region, derived from the IP address and stored at the time of access, since geolocation data changes), the IP address itself, app, device or browser, and the passkey or sign-in session used. Officers see the location first; the IP is there for incidents.
   - Append-only. The app's database user gets INSERT and SELECT on the audit table, never UPDATE or DELETE.
   - Hash-chain each entry to the previous one, so any later tampering is detectable. Copy the log off the droplet nightly with the backups.
-  - Give officers a simple quarterly review screen in the SC app.
+  - Give officers a simple quarterly review screen in the SC app. The log records from day one in the Members app. The first review is due about three months after launch, which gives the SC app time to arrive. If it slips, a bare-bones review screen in the Members app is the fallback.
 - **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
 
 - **Wallet passes (club card):**
