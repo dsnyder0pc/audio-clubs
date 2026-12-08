@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en" data-room="dim">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121417">
+<meta name="robots" content="noindex, nofollow">
+<title>AZAVClub Steering Committee</title>
+<link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
+<link rel="apple-touch-icon" href="../assets/azav-logo-256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Shared with the Members app (index.html), copied so each prototype stays one file. */
+/* ============ THEME TOKENS ============ */
+:root, [data-room="dim"] {
+  --backdrop: #0A0B0D;
+  --surface: #121417;
+  --card: #1A1D22;
+  --card-raised: #20242A;
+  --inset: #0F1114;
+  --line: #2F333A;
+  --line-strong: #454A52;
+  --walnut: #2B1F17;
+  --walnut-line: #4A3526;
+  --accent: #D4A359;
+  --accent-soft: rgba(212,163,89,.14);
+  --accent-line: rgba(212,163,89,.45);
+  --red: #D9786C;
+  --red-soft: rgba(217,120,108,.14);
+  --red-line: rgba(217,120,108,.45);
+  --on-accent: #1A1206;
+  --text: #F3EFE8;
+  --text-2: #C2BBB0;
+  --ok: #8FC79A;
+  --ok-soft: rgba(143,199,154,.14);
+  --warn: #E8B86A;
+  --danger: #E89A8A;
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.35);
+  --knob: linear-gradient(180deg,#F1ECE3 0%,#C9C2B6 55%,#A9A296 100%);
+  --track-off: #2A2E35;
+  color-scheme: dark;
+}
+[data-room="light"] {
+  --backdrop: #24211D;
+  --surface: #F6F2EB;
+  --card: #FFFDF9;
+  --card-raised: #FFFFFF;
+  --inset: #EFE9DF;
+  --line: #DDD3C4;
+  --line-strong: #BFB3A1;
+  --walnut: #EFE3D3;
+  --walnut-line: #D2BEA3;
+  --accent: #8C5E1A;
+  --accent-soft: rgba(140,94,26,.10);
+  --accent-line: rgba(140,94,26,.45);
+  --red: #A4422F;
+  --red-soft: rgba(164,66,47,.10);
+  --red-line: rgba(164,66,47,.40);
+  --on-accent: #FFFBF3;
+  --text: #1F1B16;
+  --text-2: #554C41;
+  --ok: #2F7A43;
+  --ok-soft: rgba(47,122,67,.10);
+  --warn: #8F5B0C;
+  --danger: #A2402C;
+  --shadow: 0 1px 2px rgba(60,40,20,.06), 0 6px 18px rgba(60,40,20,.07);
+  --knob: linear-gradient(180deg,#FFFFFF 0%,#ECE6DC 60%,#D6CEC1 100%);
+  --track-off: #D9D0C2;
+  color-scheme: light;
+}
+
+/* ============ BASE ============ */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+/* Opening a section (snowbird address, inline edits) must never move the page under the reader's thumb. */
+html, body, main { overflow-anchor: none; }
+body {
+  margin: 0;
+  background: var(--backdrop);
+  color: var(--text);
+  font-family: "Source Sans 3", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, .serif {
+  font-family: "Newsreader", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+h1 { font-size: 32px; }
+h2 { font-size: 26px; }
+h3 { font-size: 22px; }
+p { margin: 0; }
+.num, input[inputmode="tel"], input[inputmode="numeric"], input[type="email"] { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-2); font-size: 16px; }
+.eyebrow {
+  font-size: 17px; font-weight: 600;
+  color: var(--accent);
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+/* ============ APP SHELL ============ */
+.app {
+  position: relative;
+  max-width: 600px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface);
+  transition: background .25s ease;
+}
+@media (min-width: 640px) {
+  body { padding: 24px 0; height: 100dvh; overflow: hidden; }
+  .app {
+    height: calc(100dvh - 48px); min-height: 0;
+    display: flex; flex-direction: column;
+    border: 1px solid var(--line-strong);
+    border-radius: 28px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 8px rgba(255,255,255,.02);
+    overflow: clip;
+  }
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; display: block; }
+[data-room="light"] .brand-logo { box-shadow: 0 0 0 1px var(--line-strong); }
+.hero-logo { display: block; width: 112px; height: 112px; border-radius: 50%; margin: 0 0 4px; box-shadow: 0 0 0 1px var(--accent-line), 0 0 0 4px var(--surface), 0 0 0 5px var(--red-line), 0 10px 30px rgba(0,0,0,.35); }
+.brand-name { font-family: "Newsreader", serif; font-size: 24px; font-weight: 600; white-space: nowrap; }
+
+main {
+  padding: 20px 18px calc(68px + 32px + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px 32px; }
+  .topbar { position: relative; }
+}
+.view[hidden] { display: none; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.stack-lg { display: flex; flex-direction: column; gap: 24px; }
+
+/* ============ BOTTOM TAB BAR ============ */
+.tabbar {
+  position: fixed; z-index: 30;
+  left: 50%; bottom: 0; transform: translateX(-50%);
+  width: 100%; max-width: 600px;
+  height: calc(68px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--card);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -6px 18px rgba(0,0,0,.18);
+}
+@media (min-width: 640px) {
+  .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex: none; height: 68px; padding-bottom: 0; }
+}
+.tab {
+  border: 0; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--text-2);
+  font-size: 14px; font-weight: 700; letter-spacing: .01em;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab svg { width: 26px; height: 26px; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"]::before {
+  content: ""; position: absolute; top: -1px; left: 26%; right: 26%;
+  height: 3px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, var(--accent), var(--red));
+}
+.tab:active { transform: translateY(1px); }
+
+/* ============ CARDS ============ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head h3 { font-size: 22px; }
+.card.walnut {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.03), transparent 40%),
+    repeating-linear-gradient(100deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px),
+    var(--walnut);
+  border-color: var(--walnut-line);
+}
+
+/* Photo cards (16:9) */
+.photo {
+  margin: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.photo .frame {
+  position: relative; aspect-ratio: 16 / 9;
+  background: radial-gradient(120% 90% at 30% 20%, #3a2c20 0%, #1a1714 55%, #0e0d0c 100%);
+}
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.92) contrast(1.02); }
+[data-room="dim"] .photo img { filter: saturate(.85) brightness(.88); }
+.photo .frame.noimg img { display: none; }
+.photo .frame.noimg::after {
+  content: ""; position: absolute; inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90'%3E%3Cg fill='none' stroke='%23D4A359' stroke-opacity='.55' stroke-width='1.2'%3E%3Crect x='52' y='20' width='22' height='50' rx='3'/%3E%3Ccircle cx='63' cy='34' r='5'/%3E%3Ccircle cx='63' cy='54' r='9'/%3E%3Crect x='86' y='20' width='22' height='50' rx='3'/%3E%3Ccircle cx='97' cy='34' r='5'/%3E%3Ccircle cx='97' cy='54' r='9'/%3E%3C/g%3E%3C/svg%3E") center/50% no-repeat;
+}
+.photo figcaption {
+  padding: 10px 16px 12px;
+  font-size: 16px; color: var(--text-2);
+  border-top: 1px solid var(--line);
+}
+
+
+/* Benefit callouts */
+.benefit { display: flex; gap: 16px; align-items: flex-start; }
+.benefit .icon {
+  flex: none; width: 48px; height: 48px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+}
+.benefit .icon svg { width: 26px; height: 26px; }
+.benefit h3 { font-size: 21px; margin-bottom: 4px; }
+.benefit p { color: var(--text-2); }
+
+/* Chips used for expert topics */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip {
+  font-size: 16px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); color: var(--text-2);
+}
+
+/* Member preview list */
+.members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.members li { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.members li:first-child { border-top: 0; padding-top: 4px; }
+.avatar {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: "Newsreader", serif; font-size: 20px; font-weight: 600;
+  color: var(--on-accent);
+  background: linear-gradient(160deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000));
+  border: 1px solid var(--accent-line);
+}
+.members .who { min-width: 0; }
+.members .who b { display: block; font-weight: 600; }
+.members .who span { display: block; color: var(--text-2); font-size: 16px; }
+
+/* ============ PROGRESS ============ */
+.progress { display: flex; flex-direction: column; gap: 10px; }
+.progress-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--text-2); }
+.progress-label strong { color: var(--text); font-size: 18px; font-weight: 700; }
+.progress-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.progress-track span { height: 6px; border-radius: 6px; background: var(--line); transition: background .3s; }
+.progress-track span.on { background: var(--accent); }
+.progress-track span.on.current { background: linear-gradient(90deg, var(--accent), var(--red)); }
+
+/* ============ FORMS ============ */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .label { font-size: 17px; font-weight: 600; color: var(--text); }
+.field .optional { font-weight: 400; color: var(--text-2); font-size: 16px; }
+.field .help { font-size: 16px; color: var(--text-2); }
+.input, textarea.input, select.input {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  font: inherit; font-size: 18px; color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.18);
+  transition: border-color .15s, box-shadow .15s;
+  -webkit-appearance: none; appearance: none;
+}
+textarea.input { min-height: 120px; resize: vertical; line-height: 1.5; }
+select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23C2BBB0' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 18px center; padding-right: 44px;
+}
+.input::placeholder { color: color-mix(in srgb, var(--text-2) 70%, transparent); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 2px rgba(0,0,0,.18); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { color: var(--danger); font-size: 16px; font-weight: 600; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+
+.section-title { display: flex; flex-direction: column; gap: 4px; margin-bottom: 2px; }
+.section-title h3 { font-size: 22px; }
+
+/* Address sub-card */
+.addr-card {
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--card-raised);
+  display: flex; flex-direction: column; gap: 16px;
+}
+#j-second { scroll-margin-top: 84px; }
+@media (min-width: 640px) { #j-second { scroll-margin-top: 20px; } }
+.addr-tag {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 16px; font-weight: 700;
+  padding: 4px 12px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+}
+.addr-tag svg { width: 18px; height: 18px; }
+
+/* Season segmented (stacks vertically: single column) */
+.seg-stack { display: flex; flex-direction: column; gap: 8px; }
+.seg-option {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 54px; padding: 10px 16px;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--inset); cursor: pointer; text-align: left;
+}
+.seg-option .dot {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--line-strong); display: grid; place-items: center;
+}
+.seg-option[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.seg-option[aria-checked="true"] .dot { border-color: var(--accent); }
+.seg-option[aria-checked="true"] .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.seg-option b { font-weight: 600; display: block; }
+.seg-option span.sub { display: block; font-size: 16px; color: var(--text-2); }
+
+/* ============ TOGGLE SWITCH ============ */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong); border-radius: 16px;
+  background: var(--card-raised);
+  cursor: pointer;
+}
+.toggle-row .txt b { display: block; font-weight: 700; font-size: 18px; }
+.toggle-row .txt span { display: block; color: var(--text-2); font-size: 16px; }
+.switch {
+  flex: none; position: relative;
+  width: 68px; height: 38px; border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--track-off);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.35);
+  cursor: pointer; padding: 0;
+  transition: background .2s, border-color .2s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 2px 4px rgba(0,0,0,.45), inset 0 -1px 0 rgba(0,0,0,.15), inset 0 1px 0 rgba(255,255,255,.7);
+  transition: transform .22s cubic-bezier(.3,1.4,.5,1);
+}
+.switch .state {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 14px; font-weight: 700; letter-spacing: .02em; pointer-events: none;
+}
+.switch .state.on { left: 10px; color: var(--on-accent); opacity: 0; }
+.switch .state.off { right: 9px; color: var(--text-2); }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(30px); }
+.switch[aria-checked="true"] .state.on { opacity: 1; }
+.switch[aria-checked="true"] .state.off { opacity: 0; }
+.switch:active::after { width: 34px; }
+.switch[aria-checked="true"]:active::after { transform: translateX(26px); }
+
+/* ============ PILLS ============ */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 8px 18px;
+  font-size: 18px; font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--inset); color: var(--text);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill .tick {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  display: grid; place-items: center; flex: none;
+}
+.pill .tick svg { width: 12px; height: 12px; opacity: 0; }
+.pill[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.pill[aria-pressed="true"] .tick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pill[aria-pressed="true"] .tick svg { opacity: 1; }
+.pill:active { transform: scale(.97); }
+.pill-count { font-size: 16px; color: var(--text-2); }
+
+/* ============ BUTTONS ============ */
+.btn {
+  width: 100%; min-height: 56px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 19px; font-weight: 700; letter-spacing: .01em;
+  border-radius: 14px; border: 1px solid transparent;
+  cursor: pointer; padding: 0 20px;
+  transition: transform .08s, box-shadow .12s, filter .12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: translateY(2px); }
+.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff) 0%, var(--accent) 45%, color-mix(in srgb, var(--accent) 82%, #000) 100%);
+  color: var(--on-accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, #000);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 color-mix(in srgb, var(--accent) 50%, #000), 0 6px 14px rgba(0,0,0,.25);
+}
+.btn-primary:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 0 color-mix(in srgb, var(--accent) 50%, #000); }
+.btn-secondary {
+  background: transparent; color: var(--text);
+  border-color: var(--line-strong);
+}
+.btn-secondary:active { background: var(--inset); }
+.btn-ghost {
+  width: auto; min-height: 44px; padding: 0 14px;
+  font-size: 17px; font-weight: 700;
+  background: transparent; color: var(--accent);
+  border: 1px solid var(--accent-line); border-radius: 999px;
+}
+.btn-danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.btn svg { width: 22px; height: 22px; }
+.btn-row { display: flex; flex-direction: column; gap: 12px; }
+
+.btn-paypal {
+  background: #FFC439; color: #111;
+  border-color: #E6AE24;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 3px 0 #C8901A, 0 6px 14px rgba(0,0,0,.25);
+  min-height: 60px;
+}
+.btn-paypal:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 0 #C8901A; }
+.secure-note { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--text-2); font-size: 16px; text-align: center; }
+.secure-note svg { width: 18px; height: 18px; flex: none; }
+
+/* ============ DUES / STATUS ============ */
+.dues-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dues-line:first-of-type { border-top: 0; }
+.dues-line > span:first-child { white-space: nowrap; }
+.dues-line .amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.dues-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; margin-top: 6px; border-top: 1px solid var(--line-strong); }
+.dues-total .amt { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--inset);
+  font-size: 17px;
+}
+.notice svg { width: 24px; height: 24px; flex: none; margin-top: 1px; color: var(--accent); }
+.notice.on { border-color: var(--accent-line); background: var(--accent-soft); }
+
+.member-card { position: relative; overflow: hidden; }
+.member-card::before {
+  content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 0 0 18px transparent, 0 0 0 19px var(--red-line), 0 0 0 38px transparent, 0 0 0 39px var(--walnut-line);
+  opacity: .7;
+}
+.member-card > * { position: relative; z-index: 1; }
+.member-card .row { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--walnut-line); position: relative; }
+.member-card .row:first-of-type { border-top: 0; }
+.member-card .k { font-size: 16px; color: var(--text-2); }
+.member-card .v { font-size: 20px; font-weight: 600; }
+.badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 12px; border-radius: 999px; font-size: 16px; font-weight: 700;
+  border: 1px solid currentColor;
+}
+.badge .led { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.badge.ok { color: var(--ok); background: var(--ok-soft); }
+.badge.due { color: var(--red); background: var(--red-soft); }
+
+/* Profile read-only rows */
+.kv { display: flex; flex-direction: column; }
+.kv .row { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); }
+.kv .row:first-child { border-top: 0; padding-top: 0; }
+.kv .k { font-size: 16px; color: var(--text-2); }
+.kv .v { font-size: 19px; word-break: break-word; }
+.addr-text { font-size: 19px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* ============ SHEET / TOAST ============ */
+.scrim {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: fade .2s ease;
+}
+.scrim[hidden] { display: none; }
+.sheet {
+  width: 100%; max-width: 600px;
+  background: var(--card);
+  border: 1px solid var(--line-strong); border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+  max-height: 90dvh; overflow: auto;
+  animation: rise .28s cubic-bezier(.2,.9,.3,1);
+}
+.sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: var(--line-strong); margin: 0 auto 16px; }
+@keyframes rise { from { transform: translateY(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.toast {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  bottom: calc(68px + 16px + env(safe-area-inset-bottom));
+  width: calc(100% - 36px); max-width: 560px;
+  padding: 14px 18px; border-radius: 14px;
+  background: var(--text); color: var(--surface);
+  font-weight: 600; font-size: 18px;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  animation: rise .25s ease;
+}
+.toast[hidden] { display: none; }
+.toast svg { width: 22px; height: 22px; flex: none; }
+@media (min-width: 640px) { .toast { bottom: calc(68px + 40px); } }
+
+.success-mark {
+  width: 72px; height: 72px; border-radius: 50%; margin: 8px auto 0;
+  display: grid; place-items: center;
+  background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent);
+}
+.success-mark svg { width: 36px; height: 36px; }
+.center { text-align: center; }
+.divider { height: 1px; background: var(--line); border: 0; margin: 4px 0; }
+
+/* ============ NEW MEMBER: WHAT HAPPENS NEXT ============ */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.steps li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
+.steps li:first-child { border-top: 0; padding-top: 0; }
+.steps .mark {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line-strong); color: var(--text-2);
+}
+.steps .mark svg { width: 20px; height: 20px; }
+.steps li.done .mark { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.steps li.next .mark { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.steps b { display: block; font-size: 19px; }
+.steps p { color: var(--text-2); margin-top: 2px; }
+.counts { list-style: none; margin: 0; padding: 0; }
+.counts li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.counts li:first-child { border-top: 0; padding-top: 0; }
+.counts .n { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-line { color: var(--text-2); }
+
+/* ============ MEMBERS NEAR YOU / SHARING PREVIEW ============ */
+.finder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.finder-card { display: flex; flex-direction: column; gap: 12px; }
+.finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
+.finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
+.finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
+.finder-card .chips { margin-top: 0; }
+.chip.match { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.finder-card .fc-line { color: var(--text-2); }
+.finder-card .btn-row { gap: 10px; }
+.share-preview { border: 1px dashed var(--accent-line); border-radius: 18px; padding: 18px; background: var(--inset); }
+.share-preview .btn { pointer-events: none; }
+
+/* ============ MY CLUB CARD ============ */
+.club-card { align-items: center; }
+.club-card-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.club-card-head .brand-name { font-family: "Newsreader", serif; font-size: 24px; font-weight: 600; }
+.qr-frame { background: #fff; border-radius: 16px; padding: 16px; width: 252px; margin: 4px auto; }
+.qr-frame canvas { display: none !important; }
+.qr-frame img, .qr-frame svg { display: block; width: 220px; height: 220px; }
+.club-card-name { font-size: 30px; }
+.viewfinder {
+  width: 240px; height: 240px; margin: 4px auto; border-radius: 20px;
+  background: var(--inset); border: 2px dashed var(--accent-line);
+  display: grid; place-items: center; color: var(--text-2);
+}
+.viewfinder svg { width: 64px; height: 64px; }
+button.qr-frame { border: 0; cursor: zoom-in; font: inherit; -webkit-tap-highlight-color: transparent; }
+button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.qr-hint { color: var(--text-2); font-size: 16px; }
+
+/* Full-screen code: always black on white, whatever the display setting */
+.qr-full {
+  position: fixed; inset: 0; z-index: 70;
+  background: #fff; color: #111;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; cursor: zoom-out;
+}
+.qr-full[hidden] { display: none; }
+.qr-full canvas { display: none !important; }
+.qr-full img, .qr-full svg { display: block; width: min(86vw, 66vh); height: auto; }
+.qr-full-name { font-family: "Newsreader", serif; font-size: 30px; font-weight: 600; }
+.qr-full-hint { font-size: 18px; color: #444; }
+
+/* Wallet */
+.wallet-btn { background: #000; color: #fff; border-color: #000; }
+.wallet-btn svg { width: 24px; height: 24px; }
+.wallet-btn[disabled] { opacity: .7; cursor: default; }
+.pass {
+  background: #1A1D22; color: #F3EFE8; border-radius: 18px; padding: 18px;
+  display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+.pass-head { display: flex; align-items: center; gap: 10px; font-family: "Newsreader", serif; font-size: 22px; font-weight: 600; }
+.pass-head img { border-radius: 50%; }
+.pass-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 8px; }
+.pass-row span { color: #C2BBB0; font-size: 16px; }
+.pass-qr { background: #fff; border-radius: 12px; padding: 12px; width: 176px; margin: 6px auto 0; }
+.pass-qr canvas { display: none !important; }
+.pass-qr img, .pass-qr svg { display: block; width: 152px; height: 152px; }
+.pass-foot { text-align: center; color: #C2BBB0; font-size: 16px; }
+
+/* ============ SIGN-IN SCREENS ============ */
+.big-icon {
+  width: 96px; height: 96px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--accent-line);
+  box-shadow: 0 0 0 6px var(--surface), 0 0 0 7px var(--red-line);
+}
+.big-icon svg { width: 52px; height: 52px; }
+.or-divider { display: flex; align-items: center; gap: 14px; color: var(--text-2); font-size: 17px; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.who-card .v { font-size: 20px; font-weight: 600; }
+.badge.wait { color: var(--accent); background: var(--accent-soft); }
+.badge.muted { color: var(--text-2); background: var(--inset); }
+.badge .led { flex: none; }
+.os-sheet { text-align: center; }
+.os-sheet .big-icon { margin: 8px auto 4px; box-shadow: none; }
+.btn-back { align-self: flex-start; }
+.tour-card { border-style: dashed; border-color: var(--line-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============ SC APP ============ */
+.tabbar { grid-template-columns: repeat(var(--tabs, 5), 1fr); }
+.topbar-app { font-size: 16px; font-weight: 600; color: var(--text-2); text-align: right; line-height: 1.25; }
+.badge.stop { color: var(--red); background: var(--red-soft); }
+
+/* Door result */
+.result { border-left: 8px solid var(--line-strong); }
+.result.ok { border-left-color: var(--ok); }
+.result.wait { border-left-color: var(--accent); }
+.result.stop { border-left-color: var(--red); }
+.result-name { font-family: "Newsreader", serif; font-size: 32px; font-weight: 600; line-height: 1.15; }
+.verdict { font-size: 24px; font-weight: 700; line-height: 1.3; }
+.result.ok .verdict { color: var(--ok); }
+.result.wait .verdict { color: var(--accent); }
+.result.stop .verdict { color: var(--red); }
+
+/* Camera */
+.scanner {
+  position: relative; width: 100%; max-width: 380px; aspect-ratio: 1; margin: 0 auto;
+  border-radius: 20px; overflow: hidden; background: #000;
+}
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner .aim {
+  position: absolute; inset: 15%; border: 3px solid rgba(255,255,255,.9); border-radius: 18px;
+  box-shadow: 0 0 0 999px rgba(0,0,0,.35);
+}
+.scan-error { color: var(--danger); font-weight: 600; }
+
+/* Tappable rows (search results, member lists, check-ins) */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; }
+.row-btn {
+  width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px;
+  padding: 10px 2px; border: 0; background: none; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.row-btn:active { background: var(--inset); }
+.row-btn .who, .row-static .who { min-width: 0; flex: 1; }
+.row-btn .who b, .row-static .who b { display: block; font-weight: 600; font-size: 19px; }
+.row-btn .who span, .row-static .who span { display: block; color: var(--text-2); font-size: 16px; }
+.row-btn > svg { width: 22px; height: 22px; flex: none; color: var(--text-2); }
+.row-static { display: flex; align-items: center; gap: 14px; padding: 12px 2px; }
+.row-static .when { flex: none; color: var(--text-2); font-size: 16px; font-variant-numeric: tabular-nums; }
+.empty { color: var(--text-2); }
+
+/* Welcome queue */
+.calls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.calls li { color: var(--text-2); font-size: 16px; }
+a.plain { color: var(--accent); font-weight: 600; text-decoration: none; }
+a.plain:hover { text-decoration: underline; }
+
+/* Sample cards to scan */
+.sample-qr { background: #fff; border-radius: 16px; padding: 16px; width: 272px; margin: 0 auto; }
+.sample-qr canvas { display: none !important; }
+.sample-qr img, .sample-qr svg { display: block; width: 240px; height: 240px; }
+.sample-name { font-family: "Newsreader", serif; font-size: 26px; font-weight: 600; text-align: center; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mail-body { white-space: pre-wrap; font-size: 16px; color: var(--text-2); margin-top: 6px; overflow-wrap: anywhere; }
+body.signed-out .tabbar { display: none; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-join" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></symbol>
+    <symbol id="i-renew" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.5-1.8 1.8-2.8 3.5-2.8s3 1 3.5 2.8M15 10h3.5M15 13.5h3.5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19c.5-3 2.8-4.6 5.5-4.6s5 1.6 5.5 4.6M14 14.6c.8-.3 1.6-.4 2.5-.4 2.3 0 4.2 1.4 4.6 4"/></symbol>
+    <symbol id="i-knob" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 12l3.5-3.5"/><path d="M12 2v1.5M21.5 12H20M2.5 12H4M5.3 5.3l1 1M18.7 5.3l-1 1"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 7l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/></symbol>
+    <symbol id="i-pine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5L12 13l8.5-6.5"/></symbol>
+    <symbol id="i-arrow-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-arrow-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-finger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.2A8 8 0 0 1 20 12v1"/><path d="M4 10.5A8 8 0 0 0 4 14"/><path d="M8 18.5c.6-1.6 1-3.4 1-5.5a3 3 0 0 1 6 0c0 1.2-.1 2.3-.3 3.4"/><path d="M12 13c0 3-.7 5.6-2 7.5"/><path d="M17.5 13c0 2.6-.5 5-1.4 7"/><path d="M6.6 17.5c.6-1.4.9-3 .9-4.5a4.5 4.5 0 0 1 7.4-3.4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="7.5" width="16.5" height="12" rx="2.5"/><path d="M16 13.5h2"/></symbol>
+    <symbol id="i-card"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M4 12h16"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="../assets/azav-logo-96.png" width="42" height="42" alt="">
+      <div class="brand-name">AZAVClub</div>
+    </div>
+    <div class="topbar-app">Steering<br>Committee</div>
+  </header>
+
+  <main id="main">
+
+    <!-- ===================== SIGN IN ===================== -->
+    <section class="view" id="view-signin" aria-labelledby="signin-title" hidden>
+      <div class="stack-lg">
+        <img class="hero-logo" src="../assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+        <div class="stack">
+          <h1 id="signin-title">Steering Committee</h1>
+          <p style="color:var(--text-2)" id="signin-why">Sign in with the same email, or fingerprint or face, that you use in the Members app.</p>
+        </div>
+        <div class="btn-row" id="signin-actions">
+          <a class="btn btn-primary" href="/?next=/sc/#signin" style="text-decoration:none">Sign in</a>
+        </div>
+        <div class="btn-row" id="norole-actions" hidden>
+          <a class="btn btn-primary" href="/" style="text-decoration:none">Open the Members app</a>
+          <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== DOOR CHECK-IN ===================== -->
+    <section class="view" id="view-door" aria-labelledby="door-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="door-title">Door check-in</h1>
+          <p class="status-line"><span class="num" id="door-count">0</span> checked in tonight.</p>
+        </div>
+
+        <section class="card result" id="result" hidden aria-live="polite"></section>
+
+        <div class="card stack" id="scan-card">
+          <div class="card-head" style="margin-bottom:0"><h3>Scan a club card</h3></div>
+          <div class="scanner" id="scanner" hidden>
+            <video id="video" playsinline muted></video>
+            <div class="aim" aria-hidden="true"></div>
+          </div>
+          <p class="muted" id="scan-hint">The member shows the code on their My Card screen. Hold it inside the frame.</p>
+          <p class="scan-error" id="scan-error" role="alert" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" id="scan-start"><svg aria-hidden="true"><use href="#i-scan"/></svg>Start the camera</button>
+            <button class="btn btn-secondary" type="button" id="scan-stop" hidden>Stop the camera</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="field">
+            <label for="door-search">No card? Find them by name</label>
+            <input class="input" id="door-search" type="search" autocomplete="off" placeholder="First or last name">
+          </div>
+          <ul class="rows" id="door-results"></ul>
+        </div>
+
+        <div class="card stack">
+          <h3>Someone new?</h3>
+          <p style="color:var(--text-2)">A first-time visitor, or a speaker or host we invited.</p>
+          <button class="btn btn-secondary" type="button" id="guest-open"><svg aria-hidden="true"><use href="#i-join"/></svg>Check in someone new</button>
+        </div>
+
+        <div class="card stack">
+          <h3>Checked in tonight</h3>
+          <ul class="rows" id="checkin-list"></ul>
+        </div>
+
+        <div class="card stack tour-card" id="sim-card" hidden>
+          <h3>Proof of concept: try a card</h3>
+          <p style="color:var(--text-2)">No camera handy? Pick a sample member and send their card's code, just as the camera would.</p>
+          <div class="field">
+            <label for="sim-pick">Sample card</label>
+            <select class="input" id="sim-pick"></select>
+          </div>
+          <button class="btn btn-secondary" type="button" id="sim-scan">Simulate a scan</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== WELCOME CALLS ===================== -->
+    <section class="view" id="view-welcome" aria-labelledby="welcome-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="welcome-title">Welcome calls</h1>
+          <p style="color:var(--text-2)">New members who have paid and are waiting for a friendly call. Approving them starts their 12 months.</p>
+        </div>
+        <div class="notice" id="a6-off" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>The welcome call step is off. It switches on only if members pass amendment A6 in the February ballot. Until then, people who join are members as soon as they pay.</span></div>
+        <div class="notice on" id="a6-on"><svg aria-hidden="true"><use href="#i-info"/></svg><span>This shows how it will work if members pass amendment A6 in the February ballot.</span></div>
+        <div class="stack" id="queue"></div>
+        <div class="card stack" id="approved-card" hidden>
+          <h3>Approved today</h3>
+          <ul class="rows" id="approved-list"></ul>
+        </div>
+        <p class="muted">Opening this list is recorded in the audit log, like every view of member information.</p>
+      </div>
+    </section>
+
+    <!-- ===================== MEMBERS ===================== -->
+    <section class="view" id="view-members" aria-labelledby="members-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="members-title">Members</h1>
+          <p style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
+        </div>
+        <div class="pills" id="status-pills" role="group" aria-label="Show members who are"></div>
+        <div class="card stack">
+          <div class="field">
+            <label for="member-search">Find a member</label>
+            <input class="input" id="member-search" type="search" autocomplete="off" placeholder="First or last name">
+          </div>
+          <ul class="rows" id="member-list"></ul>
+        </div>
+        <p class="muted">Opening a member's record is recorded in the audit log.</p>
+      </div>
+    </section>
+
+    <!-- ===================== CASH AND CHECKS ===================== -->
+    <section class="view" id="view-payments" aria-labelledby="payments-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="payments-title">Cash and checks</h1>
+          <p style="color:var(--text-2)">Dues paid today, at the door and through PayPal.</p>
+        </div>
+        <div class="card">
+          <div class="dues-line"><span>Cash</span><span class="amt num" id="sum-cash">$0.00</span></div>
+          <div class="dues-line"><span>Checks</span><span class="amt num" id="sum-check">$0.00</span></div>
+          <div class="dues-line"><span>PayPal</span><span class="amt num" id="sum-paypal">$0.00</span></div>
+          <div class="dues-total"><span>Total</span><span class="amt num" id="sum-total">$0.00</span></div>
+        </div>
+        <div class="card stack">
+          <div class="field">
+            <label for="pay-search">Record a payment</label>
+            <input class="input" id="pay-search" type="search" autocomplete="off" placeholder="Who is paying?">
+            <span class="help">New people join from Door check-in, under Someone new.</span>
+          </div>
+          <ul class="rows" id="pay-results"></ul>
+        </div>
+        <div class="card stack">
+          <h3>Tonight's payments</h3>
+          <ul class="rows" id="payment-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
+      <div class="stack-lg">
+        <h1 id="settings-title">Settings</h1>
+
+        <div class="card stack">
+          <div class="section-title"><h3>Signed in</h3></div>
+          <div class="kv">
+            <div class="row"><span class="k">Name</span><span class="v" id="me-name"></span></div>
+            <div class="row"><span class="k">Roles</span><span class="v" id="me-roles"></span></div>
+            <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
+          </div>
+          <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
+        </div>
+
+        <div class="card stack" id="role-card" hidden>
+          <div class="section-title"><h3 id="role-title">Preview a role</h3><p class="muted">Each role sees only what it needs. This changes only what this phone shows you; the server still checks your real roles.</p></div>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="role-title" id="role-choice">
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="greeter"><span class="dot"></span><span><b>Greeter</b><span class="sub">Door check-in: names and status only</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="caller"><span class="dot"></span><span><b>Welcome caller</b><span class="sub">Welcome calls only</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="treasurer"><span class="dot"></span><span><b>Treasurer</b><span class="sub">Door, members, cash and checks</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-role="all"><span class="dot"></span><span><b>Every screen</b><span class="sub">For trying out the prototype</span></span></button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Shared with the Members app on this phone.</p></div>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+          </div>
+        </div>
+
+        <div class="card stack tour-card" id="poc-card" hidden>
+          <h3>Proof of concept</h3>
+          <p style="color:var(--text-2)">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
+            <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
+            <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
+            <button class="btn btn-secondary" type="button" id="audit-open"><svg aria-hidden="true"><use href="#i-shield"/></svg>Audit log</button>
+            <a class="btn btn-secondary" href="../" style="text-decoration:none">Open the Members app</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <button class="tab" type="button" data-tab="door" aria-current="page"><svg aria-hidden="true"><use href="#i-scan"/></svg>Door</button>
+    <button class="tab" type="button" data-tab="welcome"><svg aria-hidden="true"><use href="#i-join"/></svg>Welcome</button>
+    <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
+    <button class="tab" type="button" data-tab="payments"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Payments</button>
+    <button class="tab" type="button" data-tab="settings"><svg aria-hidden="true"><use href="#i-knob"/></svg>Settings</button>
+  </nav>
+</div>
+
+<!-- ============ SOMEONE NEW AT THE DOOR ============ -->
+<div class="scrim" id="guest-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guest-title">
+    <div class="grab" aria-hidden="true"></div>
+    <form class="stack" id="guest-form" novalidate>
+      <h2 id="guest-title">Someone new at the door</h2>
+      <div class="seg-stack" role="radiogroup" aria-label="Who is it?" id="guest-kind">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-kind="visitor"><span class="dot"></span><span><b>A visitor</b><span class="sub">The app checks whether they've visited before</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-kind="speaker"><span class="dot"></span><span><b>An invited speaker or host</b><span class="sub">Not a guest visit, and no vote</span></span></button>
+      </div>
+      <div class="field">
+        <label for="g-name">Their name</label>
+        <input class="input" id="g-name" autocomplete="off" autocapitalize="words">
+        <p class="error" id="g-name-err" hidden>Please enter their name.</p>
+      </div>
+      <div class="field">
+        <label for="g-email">Email <span class="optional">(optional)</span></label>
+        <input class="input" id="g-email" type="email" autocomplete="off" inputmode="email">
+        <span class="help">Only if they'd like to hear about joining.</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Check them in</button>
+        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ TAKE A PAYMENT ============ -->
+<div class="scrim" id="pay-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <h2 id="pay-title">Renew</h2>
+      <p style="color:var(--text-2)" id="pay-what"></p>
+      <div class="seg-stack" role="radiogroup" aria-label="How are they paying?" id="pay-how">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-how="cash"><span class="dot"></span><span><b>Cash</b></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-how="check"><span class="dot"></span><span><b>Check</b></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-how="paypal"><span class="dot"></span><span><b>PayPal on their phone</b><span class="sub">They renew in the Members app on their own phone. Scan their card again afterward.</span></span></button>
+      </div>
+      <div class="stack" id="join-fields" hidden>
+        <div class="field">
+          <label for="pj-name">Full name</label>
+          <input class="input" id="pj-name" autocomplete="off" autocapitalize="words">
+        </div>
+        <div class="field">
+          <label for="pj-email">Email address</label>
+          <input class="input" id="pj-email" type="email" inputmode="email" autocomplete="off">
+          <span class="help">The welcome email has a code to open the club app and their card.</span>
+        </div>
+      </div>
+      <p class="error" id="pay-err" role="alert" hidden></p>
+      <div class="field" id="check-field" hidden>
+        <label for="check-no">Check number</label>
+        <input class="input num" id="check-no" inputmode="numeric" autocomplete="off">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="pay-ok">Record</button>
+        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ A MEMBER'S RECORD ============ -->
+<div class="scrim" id="member-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-name">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack" id="member-body"></div>
+  </div>
+</div>
+
+<!-- ============ LOG A WELCOME CALL ============ -->
+<div class="scrim" id="call-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="call-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <h2 id="call-title">Log a call</h2>
+      <div class="seg-stack" role="radiogroup" aria-label="How did it go?" id="call-outcome">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-outcome="Talked with them"><span class="dot"></span><span><b>Talked with them</b></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-outcome="Left a message"><span class="dot"></span><span><b>Left a message</b></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-outcome="No answer"><span class="dot"></span><span><b>No answer</b></span></button>
+      </div>
+      <div class="field">
+        <label for="call-note">Notes <span class="optional">(optional)</span></label>
+        <textarea class="input" id="call-note"></textarea>
+        <span class="help">Seen by welcome callers and officers only.</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="call-ok">Save</button>
+        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APPROVE A NEW MEMBER ============ -->
+<div class="scrim" id="approve-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="approve-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <h2 id="approve-title">Approve</h2>
+      <p id="approve-text"></p>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="approve-ok">Approve</button>
+        <button class="btn btn-secondary" type="button" data-close>Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SAMPLE CARDS TO SCAN (prototype only) ============ -->
+<div class="scrim" id="samples-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="samples-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <p class="muted">Prototype: show this on a second phone, then scan it from Door check-in.</p>
+      <h2 id="samples-title" class="sr-only">Sample cards</h2>
+      <p class="sample-name" id="sample-name"></p>
+      <div class="sample-qr" id="sample-qr" role="img" aria-label="Sample club card code"></div>
+      <p class="muted center" id="sample-status"></p>
+      <div class="pager">
+        <button class="btn btn-secondary" type="button" id="sample-prev"><svg aria-hidden="true"><use href="#i-arrow-l"/></svg>Previous</button>
+        <button class="btn btn-secondary" type="button" id="sample-next">Next<svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
+      </div>
+      <button class="btn btn-secondary" type="button" data-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PROOF OF CONCEPT: EMAILS AND AUDIT LOG ============ -->
+<div class="scrim" id="outbox-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="outbox-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <h2 id="outbox-title">Emails the app sent</h2>
+      <p class="muted" id="outbox-note"></p>
+      <ul class="rows" id="outbox-list"></ul>
+      <button class="btn btn-secondary" type="button" data-close>Close</button>
+    </div>
+  </div>
+</div>
+<div class="scrim" id="audit-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="audit-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="stack">
+      <h2 id="audit-title">Audit log</h2>
+      <div class="notice" id="audit-chain"></div>
+      <ul class="rows" id="audit-list"></ul>
+      <button class="btn btn-secondary" type="button" data-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Theme: the same choice as the Members app (same key) ---------- */
+  const root = document.documentElement;
+  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  let pref = 'auto';
+  try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+  const deviceRoom = () => {
+    const host = root.dataset.theme;
+    if (host === 'light') return 'light';
+    if (host === 'dark') return 'dim';
+    return darkQuery.matches ? 'dim' : 'light';
+  };
+  const applyRoom = () => {
+    const room = pref === 'auto' ? deviceRoom() : pref;
+    root.dataset.room = room;
+    $('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+    $$('#display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
+  };
+  $$('#display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
+    pref = b.dataset.pref;
+    try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+    applyRoom();
+  }));
+  darkQuery.addEventListener('change', applyRoom);
+  new MutationObserver(applyRoom).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  applyRoom();
+
+  /* ---------- Small helpers ---------- */
+  const toTop = () => { const m = $('#main'), behavior = calm() ? 'auto' : 'smooth'; if (m.scrollHeight > m.clientHeight) m.scrollTo({ top: 0, behavior }); window.scrollTo({ top: 0, behavior }); };
+  let toastTimer;
+  const toast = msg => {
+    $('#toast-msg').textContent = msg;
+    $('#toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('#toast').hidden = true, 4500);
+  };
+  const radio = (group, el) => $$('[role="radio"]', group).forEach(b => b.setAttribute('aria-checked', String(b === el)));
+  const picked = group => $('[aria-checked="true"]', group);
+  $$('.seg-stack[role="radiogroup"]').forEach(g => $$('[role="radio"]', g).forEach(b => b.addEventListener('click', () => { radio(g, b); g.dispatchEvent(new Event('change')); })));
+  $$('.switch').forEach(sw => sw.addEventListener('click', e => { e.stopPropagation(); sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')); sw.dispatchEvent(new Event('change')); }));
+  $$('[data-toggle-row]').forEach(row => row.addEventListener('click', () => $('.switch', row).click()));
+
+  /* ---------- The club's server ---------- */
+  const csrfToken = () => decodeURIComponent((document.cookie.match(/(?:^|; )azav_csrf=([^;]*)/) || [])[1] || '');
+  const api = async (path, data) => {
+    const opts = { credentials: 'same-origin', headers: {} };
+    if (data !== undefined) {
+      opts.method = 'POST';
+      opts.headers = { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() };
+      opts.body = JSON.stringify(data);
+    }
+    let r;
+    try { r = await fetch('/api/' + path, opts); }
+    catch (e) { throw Object.assign(new Error("We couldn't reach the club's server. Check the connection and try again."), { status: 0 }); }
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (r.status === 401) { showSignIn(); }
+    if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), { status: r.status, data: j });
+    return j;
+  };
+  const fail = e => toast(e.message);
+
+  /* ---------- Sheets ---------- */
+  let lastFocus = null;
+  const openSheet = (id, focusSel) => {
+    lastFocus = document.activeElement;
+    $('#toast').hidden = true;
+    $('#' + id).hidden = false;
+    const f = focusSel ? $(focusSel) : $('#' + id + ' button, #' + id + ' input');
+    if (f) f.focus({ preventScroll: true });
+  };
+  const closeSheets = () => {
+    $$('.scrim').forEach(s => s.hidden = true);
+    if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+  };
+  $$('.scrim').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeSheets(); }));
+  $$('[data-close]').forEach(b => b.addEventListener('click', closeSheets));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+
+  /* ---------- Dates and statuses (the server decides; this only words it) ---------- */
+  const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const fmtLong = s => isoDate(s).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const fmtShort = s => isoDate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  let ME = null, DUES = '35.00';
+  const money = v => '$' + Number(v).toFixed(2);
+  const BADGE = {
+    current: ['ok', 'Current'], soon: ['wait', 'Renewal due'], grace: ['stop', 'Grace period'], lapsed: ['stop', 'Lapsed'],
+    lifetime: ['ok', 'Lifetime'], candidate: ['wait', 'New member'], none: ['muted', 'Not paid']
+  };
+  const badge = m => { const [c, t] = BADGE[m.status] || BADGE.none; return `<span class="badge ${c}"><span class="led"></span>${t}</span>`; };
+  const statusLine = m => {
+    switch (m.status) {
+      case 'lifetime': return `Lifetime member since ${m.member_since}`;
+      case 'candidate': return `Paid ${fmtLong(m.paid_on)}. Welcome call to come.`;
+      case 'current': return `Member through ${fmtLong(m.term_end)}`;
+      case 'soon': return `Renewal due ${fmtLong(m.term_end)}`;
+      case 'grace': return `Ended ${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`;
+      case 'lapsed': return `Ended ${fmtLong(m.term_end)}`;
+      default: return 'No dues paid yet';
+    }
+  };
+
+  /* ---------- Tabs and roles ---------- */
+  const TABS = ['door', 'welcome', 'members', 'payments', 'settings'];
+  const ROLE_PREVIEW = {
+    greeter: ['door', 'settings'], caller: ['welcome', 'settings'],
+    treasurer: ['door', 'members', 'payments', 'settings'], all: TABS
+  };
+  let preview = 'all', current = 'door';
+  const allowedTabs = () => {
+    if (!ME) return [];
+    const mine = TABS.filter(t => t === 'settings' || ME.can[t]);
+    return mine.filter(t => ROLE_PREVIEW[preview].includes(t));
+  };
+  const showTab = (name, focus) => {
+    if (!ME) return showSignIn();
+    const allowed = allowedTabs();
+    if (!allowed.includes(name)) name = allowed[0];
+    if (name !== 'door') stopScan();
+    current = name;
+    $$('.view').forEach(v => v.hidden = v.id !== 'view-' + name);
+    $$('.tab').forEach(t => t.dataset.tab === name ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+    if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    render();
+    toTop();
+    if (focus) { const h = $('#view-' + name + ' h1'); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    wake();
+  };
+  const applyRoles = () => {
+    const allowed = allowedTabs();
+    $$('.tab').forEach(t => t.hidden = !allowed.includes(t.dataset.tab));
+    $('.tabbar').style.setProperty('--tabs', allowed.length);
+    $$('#role-choice [data-role]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.role === preview)));
+  };
+  $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab, true)));
+  window.addEventListener('hashchange', () => ME && showTab(location.hash.slice(1)));
+  $('#role-choice').addEventListener('change', () => {
+    preview = picked($('#role-choice')).dataset.role;
+    applyRoles();
+    const names = { greeter: 'a greeter', caller: 'a welcome caller', treasurer: 'the Treasurer', all: 'every screen your roles allow' };
+    toast(`Showing what ${names[preview]} sees.`);
+  });
+
+  function showSignIn(noRole) {
+    ME = null;
+    stopScan();
+    document.body.classList.add('signed-out');
+    $$('.view').forEach(v => v.hidden = v.id !== 'view-signin');
+    $('#signin-actions').hidden = !!noRole;
+    $('#norole-actions').hidden = !noRole;
+    $('#signin-why').textContent = noRole
+      ? "You're signed in, but your account doesn't have a Steering Committee role. The President assigns roles. Everything about your own membership is in the Members app."
+      : 'Sign in with the same email, or fingerprint or face, that you use in the Members app.';
+  }
+  $$('[data-signout]').forEach(b => b.addEventListener('click', async () => {
+    try { await api('auth/signout', {}); } catch (e) {}
+    showSignIn();
+  }));
+
+  /* ---------- Keep the screen on during door duty ---------- */
+  let lock = null;
+  const wake = async () => {
+    try {
+      if (current === 'door' && document.visibilityState === 'visible' && 'wakeLock' in navigator && !lock) {
+        lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => lock = null);
+      } else if (current !== 'door' && lock) { lock.release(); }
+    } catch (e) { lock = null; }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); else stopScan(); });
+
+  /* ---------- Search by name (door role: names and status only) ---------- */
+  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}"><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+  const wireSearch = (input, list, onPick, empty) => {
+    let seq = 0, found = [];
+    const run = async () => {
+      const q = input.value.trim(), mine = ++seq;
+      if (!q) { list.innerHTML = ''; return; }
+      try {
+        const r = await api('sc/search?q=' + encodeURIComponent(q));
+        if (mine !== seq) return;
+        found = r.people;
+        list.innerHTML = found.length ? found.map(p => rowBtn(p)).join('') : `<li class="row-static empty">${empty}</li>`;
+      } catch (e) { fail(e); }
+    };
+    let timer;
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-id]');
+      if (!b) return;
+      const p = found.find(x => String(x.id) === b.dataset.id);
+      input.value = ''; list.innerHTML = '';
+      onPick(p);
+    });
+  };
+
+  /* ---------- Door: the app decides, so the greeter never has to ---------- */
+  let shown = null, fromCamera = false;
+  const verdictText = (m, v) => {
+    switch (m.status) {
+      case 'current': return ['Welcome in', `Member through ${fmtLong(m.term_end)}.`];
+      case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
+      case 'candidate': return ['Welcome in', `New member. They paid on ${fmtLong(m.paid_on)}, and their welcome call is still to come.`];
+      case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew tonight, or later in the Members app.`];
+      case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and tonight is a good time to renew.`];
+      case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay tonight: ${money(DUES)} by cash or check.`];
+      default: return ['Renew to come in', `Their membership ended ${fmtLong(m.term_end)}. Members who have lapsed renew at the door: ${money(DUES)} by cash, check or PayPal.`];
+    }
+  };
+  const nextBtn = primary => `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="next">${fromCamera ? '<svg aria-hidden="true"><use href="#i-scan"/></svg>Scan the next card' : 'Next person'}</button>`;
+
+  const renderResult = () => {
+    const r = shown, box = $('#result');
+    if (!r) { box.hidden = true; return; }
+    let tone, top = '', name, verdict, line, note = '', acts = '', renewFirst = false;
+    if (r.kind === 'member') {
+      const p = r.data.person, v = r.data.verdict;
+      tone = v.tone; top = badge(p.membership); name = p.name;
+      [verdict, line] = verdictText(p.membership, v);
+      if (r.data.checked_in_at) note = r.data.already ? `Already checked in at ${r.data.checked_in_at}.` : `Checked in at ${r.data.checked_in_at}.`;
+      renewFirst = v.renew === 'primary';
+      const payable = !['lifetime', 'candidate'].includes(p.membership.status);
+      if (v.renew && payable) acts += `<button class="btn ${renewFirst ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="renew">Renew now: ${money(DUES)}</button>`;
+    } else if (r.kind === 'unknown') {
+      tone = 'stop'; name = 'Card not recognized'; verdict = 'Find them by name';
+      line = 'This may be an old card that was replaced. Search for their name below. They can show the new card from My Card in the Members app.';
+    } else if (r.kind === 'guest') {
+      tone = 'ok'; top = '<span class="badge wait"><span class="led"></span>Guest</span>'; name = r.name;
+      verdict = 'Welcome in, first visit is free';
+      line = "Tonight's visit is noted. Next time they come, they join.";
+      note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
+      acts += `<button class="btn btn-secondary" type="button" data-act="join">Join tonight instead: ${money(DUES)}</button>`;
+    } else if (r.kind === 'guest-again') {
+      tone = 'stop'; top = '<span class="badge muted"><span class="led"></span>Visited before</span>'; name = r.name;
+      verdict = 'Ready to join';
+      line = `They used their free visit on ${fmtLong(r.first_visit)}. After the first visit, guests join: ${money(DUES)} for a year.`;
+      acts += `<button class="btn btn-primary" type="button" data-act="join">Join now: ${money(DUES)}</button>`;
+      renewFirst = true;
+    } else if (r.kind === 'speaker') {
+      tone = 'ok'; top = '<span class="badge muted"><span class="led"></span>Invited</span>'; name = r.name;
+      verdict = 'Welcome in';
+      line = "Invited speakers and hosts aren't guests, so no free visit is used. They don't vote.";
+      note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
+    }
+    box.className = 'card result ' + tone;
+    box.innerHTML = `<div class="stack">${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p><p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
+    box.hidden = false;
+  };
+  const showResult = r => {
+    shown = r;
+    renderResult();
+    loadCheckins();
+    toTop();
+    $('#result').setAttribute('tabindex', '-1');
+    $('#result').focus({ preventScroll: true });
+  };
+  const checkIn = async (payload, camera) => {
+    fromCamera = !!camera;
+    try {
+      const r = await api('sc/checkin', payload);
+      showResult(r.unknown ? { kind: 'unknown' } : { kind: 'member', data: r });
+    } catch (e) { fail(e); }
+  };
+
+  $('#result').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'next') {
+      shown = null; renderResult();
+      if (fromCamera) startScan(); else $('#door-search').focus();
+    } else if (b.dataset.act === 'renew') {
+      openPay({ person: shown.data.person, then: r => showResult({ kind: 'member', data: r.checkin }) });
+    } else if (b.dataset.act === 'join') {
+      openPay({ join: { name: shown.name, email: shown.email || '' }, then: r => showResult({ kind: 'member', data: r.checkin }) });
+    }
+  });
+
+  const loadCheckins = async () => {
+    try {
+      const r = await api('sc/checkins');
+      $('#door-count').textContent = r.checkins.length;
+      $('#checkin-list').innerHTML = r.checkins.length
+        ? r.checkins.map(c => `<li class="row-static"><div class="avatar" aria-hidden="true">${esc(c.name[0])}</div><div class="who"><b>${esc(c.name)}</b>${c.tag ? `<span>${esc(c.tag)}</span>` : ''}</div><span class="when">${esc(c.at)}</span></li>`).join('')
+        : '<li class="row-static empty">No one yet.</li>';
+    } catch (e) {}
+  };
+
+  wireSearch($('#door-search'), $('#door-results'), p => checkIn({ person_id: p.id }, false), 'No one by that name. If they are new, use Check in someone new.');
+
+  /* ---------- Door: reading the card's code ----------
+     The code holds only an opaque token (".../c/K7QD-2M9X"), never a name. The server looks it up. */
+  const onCode = text => {
+    stopScan();
+    if (navigator.vibrate) navigator.vibrate(60);
+    checkIn({ code: text }, true);
+  };
+  const scan = { stream: null, raf: 0, detector: null, busy: false, last: 0, canvas: null };
+  let jsqrLoading = null;
+  const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = '../vendor/jsQR-1.4.0.js';
+    s.onload = ok; s.onerror = () => { jsqrLoading = null; no(new Error('jsqr')); };
+    document.head.appendChild(s);
+  }));
+  const scanError = msg => { const e = $('#scan-error'); e.textContent = msg; e.hidden = !msg; };
+  const scanUI = on => { $('#scanner').hidden = !on; $('#scan-start').hidden = on; $('#scan-stop').hidden = !on; };
+  const decode = async video => {
+    if (scan.detector) {
+      const codes = await scan.detector.detect(video);
+      return codes.length ? codes[0].rawValue : null;
+    }
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return null;
+    const k = Math.min(1, 720 / Math.max(w, h));
+    const cw = Math.round(w * k), ch = Math.round(h * k);
+    const c = scan.canvas || (scan.canvas = document.createElement('canvas'));
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, cw, ch);
+    const hit = window.jsQR(ctx.getImageData(0, 0, cw, ch).data, cw, ch, { inversionAttempts: 'dontInvert' });
+    return hit ? hit.data : null;
+  };
+  const tick = () => {
+    if (!scan.stream) return;
+    scan.raf = requestAnimationFrame(tick);
+    const now = performance.now(), video = $('#video');
+    if (scan.busy || now - scan.last < 120 || video.readyState < 2) return;
+    scan.last = now; scan.busy = true;
+    decode(video).then(t => { scan.busy = false; if (t && scan.stream) onCode(t); }).catch(() => { scan.busy = false; });
+  };
+  async function startScan() {
+    scanError('');
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      scanError("This browser can't use the camera here. Find them by name instead.");
+      return;
+    }
+    $('#scan-start').disabled = true;
+    try {
+      if (!scan.detector && 'BarcodeDetector' in window) {
+        try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) scan.detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
+      }
+      const lib = scan.detector ? null : loadJsQR();
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (lib) await lib;
+      if (current !== 'door') { stream.getTracks().forEach(t => t.stop()); return; }
+      scan.stream = stream;
+      const video = $('#video');
+      video.srcObject = stream;
+      scanUI(true);
+      await video.play();
+      tick();
+    } catch (e) {
+      stopScan();
+      const n = e && e.name;
+      scanError(n === 'NotAllowedError' ? 'The camera is turned off for this site. Allow it in your browser settings, or find them by name.'
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? "This phone's camera isn't available. Find them by name instead."
+        : e && e.message === 'jsqr' ? "The code reader didn't load. Check the connection, or find them by name."
+        : "The camera didn't start. Try again, or find them by name.");
+    } finally {
+      $('#scan-start').disabled = false;
+    }
+  }
+  function stopScan() {
+    cancelAnimationFrame(scan.raf);
+    if (scan.stream) scan.stream.getTracks().forEach(t => t.stop());
+    scan.stream = null;
+    const v = $('#video'); if (v) v.srcObject = null;
+    scanUI(false);
+  }
+  $('#scan-start').addEventListener('click', () => { shown = null; renderResult(); startScan(); });
+  $('#scan-stop').addEventListener('click', stopScan);
+
+  /* ---------- Someone new ---------- */
+  $('#guest-open').addEventListener('click', () => {
+    $('#guest-form').reset();
+    radio($('#guest-kind'), $('#guest-kind [data-kind="visitor"]'));
+    $('#g-name').removeAttribute('aria-invalid'); $('#g-name-err').hidden = true;
+    openSheet('guest-scrim', '#g-name');
+  });
+  $('#guest-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('#g-name').value.trim();
+    const email = $('#g-email').value.trim();
+    if (!name) { $('#g-name').setAttribute('aria-invalid', 'true'); $('#g-name-err').hidden = false; $('#g-name').focus(); return; }
+    const kind = picked($('#guest-kind')).dataset.kind;
+    try {
+      const r = await api('sc/guest', { name, email, kind });
+      closeSheets();
+      fromCamera = false;
+      if (r.member) showResult({ kind: 'member', data: r.member });
+      else showResult({ ...r, kind: r.kind === 'speaker' ? 'speaker' : r.kind === 'guest-again' ? 'guest-again' : 'guest', email: r.email || email });
+    } catch (err) { toast(err.message); }
+  });
+
+  /* ---------- Taking a payment ---------- */
+  let pay = null;
+  const payLabel = () => {
+    const how = picked($('#pay-how')).dataset.how;
+    $('#check-field').hidden = how !== 'check';
+    $('#pay-ok').textContent = how === 'paypal' ? 'Done' : `Record ${money(DUES)} ${how === 'cash' ? 'cash' : 'check'}`;
+  };
+  $('#pay-how').addEventListener('change', payLabel);
+  const openPay = opts => {
+    pay = opts;
+    radio($('#pay-how'), $('#pay-how [data-how="cash"]'));
+    $('#check-no').value = ''; $('#pay-err').hidden = true;
+    $('#join-fields').hidden = !opts.join;
+    $('#pay-how [data-how="paypal"]').hidden = !!opts.join;
+    if (opts.join) {
+      $('#pay-title').textContent = 'Join the club';
+      $('#pj-name').value = opts.join.name || ''; $('#pj-email').value = opts.join.email || '';
+      $('#pay-what').textContent = ME.a6 ? `${money(DUES)} for a year. Their 12 months start when a welcome caller approves them.` : `${money(DUES)} for a year, starting today.`;
+    } else {
+      const m = opts.person.membership;
+      $('#pay-title').textContent = 'Renew: ' + opts.person.name;
+      $('#pay-what').textContent = `${money(DUES)} for a year.` + (m.renewal ? ` New renewal date: ${fmtLong(m.renewal.end)}.` : '');
+    }
+    payLabel();
+    openSheet('pay-scrim', opts.join ? '#pj-email' : null);
+  };
+  $('#pay-ok').addEventListener('click', async () => {
+    const how = picked($('#pay-how')).dataset.how;
+    if (how === 'paypal') { closeSheets(); toast('When they finish in the Members app, scan their card again.'); return; }
+    const no = $('#check-no').value.trim();
+    if (how === 'check' && !no) { $('#check-no').setAttribute('aria-invalid', 'true'); $('#check-no').focus(); return; }
+    $('#check-no').removeAttribute('aria-invalid');
+    const data = { method: how, check_number: no };
+    if (pay.join) data.join = { name: $('#pj-name').value, email: $('#pj-email').value };
+    else data.person_id = pay.person.id;
+    const b = $('#pay-ok'); b.disabled = true;
+    try {
+      const r = await api('sc/payment', data);
+      const then = pay.then;
+      closeSheets();
+      toast(`Recorded ${money(DUES)} ${how === 'cash' ? 'cash' : 'check ' + no} for ${r.person.name}.` + (pay.join ? ' A welcome email is on its way.' : ''));
+      if (then) then(r);
+      render();
+    } catch (e) {
+      $('#pay-err').textContent = e.message; $('#pay-err').hidden = false;
+    } finally { b.disabled = false; }
+  });
+
+  /* ---------- Members ---------- */
+  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['candidate', 'New'], ['none', 'Not paid']];
+  let filter = 'soon', memberSeq = 0;
+  const renderMembers = async () => {
+    const q = $('#member-search').value.trim(), mine = ++memberSeq;
+    let r;
+    try { r = await api(`sc/people?status=${filter}&q=${encodeURIComponent(q)}`); } catch (e) { return fail(e); }
+    if (mine !== memberSeq) return;
+    const shownFilters = FILTERS.filter(([k]) => (k !== 'candidate' || ME.a6) && (k !== 'none' || r.counts.none));
+    $('#status-pills').innerHTML = shownFilters.map(([k, t]) => `<button class="pill" type="button" data-filter="${k}" aria-pressed="${k === filter && !q}"><span class="tick"><svg aria-hidden="true"><use href="#i-check"/></svg></span>${t}<span class="pill-count num">${r.counts[k] || 0}</span></button>`).join('');
+    $('#member-list').innerHTML = r.people.length ? r.people.map(p => rowBtn(p)).join('') : `<li class="row-static empty">${q ? 'No one by that name.' : 'No one right now.'}</li>`;
+  };
+  $('#status-pills').addEventListener('click', e => {
+    const b = e.target.closest('[data-filter]');
+    if (!b) return;
+    filter = b.dataset.filter;
+    $('#member-search').value = '';
+    renderMembers();
+  });
+  let msTimer;
+  $('#member-search').addEventListener('input', () => { clearTimeout(msTimer); msTimer = setTimeout(renderMembers, 250); });
+  $('#member-list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openMember(b.dataset.id); });
+
+  const openMember = async id => {
+    let p;
+    try { p = (await api('sc/person/' + id)).person; } catch (e) { return fail(e); }
+    const m = p.membership;
+    const rows = [['Status', esc(statusLine(m))], ['Member since', esc(p.since || 'New')]];
+    rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
+    if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
+    const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
+    $('#member-body').innerHTML = `
+      <div>${badge(m)}</div>
+      <h2 id="m-name">${esc(p.name)}</h2>
+      <div class="kv">${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>
+      <div class="btn-row">
+        ${payable ? '<button class="btn btn-primary" type="button" data-m="pay">Record cash or check</button>' : ''}
+        ${ME.can.links ? `<button class="btn btn-secondary" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${['soon', 'grace', 'lapsed'].includes(m.status) ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
+        <button class="btn btn-secondary" type="button" data-m="close">Close</button>
+      </div>
+      <p class="muted">Opening this record was noted in the audit log.</p>`;
+    $('#member-body').onclick = async e => {
+      const b = e.target.closest('[data-m]');
+      if (!b) return;
+      if (b.dataset.m === 'close') closeSheets();
+      if (b.dataset.m === 'pay') { closeSheets(); openPay({ person: p }); }
+      if (b.dataset.m === 'link') {
+        b.disabled = true;
+        try {
+          const r = await api('sc/send-link', { person_id: p.id, purpose: ['soon', 'grace', 'lapsed'].includes(m.status) ? 'renew' : '' });
+          closeSheets();
+          toast(`Emailed to ${r.sent_to}. The code and link work once, for ${r.days} days.`);
+        } catch (err) { toast(err.message); b.disabled = false; }
+      }
+    };
+    openSheet('member-scrim', '#member-body [data-m]');
+  };
+
+  /* ---------- Welcome calls ---------- */
+  let queue = [], callFor = null, approveFor = null;
+  const renderQueue = async () => {
+    let r;
+    try { r = await api('sc/candidates'); } catch (e) { return fail(e); }
+    queue = r.candidates;
+    $('#a6-off').hidden = r.a6; $('#a6-on').hidden = !r.a6;
+    $('#queue').innerHTML = !r.a6 && !queue.length ? '' : queue.length ? queue.map(p => {
+      const contact = [p.phone && `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`, `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`].filter(Boolean).join('<br>');
+      const w = p.waiting_days;
+      return `<article class="card stack" aria-labelledby="q-${p.id}">
+        <div class="stack" style="gap:4px"><h3 id="q-${p.id}">${esc(p.name)}</h3><p class="muted">Paid ${fmtLong(p.paid_on)}${p.paid_how ? `, ${esc(p.paid_how.toLowerCase())}` : ''}. ${w === 0 ? 'Today.' : w === 1 ? 'Waiting 1 day.' : `Waiting ${w} days.`}</p></div>
+        ${p.interests.length ? `<div class="chips" style="margin-top:0">${p.interests.map(i => `<span class="chip">${esc(i)}</span>`).join('')}</div>` : ''}
+        <p>${contact}</p>
+        ${p.calls.length ? `<ul class="calls">${p.calls.map(c => `<li class="num">${fmtShort(c.at)}: ${esc(c.outcome)}, ${esc(c.by)}${c.note ? `. ${esc(c.note)}` : ''}</li>`).join('')}</ul>` : ''}
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" data-q="approve" data-id="${p.id}">Approve</button>
+          <button class="btn btn-secondary" type="button" data-q="call" data-id="${p.id}">Log a call</button>
+        </div>
+      </article>`;
+    }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call.</p></div>';
+    $('#approved-card').hidden = !r.approved_today.length;
+    $('#approved-list').innerHTML = r.approved_today.map(p => `<li class="row-static"><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span>${esc(statusLine(p.membership))}</span></div></li>`).join('');
+  };
+  $('#queue').addEventListener('click', e => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    const p = queue.find(x => String(x.id) === b.dataset.id);
+    if (b.dataset.q === 'call') {
+      callFor = p;
+      $('#call-title').textContent = 'Call with ' + p.name;
+      radio($('#call-outcome'), $('#call-outcome [role="radio"]'));
+      $('#call-note').value = '';
+      openSheet('call-scrim');
+    } else {
+      approveFor = p;
+      const start = new Date(), end = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate());
+      const f = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      $('#approve-title').textContent = `Approve ${p.name}?`;
+      $('#approve-text').textContent = `Their 12 months start today: ${f(start)} to ${f(end)}. They'll get a welcome email.`;
+      openSheet('approve-scrim', '#approve-ok');
+    }
+  });
+  $('#call-ok').addEventListener('click', async () => {
+    try {
+      await api('sc/call', { person_id: callFor.id, outcome: picked($('#call-outcome')).dataset.outcome, note: $('#call-note').value.trim() });
+      closeSheets(); toast('Call saved.'); render();
+    } catch (e) { fail(e); }
+  });
+  $('#approve-ok').addEventListener('click', async () => {
+    try {
+      const r = await api('sc/approve', { person_id: approveFor.id });
+      closeSheets();
+      toast(`${r.person.name} is a member through ${fmtLong(r.person.membership.term_end)}. A welcome email is on its way.`);
+      render();
+    } catch (e) { fail(e); }
+  });
+
+  /* ---------- Payments ---------- */
+  const renderPayments = async () => {
+    let r;
+    try { r = await api('sc/payments'); } catch (e) { return fail(e); }
+    const list = r.payments;
+    const sum = how => list.filter(x => x.method === how).reduce((a, x) => a + Number(x.amount), 0);
+    const n = how => list.filter(x => x.method === how).length;
+    $('#sum-cash').textContent = `${money(sum('cash'))} (${n('cash')})`;
+    $('#sum-check').textContent = `${money(sum('check'))} (${n('check')})`;
+    $('#sum-paypal').textContent = `${money(sum('paypal') + sum('pretend'))} (${n('paypal') + n('pretend')})`;
+    $('#sum-total').textContent = money(list.reduce((a, x) => a + Number(x.amount), 0));
+    const how = x => x.method === 'check' ? `check ${x.check_number}` : x.method === 'pretend' ? 'pretend PayPal' : x.method === 'paypal' ? 'PayPal' : 'cash';
+    $('#payment-list').innerHTML = list.length
+      ? list.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joined' : 'Renewed'}, ${esc(how(x))}, ${money(x.amount)}. ${x.by === 'PayPal' ? 'Paid in the Members app.' : `Taken by ${esc(x.by)}.`}</span></div><span class="when">${esc(x.at)}</span></li>`).join('')
+      : '<li class="row-static empty">Nothing yet today.</li>';
+  };
+  wireSearch($('#pay-search'), $('#pay-results'), p => {
+    const s = p.membership.status;
+    if (s === 'lifetime') { toast(`${p.name} is a lifetime member and pays no dues.`); return; }
+    if (s === 'candidate') { toast(`${p.name} already paid. Their year starts after the welcome call.`); return; }
+    openPay({ person: p });
+  }, 'No one by that name.');
+
+  /* ---------- Proof-of-concept tools ---------- */
+  $('#a6-switch').addEventListener('change', async () => {
+    const on = $('#a6-switch').getAttribute('aria-checked') === 'true';
+    try {
+      await api('sc/poc/a6', { on });
+      ME.a6 = on;
+      toast(on ? 'Welcome call step on, as it would be after A6 passes.' : 'Welcome call step off, as under the current bylaws.');
+    } catch (e) { fail(e); }
+  });
+  $('#pretend-switch').addEventListener('change', async () => {
+    const sw = $('#pretend-switch'), on = sw.getAttribute('aria-checked') === 'true';
+    try {
+      const r = await api('sc/poc/pretend-pay', { on });
+      ME.paypal = r.paypal;
+      toast(on ? 'Pretend payments on. New joins and renewals skip PayPal.' : "Back to PayPal's sandbox for new payments.");
+    } catch (e) { sw.setAttribute('aria-checked', String(!on)); fail(e); }
+  });
+  let SAMPLES = [], sampleAt = 0, qrLoading = null;
+  const loadQR = () => qrLoading || (qrLoading = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = ok; s.onerror = () => { qrLoading = null; no(new Error("The code drawing library didn't load.")); };
+    document.head.appendChild(s);
+  }));
+  const STATUS_WORD = { current: 'Current', soon: 'Renewal due', grace: 'Grace period', lapsed: 'Lapsed', lifetime: 'Lifetime', candidate: 'New member', none: 'Not paid' };
+  const drawSample = () => {
+    const s = SAMPLES[sampleAt];
+    $('#sample-name').textContent = s.name;
+    $('#sample-status').textContent = STATUS_WORD[s.status] || '';
+    const box = $('#sample-qr');
+    box.innerHTML = '';
+    new window.QRCode(box, { text: s.url, width: 240, height: 240, colorDark: '#111111', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+  };
+  const loadSamples = async () => {
+    const r = await api('sc/poc/cards');
+    SAMPLES = [...r.cards, { name: 'An old, replaced card', status: '', url: location.origin + '/c/ZZZZ-9999' }];
+    $('#sim-pick').innerHTML = SAMPLES.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+  };
+  $('#sim-scan').addEventListener('click', () => onCode(SAMPLES[$('#sim-pick').value].url));
+  $('#samples-open').addEventListener('click', async () => {
+    try { await loadSamples(); await loadQR(); drawSample(); openSheet('samples-scrim', '#sample-next'); } catch (e) { fail(e); }
+  });
+  $('#sample-prev').addEventListener('click', () => { sampleAt = (sampleAt + SAMPLES.length - 1) % SAMPLES.length; drawSample(); });
+  $('#sample-next').addEventListener('click', () => { sampleAt = (sampleAt + 1) % SAMPLES.length; drawSample(); });
+  $('#outbox-open').addEventListener('click', async () => {
+    try {
+      const r = await api('sc/poc/outbox');
+      $('#outbox-note').textContent = r.backend === 'outbox'
+        ? "Email isn't connected yet, so the app keeps each message here instead of sending it. Codes and links in them work."
+        : 'Email is connected through Gmail. Message bodies are not kept here, only what was sent and whether it worked.';
+      $('#outbox-list').innerHTML = r.emails.map(m => `<li class="row-static" style="display:block"><div class="who"><b>${esc(m.subject)}</b><span>To ${esc(m.to)}, ${esc(m.at)}. ${m.status === 'failed' ? `Failed: ${esc(m.error)}` : ''}</span></div>${m.body ? `<div class="mail-body">${esc(m.body)}</div>` : ''}</li>`).join('') || '<li class="row-static empty">No emails yet.</li>';
+      openSheet('outbox-scrim');
+    } catch (e) { fail(e); }
+  });
+  $('#audit-open').addEventListener('click', async () => {
+    try {
+      const r = await api('sc/audit');
+      $('#audit-chain').className = 'notice' + (r.chain_ok ? ' on' : '');
+      $('#audit-chain').innerHTML = `<svg aria-hidden="true"><use href="#i-shield"/></svg><span>${r.count} entries. ${r.chain_ok ? 'The chain checks out: no entry has been changed or removed.' : `The chain is broken at entry ${r.broken_at}. Something was changed.`}</span>`;
+      $('#audit-list').innerHTML = r.entries.map(e => `<li class="row-static"><div class="who"><b>${esc(e.actor)}: ${esc(e.action.replace(/-/g, ' '))}${e.subject ? `, ${esc(e.subject)}` : ''}</b><span>${esc(e.at)}${e.detail ? `. ${esc(e.detail)}` : ''}. From ${esc(e.ip)}.</span></div></li>`).join('');
+      openSheet('audit-scrim');
+    } catch (e) { fail(e); }
+  });
+
+  /* ---------- Render the current tab ---------- */
+  function render() {
+    if (current === 'door') { renderResult(); loadCheckins(); }
+    if (current === 'welcome') renderQueue();
+    if (current === 'members') renderMembers();
+    if (current === 'payments') renderPayments();
+  }
+
+  const ROLE_NAMES = { admin: 'Prototype admin', president: 'President', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
+  const boot = async () => {
+    try { ME = await api('sc/me'); }
+    catch (e) { if (e.status !== 401) toast(e.message); return showSignIn(); }
+    if (!ME.roles.length) return showSignIn(true);
+    DUES = ME.dues;
+    document.body.classList.remove('signed-out');
+    $('#me-name').textContent = ME.name;
+    $('#me-roles').textContent = ME.roles.map(r => ROLE_NAMES[r] || r).join(', ');
+    if (ME.mail) {
+      $('#mail-row').hidden = false;
+      $('#mail-state').innerHTML = ME.mail.backend === 'outbox' ? 'Test outbox (not sending yet)'
+        : ME.mail.ok ? '<span class="badge ok"><span class="led"></span>Connected</span>'
+        : '<span class="badge stop"><span class="led"></span>Club email is disconnected</span>';
+    }
+    const admin = ME.roles.includes('admin');
+    $('#role-card').hidden = !admin;
+    $('#poc-card').hidden = !(ME.poc && admin);
+    $('#sim-card').hidden = !(ME.poc && admin);
+    $('#a6-switch').setAttribute('aria-checked', String(ME.a6));
+    $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
+    $('#pretend-switch').setAttribute('aria-checked', String(ME.paypal === 'pretend'));
+    if (ME.poc && admin) loadSamples().catch(() => {});
+    applyRoles();
+    showTab(location.hash.slice(1) || 'door');
+  };
+  boot();
+})();
+</script>
+</body>
+</html>
