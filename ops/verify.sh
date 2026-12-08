@@ -32,7 +32,7 @@ check "privacy page" code "$B/privacy.html" 200
 check "QR code reader script" code "$B/vendor/jsQR-1.4.0.js" 200
 check "app server answers" body_has "$B/api/me" '"signed_in": false'
 check "not in maintenance" code "$B/api/me" 200
-check "scanned card link opens My Card" header_has "$B/c/TEST-0000" "location: $B/#card"
+check "scanned card link opens My Card" header_has "$B/c/TEST-0000" "location: $B/members/#card"
 check "hidden files refused" code "$B/.env" 403
 check "HSTS header" header_has "$B/" "strict-transport-security"
 if curl -s "${R[@]}" "$B/api/me" | grep -qF '"poc": true'; then

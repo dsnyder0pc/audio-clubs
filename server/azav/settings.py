@@ -17,6 +17,10 @@ if not SECRET_KEY:
 # The public address of the site, e.g. https://app.example.org. Used in emails,
 # PayPal return addresses and as the expected WebAuthn origin.
 SITE_URL = env("SITE_URL", "http://localhost:8000").rstrip("/")
+# Each app has its own path (DESIGN.md D5): the public site at /, Members at
+# /members/, SC at /sc/, the API at /api/.
+MEMBERS_PATH = "/members/"
+MEMBERS_URL = SITE_URL + MEMBERS_PATH
 SITE_HOST = SITE_URL.split("://", 1)[1].split("/", 1)[0].split(":")[0]
 ALLOWED_HOSTS = [SITE_HOST] + (["localhost", "127.0.0.1"] if DEBUG else [])
 CSRF_TRUSTED_ORIGINS = [SITE_URL]

@@ -260,7 +260,7 @@ def approve(request):
     try:
         mail.send(p.email, "You're a full member of the Arizona Audio/Video Club", (
             f"Hello {p.first},\n\nWelcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.\n\n"
-            f"You can now see other members' names in the club app: {settings.SITE_URL}/\n\nArizona Audio/Video Club\n"))
+            f"You can now see other members' names in the club app: {settings.MEMBERS_URL}\n\nArizona Audio/Video Club\n"))
     except mail.MailError:
         pass
     return ok({"person": brief(p)})

@@ -164,24 +164,24 @@ def _finish_redirect(request, c, p, fresh):
     # Sign a new member in on the browser that started the payment.
     if c.purpose == "join" and p and (request.session.session_key == c.session_key):
         sign_in(request, p, "join")
-    return HttpResponseRedirect(f"/#{'join-done' if c.purpose == 'join' else 'renew-done'}")
+    return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{'join-done' if c.purpose == 'join' else 'renew-done'}")
 
 
 @require_GET
 def pay_return(request):
     c = Checkout.objects.filter(pk=request.GET.get("c", "")).first()
     if not c or not c.paypal_order_id or request.GET.get("token") not in (None, c.paypal_order_id):
-        return HttpResponseRedirect("/#pay-problem")
+        return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
     if not c.completed:
         try:
             capture_id, _amount = paypal.capture(c.paypal_order_id)
         except paypal.PayPalError as e:
             log.error("capture failed for %s: %s", c.pk, e)
-            return HttpResponseRedirect(f"/#pay-problem")
+            return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
         if _amount is None or Decimal(str(_amount)) != c.amount:
             # PayPal took a different amount from the order we created. Don't grant anything; look into it.
             log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, _amount)
-            return HttpResponseRedirect("/#pay-problem")
+            return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
         p, fresh = complete(c, "paypal", c.paypal_order_id, capture_id)
     else:
         p, fresh = c.result_person, False
@@ -191,7 +191,7 @@ def pay_return(request):
 @require_GET
 def pay_cancel(request):
     c = Checkout.objects.filter(pk=request.GET.get("c", "")).first()
-    return HttpResponseRedirect("/#join-cancelled" if c and c.purpose == "join" else "/#renew")
+    return HttpResponseRedirect(settings.MEMBERS_PATH + ("#join-cancelled" if c and c.purpose == "join" else "#renew"))
 
 
 @require_POST

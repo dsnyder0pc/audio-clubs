@@ -4,7 +4,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
+- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `members/index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
 - **Decision (dsnyder, 2026-12-05):** sign-in stays passwordless. Every sign-in email contains both:
   1. a **6-digit code** that the member types into the app they're already using. This is the main path.
   2. a **link** as a shortcut, tap-to-confirm as described in `CLAUDE.md` ("Sign-in design").
@@ -37,7 +37,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Never put SC or officer functions in the Members app**, not even temporarily or behind a role, and never put Communications functions in the other two. If a function is needed before its app is ready, ship a smaller version of the right app.
 - **Roles connect the apps.** They're assigned in the SC app. In a few cases a role unlocks something in another app, but only something that belongs to that app's subject. For example, a newsletter editor can upload to the archive in the Communications app.
 - **Why:** SC members and officers are members too. Keeping the Members app to one subject gives everyone, officers included, a simple, predictable experience, and it keeps the apps from growing into a tangle of unrelated features.
-- **Where it applies:** the prototype's officer "Send a sign-in link" screen (`#officer`) was removed from `index.html` for this reason. It belongs in an SC app prototype. The schedule consequence (a minimal SC app by Dec 31, 2026) is in `CLAUDE.md`, "Roadmap".
+- **Where it applies:** the prototype's officer "Send a sign-in link" screen (`#officer`) was removed from the Members app for this reason. It belongs in an SC app prototype. The schedule consequence (a minimal SC app by Dec 31, 2026) is in `CLAUDE.md`, "Roadmap".
 
 ## D4. Security: every request is treated as hostile
 
@@ -53,3 +53,23 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - **The service** runs sandboxed under systemd (`ops/templates/app.service`) and can't write its own code.
 - **Where it applies:** any new endpoint must follow these rules and add a case to `HostileInputTests` in `server/club/tests.py` (odd bodies, odd field values, CSRF, role checks). Rerun a dependency check (`pip-audit -r server/requirements.txt`) before each deploy to production.
 - **Still open before real member data:** the database login has full rights. In production it must get only INSERT and SELECT on the audit table (see `CLAUDE.md`, "Audit log").
+
+## D5. Each app has its own path on one domain
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
+- **Decision:** the three apps share one domain and each gets its own path:
+
+  | Path | App |
+  | --- | --- |
+  | `/` and the other public pages | Communications: the public site |
+  | `/members/` | Members app |
+  | `/sc/` | SC app |
+  | `/api/` | the shared backend |
+
+- **Why:**
+  - The home page can be plain static content that search engines index well, instead of an app.
+  - Each installed app covers only its own path, so Android always knows which app opens a link. With the Members app at `/`, its scope covered `/sc/` too.
+  - One domain keeps one sign-in and one passkey domain (`azavclub.com`) for all three, and the address shows which app you're in (D3).
+- **Until the April 2027 cutover:** azavclub.com stays on GoDaddy, so the apps launch on a subdomain of azavclub.com with the same paths. At cutover the subdomain 301s path for path to azavclub.com. Installed apps are tied to their address, so members reinstall once then; passkeys carry over because the RP ID is already `azavclub.com`. Sign-in links in old emails stop working after the move, but they expire within 7 days anyway.
+- **Old links:** the placeholder page at `/` forwards app hashes (`#link:`, `#card`, `#join` and so on) and `?next=` to `/members/`, and Nginx sends `/c/TOKEN` card codes to `/members/#card`, so codes already printed or saved keep working.
+- **Where it applies:** `members/index.html` and `members/manifest.webmanifest` (scope `/members/`); `settings.MEMBERS_URL` and `MEMBERS_PATH` for every link and redirect the server makes; `deploy.sh`; `ops/templates/nginx-https.conf`; `MembersPathTests` in `server/club/tests.py`. Keep `/privacy.html` at the root: Google's OAuth consent screen has that address on file.

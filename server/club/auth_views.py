@@ -60,7 +60,7 @@ def issue(person, email, kind, purpose="", issued_by=None, ip=None, life=None):
 
 
 def link_url(token):
-    return f"{settings.SITE_URL}/#link:{token}"
+    return f"{settings.MEMBERS_URL}#link:{token}"
 
 
 def signin_email(person, token, code, kind="self", issued_by=None, purpose=""):
@@ -144,7 +144,7 @@ def email_request(request):
                 "Hello,\n\nSomeone asked to sign in to the AZAVClub app with this email address, "
                 "but the club doesn't have it on file.\n\n"
                 f"If it was you, the club may have a different address for you. Any officer can help at a meeting. "
-                f"To join the club, visit {settings.SITE_URL}/#join\n\n"
+                f"To join the club, visit {settings.MEMBERS_URL}#join\n\n"
                 "If it wasn't you, you can ignore this email.\n\nArizona Audio/Video Club\n"))
     except mail.MailError:
         return err("We couldn't send the email just now. Please try again in a few minutes, or ask an officer.", 503)

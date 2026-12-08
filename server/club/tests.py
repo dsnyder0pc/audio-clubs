@@ -347,3 +347,19 @@ class TodaysPaymentsTests(Base):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(sorted(x["check_number"] for x in r.json()["payments"]),
                          ["today, after 5 PM", "today, just after midnight"])
+
+
+class MembersPathTests(Base):
+    """The Members app lives at /members/ (DESIGN.md D5); every link and
+    redirect the server makes must point there, not at the site root."""
+    def test_sign_in_email_links_to_members(self):
+        self.post("/api/auth/email", {"email": self.bob.email})
+        m, _, _ = last_mail()
+        self.assertIn("http://localhost:8765/members/#link:", m.body)
+
+    def test_payment_redirects_land_in_members(self):
+        r = self.client.get("/api/pay/cancel?c=nope")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("/members/#"), r["Location"])
+        r = self.client.get("/api/pay/return?c=nope&token=x")
+        self.assertTrue(r["Location"].startswith("/members/#"), r["Location"])

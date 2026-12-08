@@ -1,6 +1,6 @@
 # AZAVClub Members App
 
-A members web app for the Arizona Audio/Video Club (AZAVClub). Members use it to join, renew dues and keep their profile current. It currently exists as a clickable front-end prototype (`index.html`). The next phase is a real backend (see "Planned production stack").
+A members web app for the Arizona Audio/Video Club (AZAVClub). Members use it to join, renew dues and keep their profile current. It runs as a proof of concept with a real backend (see "Current state"). Each app has its own path: the public site at `/`, Members at `/members/`, SC at `/sc/` (`DESIGN.md` D5).
 
 ## Who it's for
 
@@ -65,12 +65,13 @@ The owner pays for hosting until GoDaddy is cancelled, so the April cutover date
 
 A working proof of concept with a real backend, built to show the Steering Committee how joining, renewing, sign-in and door check-in will really work. It runs as a test site on the owner's personal server, with fictional members plus a few testers, real email and the PayPal sandbox.
 
-- **Members app:** `index.html`, vanilla HTML, CSS and JS with no build step. It talks to the backend's JSON API at `/api/`.
+- **Members app:** `members/index.html`, served at `/members/`. Vanilla HTML, CSS and JS with no build step. It talks to the backend's JSON API at `/api/`. Server links and redirects use `settings.MEMBERS_URL` and `MEMBERS_PATH`; never hard-code `/`.
   - Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey` and `#signin`. Everything except `#join` and the sign-in screens requires sign-in.
-  - A sign-in link arrives as `#link:TOKEN` (in the fragment, so it never reaches server logs). Tapping **Sign in** uses it.
+  - A sign-in link arrives as `/members/#link:TOKEN` (in the fragment, so it never reaches server logs). Tapping **Sign in** uses it.
   - After paying at PayPal, `#join-done` and `#renew-done` finish the flow. If PayPal returns to a different browser, the member sees a "payment went through, check your email" notice instead.
   - "Today" comes from the server. The **Proof of concept** card on My Profile explains the test site.
-- **SC app:** `sc/index.html`. Door check-in (camera QR scanning with BarcodeDetector or the vendored `vendor/jsQR-1.4.0.js`, name search, guests), welcome calls and approvals, member status lists, cash and checks, and settings. It signs in through the Members app (`/?next=/sc/`) and shows each role only its tabs; the server enforces the same.
+- **Public site placeholder:** `index.html` at `/` is a mock-up of the future Communications app (next meeting first, join, newsletters, leadership), marked as samples. It also forwards old app links (`/#link:...`, `/#card`, `/?next=...`) to `/members/`, and Nginx sends card codes (`/c/TOKEN`) to `/members/#card`.
+- **SC app:** `sc/index.html`. Door check-in (camera QR scanning with BarcodeDetector or the vendored `vendor/jsQR-1.4.0.js`, name search, guests), welcome calls and approvals, member status lists, cash and checks, and settings. It signs in through the Members app (`/members/?next=/sc/`) and shows each role only its tabs; the server enforces the same.
   - Test tools for the admin role: sample cards to scan, the A6 welcome-call switch, a **Pretend payments** switch (demo fallback when the sandbox or Wi-Fi misbehaves), the email outbox and the audit log with its hash-chain check.
 - **Backend:** `server/`, Django 5.2 with `py_webauthn`, MariaDB in production and SQLite for tests. Settings come only from the environment (`server/azav/settings.py`).
   - Email: `MAIL_BACKEND=outbox` keeps messages in the database; `gmail` sends through the Gmail API (`server/club/mail.py`, token from `server/tools/gmail_token.py`).
@@ -148,7 +149,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Fitting in 2 GB: run OSRM with `osrm-routed --mmap`, so the Arizona map is read from disk rather than held in RAM. Keep the MariaDB buffer pool small (about 256 MB). Add a 2 GB swap file as a safety net. Production and staging share the box.
   - Backups: DO weekly droplet backups, keeping 4 weeks, at $0.04/GiB-month of retained data (about $1 to $2/month at under 10 GB used). Nightly encrypted `mysqldump`s are only a few MB each, so they can go to the club's Google Drive at no cost. Restore-test both.
 - **Framework:** Django, for its migrations, sessions and CSRF protection. The proof of concept is built on it (see "Current state").
-- **DNS:** a subdomain of azavclub.com. The domain is registered at GoDaddy, and the subdomain is either delegated to DigitalOcean DNS with NS records or pointed at the droplet with a single A record.
+- **DNS:** until the April cutover, the apps run on a subdomain of azavclub.com with the same paths (`/members/`, `/sc/`, `/api/`); see `DESIGN.md` D5. The domain is registered at GoDaddy, and the subdomain is either delegated to DigitalOcean DNS with NS records or pointed at the droplet with a single A record.
 - **Hardening:**
   - SSH keys only, `ufw`, unattended upgrades.
   - MariaDB listens on localhost only, and uWSGI talks to Nginx over a unix socket.
