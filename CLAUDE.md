@@ -61,15 +61,27 @@ The owner pays for hosting until GoDaddy is cancelled, so the April cutover date
   - Keep the domain registered, check for GoDaddy mailboxes or forwarding, and get the itemized bill.
 - Badges aren't decided. John prefers printing badges for all members once a year and laying them out at the door. The owner is testing a label printer at their own cost, and it's adopted only if a badge prints within seconds of a scan. Setup-crew sign-ups are deferred until there's a reason. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause), and cleanups (A9, A10) go first, with A6, A7, A8 and A1 later.
 
-## Current state: the prototype
+## Current state: the proof of concept (Dec 2026)
 
-- A single file, `index.html`, written in vanilla HTML, CSS and JS. There's no build step; open it in a browser.
-- Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey` and `#signin`. The officer "Send a sign-in link" screen was removed (see `DESIGN.md` D3); it belongs in the SC app. Everything except `#join` and the sign-in screens requires sign-in. The prototype's fake `auth` state redirects to `#signin` when signed out.
-- The sample data is realistic but fictional. The signed-in member is "Robert (Bob) Hennessey" with a Peoria, AZ winter address and a summer address elsewhere. The officer roster and link log are made up.
-- PayPal and the phone's fingerprint prompt are prototype stand-ins, shown as bottom sheets and clearly labelled as prototypes.
-- The **Prototype tour** cards at the bottom of My Profile jump to each sign-in screen and switch Bob between membership states (current, renewing soon, in the 60-day grace period, lapsed).
-- The prototype's "today" is fixed at Dec 3, 2026 (`TODAY`) so sample dates stay consistent.
-- A copy is published as a private claude.ai artifact that the owner shares with two club members for review. Republish only `index.html` unless the assets change.
+A working proof of concept with a real backend, built to show the Steering Committee how joining, renewing, sign-in and door check-in will really work. It runs as a test site on the owner's personal server, with fictional members plus a few testers, real email and the PayPal sandbox.
+
+- **Members app:** `index.html`, vanilla HTML, CSS and JS with no build step. It talks to the backend's JSON API at `/api/`.
+  - Hash routing: `#join`, `#renew`, `#members`, `#card`, `#profile`, plus the sign-in screens `#link`, `#passkey` and `#signin`. Everything except `#join` and the sign-in screens requires sign-in.
+  - A sign-in link arrives as `#link:TOKEN` (in the fragment, so it never reaches server logs). Tapping **Sign in** uses it.
+  - After paying at PayPal, `#join-done` and `#renew-done` finish the flow. If PayPal returns to a different browser, the member sees a "payment went through, check your email" notice instead.
+  - "Today" comes from the server. The **Proof of concept** card on My Profile explains the test site.
+- **SC app:** `sc/index.html`. Door check-in (camera QR scanning with BarcodeDetector or the vendored `vendor/jsQR-1.4.0.js`, name search, guests), welcome calls and approvals, member status lists, cash and checks, and settings. It signs in through the Members app (`/?next=/sc/`) and shows each role only its tabs; the server enforces the same.
+  - Test tools for the admin role: sample cards to scan, the A6 welcome-call switch, a **Pretend payments** switch (demo fallback when the sandbox or Wi-Fi misbehaves), the email outbox and the audit log with its hash-chain check.
+- **Backend:** `server/`, Django 5.2 with `py_webauthn`, MariaDB in production and SQLite for tests. Settings come only from the environment (`server/azav/settings.py`).
+  - Email: `MAIL_BACKEND=outbox` keeps messages in the database; `gmail` sends through the Gmail API (`server/club/mail.py`, token from `server/tools/gmail_token.py`).
+  - PayPal: `PAYPAL_MODE=pretend`, `sandbox` or `live` (Orders v2 with a redirect and capture on return, `server/club/paypal.py`).
+  - Membership rules (anniversary terms, 60-day grace, A6 candidates, door decisions) live in `server/club/rules.py`.
+  - `POC=1` turns on the test tools. Management commands: `seed_demo`, `grant_role`, `signin_link` (a one-time code and link without email) and `data_check` (row counts and the audit chain, used by restore tests).
+  - Tests: `cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club`. Add a test with any change to sign-in, payments or the door.
+- **Deploying:** `server/deploy.sh` (code, requirements, migrations, restart) and `deploy.sh` (pages and the assets they use; it refuses the never-publish placeholder). Both take the target from the environment, so no server names are in the repo.
+- **Servers, backups and moves:** `ops/README.md` is the runbook (provisioning, nightly encrypted backups, restore tests, moving to a new droplet and then to the club's own DigitalOcean account, and retiring the copy on the owner's server). `ops/setup-prompts.md` holds the prompts for setting up Google Cloud and PayPal with an assistant. Keep both current when the app changes.
+- **The owner's personal server** hosts other sites and an older `azavclub` database. Never change its existing schemas; the test site uses only `azavclub_poc`. Server-specific settings go in git-ignored `ops/*.local` files, and the owner's personal domain stays out of the repo.
+- The sample members are fictional, with `@example.com` addresses. The earlier claude.ai artifact copy is a static snapshot and is no longer kept up to date.
 
 ### Privacy rules the screens must follow (agreed with the Steering Committee draft)
 - **Visitors (public Join page):** no names at all. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. Name a city only if 3 or more members live there; otherwise use a region.
@@ -133,7 +145,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Size (decided 2026-12-04): Ubuntu 24.04 LTS, 1 vCPU, 2 GB RAM, 30 GB NVMe, about $0.028/hr ($20.45/month). Memory matters more than CPU at this scale. Resize up if needed; CPU and RAM can grow later, but the disk can't shrink.
   - Fitting in 2 GB: run OSRM with `osrm-routed --mmap`, so the Arizona map is read from disk rather than held in RAM. Keep the MariaDB buffer pool small (about 256 MB). Add a 2 GB swap file as a safety net. Production and staging share the box.
   - Backups: DO weekly droplet backups, keeping 4 weeks, at $0.04/GiB-month of retained data (about $1 to $2/month at under 10 GB used). Nightly encrypted `mysqldump`s are only a few MB each, so they can go to the club's Google Drive at no cost. Restore-test both.
-- **Framework:** leaning toward Django for its migrations, sessions, CSRF protection and admin. Flask is acceptable if it matches the owner's existing stack. Not yet decided.
+- **Framework:** Django, for its migrations, sessions and CSRF protection. The proof of concept is built on it (see "Current state").
 - **DNS:** a subdomain of azavclub.com. The domain is registered at GoDaddy, and the subdomain is either delegated to DigitalOcean DNS with NS records or pointed at the droplet with a single A record.
 - **Hardening:**
   - SSH keys only, `ufw`, unattended upgrades.
