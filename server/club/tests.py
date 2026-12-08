@@ -313,3 +313,37 @@ class HostileInputTests(Base):
             self.assertEqual(self.post(f"/api/{ep}", {"person_id": self.bob.pk}).status_code, 403, ep)
         for ep in ["sc/people", "sc/person/1", "sc/payments", "sc/candidates", "sc/audit", "sc/poc/outbox"]:
             self.assertEqual(self.client.get(f"/api/{ep}").status_code, 403, ep)
+
+
+class DayPartTests(TestCase):
+    def test_words_follow_arizona_time(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        az = ZoneInfo("America/Phoenix")
+        for hour, words in [(2, "tonight"), (4, "this morning"), (11, "this morning"), (12, "this afternoon"),
+                            (16, "this afternoon"), (17, "tonight"), (23, "tonight")]:
+            self.assertEqual(rules.day_part(datetime(2027, 1, 27, hour, 30, tzinfo=az)), words, hour)
+
+
+class TodaysPaymentsTests(Base):
+    """The Payments tab lists what was paid today in Arizona, including PayPal
+    payments made late in the afternoon (already the next day in UTC)."""
+    def test_lists_todays_payments_by_arizona_date(self):
+        from datetime import datetime, time
+        from unittest import mock
+        from zoneinfo import ZoneInfo
+        az = ZoneInfo("America/Phoenix")
+        day = datetime(2026, 12, 8, tzinfo=az).date()
+        treasurer = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=treasurer, role="treasurer")
+        self.sign_in_as(treasurer)
+        for when, who in [(datetime(2026, 12, 8, 17, 30, tzinfo=az), "today, after 5 PM"),
+                          (datetime(2026, 12, 8, 0, 5, tzinfo=az), "today, just after midnight"),
+                          (datetime(2026, 12, 7, 23, 55, tzinfo=az), "yesterday")]:
+            Payment.objects.create(person=self.bob, purpose="renew", amount=35, method="paypal", paid_at=when,
+                                   check_number=who)
+        with mock.patch("club.rules.today", return_value=day):
+            r = self.client.get("/api/sc/payments")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(sorted(x["check_number"] for x in r.json()["payments"]),
+                         ["today, after 5 PM", "today, just after midnight"])

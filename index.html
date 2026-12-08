@@ -1938,13 +1938,22 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   // In the live app the code holds a random token that only the club's server can look up.
   // It carries no name, address or member number.
   let CARD_CODE = '';
+  // Draw a QR code as SVG from the library's module grid. qrcodejs 1.0.0 skips its own
+  // canvas-to-image step on any browser whose user agent says "Android 10" or later
+  // (its version check only reads one digit), so we only use it to compute the pattern.
+  const qrSVG = text => {
+    const q = new window.QRCode(document.createElement('div'), { text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
+    const m = q._oQRCode, n = m.getModuleCount();
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${n}" height="${n}" fill="#ffffff"/><path d="${d}" fill="#111111"/></svg>`;
+  };
   const makeQR = (box, size) => {
     if (!CARD_CODE || box.dataset.done === CARD_CODE) return;
     box.dataset.done = CARD_CODE;
     box.innerHTML = '';
     if (window.QRCode) {
-      new QRCode(box, { text: CARD_CODE, width: size, height: size, colorDark: '#111111', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
-      box.removeAttribute('title');
+      box.innerHTML = qrSVG(CARD_CODE);
     } else {
       box.innerHTML = sampleCode();
     }

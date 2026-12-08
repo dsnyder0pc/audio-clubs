@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>AZAVClub Steering Committee</title>
 <link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
-<link rel="apple-touch-icon" href="../assets/azav-logo-256.png">
+<link rel="apple-touch-icon" href="../assets/azav-sc-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="AZAVClub SC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -783,7 +783,7 @@ body.signed-out .tabbar { display: none; }
       <div class="stack-lg">
         <div class="stack">
           <h1 id="door-title">Door check-in</h1>
-          <p class="status-line"><span class="num" id="door-count">0</span> checked in tonight.</p>
+          <p class="status-line"><span class="num" id="door-count">0</span> checked in <span data-daypart>tonight</span>.</p>
         </div>
 
         <section class="card result" id="result" hidden aria-live="polite"></section>
@@ -817,7 +817,7 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack">
-          <h3>Checked in tonight</h3>
+          <h3>Checked in <span data-daypart>tonight</span></h3>
           <ul class="rows" id="checkin-list"></ul>
         </div>
 
@@ -892,7 +892,7 @@ body.signed-out .tabbar { display: none; }
           <ul class="rows" id="pay-results"></ul>
         </div>
         <div class="card stack">
-          <h3>Tonight's payments</h3>
+          <h3><span data-daypart-own>Tonight's</span> payments</h3>
           <ul class="rows" id="payment-list"></ul>
         </div>
       </div>
@@ -911,6 +911,11 @@ body.signed-out .tabbar { display: none; }
             <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
           </div>
           <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
+        </div>
+
+        <div class="card stack">
+          <div class="section-title"><h3>Your own membership</h3><p class="muted">Your club card, renewal and profile are in the Members app.</p></div>
+          <a class="btn btn-secondary" href="/" style="text-decoration:none">Open the Members app</a>
         </div>
 
         <div class="card stack" id="role-card" hidden>
@@ -1329,17 +1334,30 @@ body.signed-out .tabbar { display: none; }
       case 'current': return ['Welcome in', `Member through ${fmtLong(m.term_end)}.`];
       case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
       case 'candidate': return ['Welcome in', `New member. They paid on ${fmtLong(m.paid_on)}, and their welcome call is still to come.`];
-      case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew tonight, or later in the Members app.`];
-      case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and tonight is a good time to renew.`];
-      case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay tonight: ${money(DUES)} by cash or check.`];
+      case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in the Members app.`];
+      case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and ${dayPart()} is a good time to renew.`];
+      case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay ${dayPart()}: ${money(DUES)} by cash or check.`];
       default: return ['Renew to come in', `Their membership ended ${fmtLong(m.term_end)}. Members who have lapsed renew at the door: ${money(DUES)} by cash, check or PayPal.`];
     }
   };
+  // "this morning", "this afternoon" or "tonight", by the clock in Arizona (no daylight saving),
+  // so the door screen reads right at a Saturday morning event as well as an evening meeting.
+  const dayPart = () => {
+    const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+    return h >= 17 || h < 4 ? 'tonight' : h < 12 ? 'this morning' : 'this afternoon';
+  };
+  const showDayPart = () => {
+    const w = dayPart();
+    $$('[data-daypart]').forEach(el => { el.textContent = w; });
+    $$('[data-daypart-own]').forEach(el => { el.textContent = w === 'tonight' ? "Tonight's" : w === 'this morning' ? "This morning's" : "This afternoon's"; });
+  };
+  showDayPart();
+  setInterval(showDayPart, 60000);
   const nextBtn = primary => `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="next">${fromCamera ? '<svg aria-hidden="true"><use href="#i-scan"/></svg>Scan the next card' : 'Next person'}</button>`;
 
   const renderResult = () => {
     const r = shown, box = $('#result');
-    if (!r) { box.hidden = true; return; }
+    if (!r) { box.hidden = true; $('#scan-card').hidden = false; return; }
     let tone, top = '', name, verdict, line, note = '', acts = '', renewFirst = false;
     if (r.kind === 'member') {
       const p = r.data.person, v = r.data.verdict;
@@ -1355,9 +1373,9 @@ body.signed-out .tabbar { display: none; }
     } else if (r.kind === 'guest') {
       tone = 'ok'; top = '<span class="badge wait"><span class="led"></span>Guest</span>'; name = r.name;
       verdict = 'Welcome in, first visit is free';
-      line = "Tonight's visit is noted. Next time they come, they join.";
+      line = 'This visit is noted. Next time they come, they join.';
       note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
-      acts += `<button class="btn btn-secondary" type="button" data-act="join">Join tonight instead: ${money(DUES)}</button>`;
+      acts += `<button class="btn btn-secondary" type="button" data-act="join">Join now instead: ${money(DUES)}</button>`;
     } else if (r.kind === 'guest-again') {
       tone = 'stop'; top = '<span class="badge muted"><span class="led"></span>Visited before</span>'; name = r.name;
       verdict = 'Ready to join';
@@ -1373,6 +1391,7 @@ body.signed-out .tabbar { display: none; }
     box.className = 'card result ' + tone;
     box.innerHTML = `<div class="stack">${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p><p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
     box.hidden = false;
+    $('#scan-card').hidden = true;  // the result's own button scans the next card, so don't offer a second one
   };
   const showResult = r => {
     shown = r;
@@ -1733,13 +1752,22 @@ body.signed-out .tabbar { display: none; }
     document.head.appendChild(s);
   }));
   const STATUS_WORD = { current: 'Current', soon: 'Renewal due', grace: 'Grace period', lapsed: 'Lapsed', lifetime: 'Lifetime', candidate: 'New member', none: 'Not paid' };
+  // Draw a QR code as SVG from the library's module grid. qrcodejs 1.0.0 skips its own
+  // canvas-to-image step on any browser whose user agent says "Android 10" or later
+  // (its version check only reads one digit), so we only use it to compute the pattern.
+  const qrSVG = text => {
+    const q = new window.QRCode(document.createElement('div'), { text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
+    const m = q._oQRCode, n = m.getModuleCount();
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${n}" height="${n}" fill="#ffffff"/><path d="${d}" fill="#111111"/></svg>`;
+  };
   const drawSample = () => {
     const s = SAMPLES[sampleAt];
     $('#sample-name').textContent = s.name;
     $('#sample-status').textContent = STATUS_WORD[s.status] || '';
     const box = $('#sample-qr');
-    box.innerHTML = '';
-    new window.QRCode(box, { text: s.url, width: 240, height: 240, colorDark: '#111111', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+    box.innerHTML = qrSVG(s.url);
   };
   const loadSamples = async () => {
     const r = await api('sc/poc/cards');

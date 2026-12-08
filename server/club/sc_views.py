@@ -1,7 +1,7 @@
 """SC app: running the club, including acting on other people's records.
 Every view of member information is written to the audit log."""
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -191,7 +191,7 @@ def _welcome_email(p):
                if p.awaiting_welcome else f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
         from .auth_views import link_url
         mail.send(p.email, "Welcome to the Arizona Audio/Video Club", (
-            f"Hello {p.first},\n\nThank you for joining tonight.\n\n{nxt}\n\n"
+            f"Hello {p.first},\n\nThank you for joining {rules.day_part()}.\n\n{nxt}\n\n"
             f"The club app shows your club card for the door. To open it on your phone, use this code: {code}\n"
             f"or tap this link: {link_url(token)}\n(They work once, for 7 days.)\n\nArizona Audio/Video Club\n"))
     except mail.MailError:
@@ -202,7 +202,11 @@ def _welcome_email(p):
 @needs("payments")
 def payments(request):
     day = rules.today()
-    rows = Payment.objects.filter(paid_at__date=day).select_related("person", "recorded_by").order_by("-paid_at")
+    # A range in the club's time zone, not paid_at__date: on MariaDB that lookup needs the
+    # server's time zone tables, and without them it silently matches nothing.
+    start = timezone.make_aware(datetime.combine(day, time.min))
+    rows = (Payment.objects.filter(paid_at__gte=start, paid_at__lt=start + timedelta(days=1))
+            .select_related("person", "recorded_by").order_by("-paid_at"))
     audit(request, "sc", "payments-list", detail=day.isoformat())
     return ok({"payments": [{"name": x.person.name, "purpose": x.purpose, "method": x.method, "amount": str(x.amount),
                              "check_number": x.check_number, "at": clock(x.paid_at),

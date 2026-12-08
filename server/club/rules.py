@@ -109,3 +109,10 @@ def door_verdict(p, on=None):
     if s == "grace":
         return {"tone": "wait", "enter": True, "renew": "primary"}
     return {"tone": "stop", "enter": False, "renew": "primary"}
+
+
+def day_part(now=None):
+    """"this morning", "this afternoon" or "tonight" in the club's time zone (Arizona)."""
+    from django.utils import timezone
+    h = timezone.localtime(now).hour
+    return "tonight" if h >= 17 or h < 4 else "this morning" if h < 12 else "this afternoon"

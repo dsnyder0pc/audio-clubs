@@ -189,6 +189,7 @@ This repository is intended to be **public**.
 - `assets/` is git-ignored. Copy it between machines by hand. It contains:
   - the club logo and its original source file
   - the app icons the manifests use: `azav-icon-192.png` (the 512px logo resized), and `azav-icon-maskable-192.png` and `-512.png` (the logo at 400px centered on a 512px `#18191D` square, so Android's round crop doesn't cut it)
+  - the SC app's icons, `azav-sc-icon-192.png`, `azav-sc-icon-maskable-192.png` and `-512.png`: the logo cut to its circle, at 360px on a 512px brass (`#D4A359`) square, so the two installed apps are easy to tell apart
   - the owner's AXPONA 2026 photos
   - `home-theater-center.jpg`, the owner's own center speaker, cropped from their "Temporary Home Theater" album so the TV screen (a concert video) is out of frame. Used on Renew.
   - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** No longer used by the prototype; it can be deleted.
