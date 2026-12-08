@@ -1,0 +1,8 @@
+# Managed by ops/provision.sh. Nightly encrypted backup of site "@SITE@".
+[Unit]
+Description=AZAVClub nightly backup, site "@SITE@"
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/azavclub-backup --site @SITE@ --encrypt --out-dir /var/backups/azavclub --keep 14

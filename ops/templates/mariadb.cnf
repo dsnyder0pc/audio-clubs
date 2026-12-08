@@ -1,0 +1,6 @@
+# Managed by ops/provision.sh. Small server: keep MariaDB lean and private.
+[mysqld]
+bind-address = 127.0.0.1
+innodb_buffer_pool_size = 256M
+max_connections = 40
+character-set-server = utf8mb4

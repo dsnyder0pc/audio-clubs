@@ -1,0 +1,24 @@
+# Managed by ops/provision.sh from ops/templates/app.service.
+[Unit]
+Description=AZAVClub apps, site "@SITE@" (Django under uWSGI)
+After=network.target mariadb.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=azavclub
+Group=www-data
+SupplementaryGroups=azavclub
+EnvironmentFile=/etc/azavclub/@SITE@.env
+RuntimeDirectory=azavclub-@SITE@
+ExecStart=/usr/bin/uwsgi --ini /etc/azavclub/@SITE@.uwsgi.ini
+Restart=on-failure
+KillSignal=SIGQUIT
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/run/azavclub-@SITE@ @MEDIA@
+
+[Install]
+WantedBy=multi-user.target

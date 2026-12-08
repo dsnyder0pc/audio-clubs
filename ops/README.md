@@ -1,0 +1,253 @@
+# Running and moving the servers
+
+Scripts and a runbook for setting up an AZAVClub server, backing it up, and moving a site from one server to another. The first move takes the proof of concept from a borrowed server to its own droplet. The second takes it to a DigitalOcean account the club owns. The same steps cover both, and later moves too.
+
+The rule: **everything a server needs is either in this repo or in the backup bundle.** A new server is built from the scripts, then filled from a bundle. Nothing is copied by hand, so a move is something you can rehearse.
+
+## What's here
+
+| File | Runs on | Does |
+| --- | --- | --- |
+| `provision.sh` | the server | Sets up Ubuntu 22.04 or 24.04 for one site: packages, firewall, swap, security updates, MariaDB, the database and its user, folders, Nginx, uWSGI, systemd, certificate, nightly backups. Safe to run again. `--configs-only` just re-renders the config files. |
+| `backup.sh` | the server | Makes a bundle: database dump, settings file, uploaded files, a data fingerprint and, with `--certs`, the TLS certificate. Installed as `azavclub-backup`. |
+| `restore.sh` | the server | Loads a bundle into a site and checks every table and the audit log against the bundle's fingerprint. `--test` does a restore test into a throwaway database instead. Installed as `azavclub-restore`. |
+| `migrate.sh` | your computer | Runs a move in steps: `provision`, `rehearse`, `cutover`, `finish`, `rollback`. |
+| `verify.sh` | your computer | Checks a site from outside: certificate, pages, API, redirects, headers. `--ip` checks a new server before DNS points at it. |
+| `templates/` | | Nginx, uWSGI, systemd, MariaDB and backup timer files, with `@SITE@`-style placeholders. |
+| `migrate.local.example` | | The settings `migrate.sh` reads. Copy it to `ops/NAME.local` (git ignores `*.local`). |
+
+The backend's own deploy script is `server/deploy.sh`; the pages deploy with `deploy.sh` at the top of the repo. `migrate.sh` calls both.
+
+## Server layout
+
+One server can hold several sites (for example `staging` and `prod`). For a site named `SITE`:
+
+| What | Where |
+| --- | --- |
+| Settings and secrets | `/etc/azavclub/SITE.env` (root:azavclub, 640) |
+| uWSGI | `/etc/azavclub/SITE.uwsgi.ini`, socket `/run/azavclub-SITE/uwsgi.sock` |
+| Code, Python, pages, uploads | `/srv/azavclub/SITE/app`, `venv`, `www`, `media` |
+| Database | `azavclub_SITE`, user `azavclub_SITE@localhost` |
+| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer` |
+| Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
+| Maintenance switch | `/var/lib/azavclub/SITE.maintenance`: while it exists, the API answers "moving to a new server, try again in a few minutes" |
+| Nightly backups | `/var/backups/azavclub/` (encrypted, last 14 kept) |
+
+The proof of concept on the blog server predates this layout (`/srv/azavclub/app`, `/srv/azavclub/venv`, `/etc/azavclub/poc.env`, pages in the owner's home folder). `backup.sh` takes `--env`, `--app` and `--venv` for that reason. The new servers use the standard layout.
+
+## Decide before the first move
+
+- **The domain.** Fingerprint and face sign-ins are tied to the domain (the `RP_ID` setting). Moving to a new server under the **same** domain keeps them. Changing the domain ends them; everyone signs in by email once and sets them up again. That's tolerable for the proof of concept and not for real members, so settle production's `RP_ID` (`azavclub.com`, per CLAUDE.md) before anyone enrolls.
+- **A Reserved IP.** In DigitalOcean, assign a Reserved IP to the droplet and point DNS at that. A later droplet swap within the same account then needs no DNS change: move the Reserved IP instead. (Reserved IPs can't move between accounts, so the move to the club's account still changes DNS once.)
+- **Lower the DNS TTL** to 300 seconds a day before a cutover, so the switch takes minutes, not hours.
+
+## Move 1: from the blog server to a new droplet
+
+### 1. Create the droplet
+
+In DigitalOcean: Ubuntu 24.04 LTS, the size in CLAUDE.md, your SSH key, weekly backups on. Then, as root on the droplet, make your own admin login and close root and password logins:
+
+```sh
+adduser --disabled-password --gecos '' YOURNAME
+usermod -aG sudo YOURNAME
+echo 'YOURNAME ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/90-YOURNAME && chmod 440 /etc/sudoers.d/90-YOURNAME
+install -d -m 700 -o YOURNAME -g YOURNAME /home/YOURNAME/.ssh
+install -m 600 -o YOURNAME -g YOURNAME /root/.ssh/authorized_keys /home/YOURNAME/.ssh/
+```
+
+From a **second** terminal, check `ssh YOURNAME@IP sudo true` works. Only then:
+
+```sh
+printf 'PermitRootLogin no\nPasswordAuthentication no\n' >/etc/ssh/sshd_config.d/90-azavclub.conf
+sshd -t && systemctl reload ssh
+```
+
+Add a `Host` entry for it to `~/.ssh/config` on your computer.
+
+### 2. Fill in the move's settings
+
+`ops/from-blog.local` already describes the blog server. Set `DST_HOST` to the new droplet's SSH name.
+
+### 3. Set up the new server
+
+```sh
+ops/migrate.sh ops/from-blog.local provision
+```
+
+It ends without a certificate, since DNS still points at the old server; the cutover copies the certificate over.
+
+### 4. Rehearse
+
+```sh
+ops/migrate.sh ops/from-blog.local rehearse
+```
+
+The old server keeps running. The new one gets the code, the pages and a full copy of the data and certificate, then `verify.sh` checks it through its IP address. Rehearse as often as you like. Each run replaces the copy.
+
+**Trying the new server before DNS:** on a computer, add a line to the hosts file (`/etc/hosts`, or `C:\Windows\System32\drivers\etc\hosts` on Windows), such as `203.0.113.7 app.example.org` with the site's real domain. Open the site, sign in, scan a card, then remove the line. Phones can't do this easily; use a computer. Sign-in emails sent from the rehearsal are real, and their links lead to whichever server DNS points at.
+
+### 5. Cut over
+
+Pick a quiet time.
+
+```sh
+ops/migrate.sh ops/from-blog.local cutover
+```
+
+1. It deploys to the new server.
+2. It turns on the old server's maintenance switch and stops its app. Members see "moving to a new server", and nothing can change while the copy is made.
+3. It streams a fresh bundle across.
+4. It checks every table and the audit log against the old server's fingerprint, then checks the new site through its IP.
+
+If anything fails, it stops with the old server still paused: fix it and run `cutover` again, or run `rollback`.
+
+### 6. Switch DNS, then finish
+
+Point the domain's A record at the new server's IP (or Reserved IP) wherever the domain's DNS is managed. Remove or update any AAAA record. Then:
+
+```sh
+ops/migrate.sh ops/from-blog.local finish
+```
+
+It waits for DNS to point at the new server, confirms the certificate will renew there, and checks the site.
+
+### 7. After the move
+
+- On a phone: sign in with fingerprint or face, and once by email code.
+- In the SC app, check that Settings shows club email as Connected, and the audit log's chain checks out.
+- If the domain changed: update PayPal's return and webhook addresses in the PayPal developer dashboard.
+- Set up nightly backups on the new server (below) and do a restore test.
+- Two weeks later, retire the old copy (below).
+
+### Rolling back
+
+Before DNS changes, `ops/migrate.sh CONFIG rollback` starts the old server again and turns off its maintenance switch. After DNS changes, members may have made changes on the new server. Moving back is then a move like any other, with the two servers swapped in a new config file.
+
+## Move 2: to the club's own DigitalOcean account
+
+The steps are the same as Move 1. These things are different:
+
+1. **The account.** Create a DigitalOcean team the club owns, with its billing and at least two officers as owners. Add yourself as a member, not the owner.
+2. **The new server.** Build it in that account (steps 1 and 3 above), with a Reserved IP and weekly backups on. Then `rehearse`, `cutover` and `finish` with a new config file, such as `ops/to-club.local`, whose source is the first droplet.
+3. **DNS.** If the domain's DNS zone is hosted at DigitalOcean in your account, recreate it in the club's account. Then change the nameservers at the registrar (GoDaddy for azavclub.com) and allow up to a day for it to settle.
+4. **Accounts that should belong to the club.** The bundle carries over the email and PayPal settings unchanged. Before real members use the site:
+   - Make a Gmail token from the **club's** Google account (`server/tools/gmail_token.py`) and replace the four `GMAIL_` and `MAIL_` lines in `/etc/azavclub/SITE.env`.
+   - Use live PayPal credentials from the **club's** PayPal Business account, where the club has added you as a limited-role user.
+   - Restart the site after changing either (`sudo systemctl restart azavclub-SITE`).
+5. **Retire the first droplet** two weeks after the move: take a final snapshot, then destroy it.
+
+## Backups
+
+### Nightly backups
+
+Each server encrypts its backups to a public key, so the server can't read its own backups. Keep the private key on your computer, plus a printed or offline copy that an officer holds.
+
+On your computer, once:
+
+```sh
+gpg --quick-gen-key 'AZAVClub backups' rsa4096 encrypt never
+gpg --armor --export 'AZAVClub backups' > azavclub-backup-public.asc
+```
+
+On each server:
+
+```sh
+scp azavclub-backup-public.asc SERVER:/tmp/
+ssh SERVER 'sudo install -m 644 /tmp/azavclub-backup-public.asc /etc/azavclub/backup-recipient.asc && rm /tmp/azavclub-backup-public.asc'
+ops/migrate.sh CONFIG provision      # or: sudo ./provision.sh ... --configs-only; turns the timer on
+```
+
+Backups then land in `/var/backups/azavclub/` every night around 03:30, and the last 14 are kept. **Still to do:** copy them off the server nightly (for example with rclone to the club's Google Drive, as CLAUDE.md plans). Weekly DigitalOcean droplet backups cover the server itself in the meantime.
+
+### Restore test
+
+Do one after every move, after any change to the database models, and once a month:
+
+```sh
+scp SERVER:/var/backups/azavclub/azavclub-SITE-LATEST.tar.gz.gpg .
+gpg -d azavclub-SITE-LATEST.tar.gz.gpg | ssh SERVER sudo azavclub-restore --test --site SITE
+```
+
+It loads the bundle into a temporary database with a temporary read-only login, compares every table's row count and newest id and the audit log's hash chain with the bundle's fingerprint, then drops both. It should end with `Match: ... chain intact.` The live site isn't touched.
+
+Without a nightly backup yet, make a bundle on the spot and test it in one line:
+
+```sh
+ssh SERVER 'sudo azavclub-backup --site SITE | sudo azavclub-restore --test --site SITE'
+```
+
+## Retiring the proof of concept on the blog server
+
+The proof of concept started on the owner's personal server ("blog"), which hosts other sites. After Move 1, take it off that server in one of two ways. Either way, **leave the apt packages installed**: nginx, uwsgi, uwsgi-plugin-python3, python3-venv, python3-dev, libmariadb-dev, pkg-config, build-essential. The owner uses them for other projects. Below, `OLD_DOMAIN` is the site's address on the blog server.
+
+### Disable it (reversible)
+
+Do this as soon as the cutover is finished. The cutover already stopped the app and turned on the maintenance switch. This keeps it from starting again after a reboot:
+
+```sh
+sudo systemctl disable --now azavclub-poc
+```
+
+Once DNS points elsewhere, the blog server can't renew the certificate, so certbot would start sending failure notices. Stop it from trying:
+
+```sh
+sudo certbot delete --cert-name OLD_DOMAIN
+```
+
+Everything else stays where it is. To undo, while DNS still points at the blog server: `sudo systemctl enable --now azavclub-poc`, then `sudo rm /var/lib/azavclub/poc.maintenance`, then get a certificate again with `sudo certbot --nginx -d OLD_DOMAIN`.
+
+### Remove it (backs out everything added for the proof of concept)
+
+After two quiet weeks on the new server. This deletes the test data, so first keep an encrypted final bundle:
+
+```sh
+D=$(ssh blog mktemp -d) && rsync -a ops/ blog:$D/
+ssh blog "sudo $D/backup.sh --env /etc/azavclub/poc.env --app /srv/azavclub/app --venv /srv/azavclub/venv; rm -rf $D" \
+  | gpg -e -r 'AZAVClub backups' > final-blog.tar.gz.gpg
+```
+
+Then, on the blog server, remove each piece that was added:
+
+```sh
+# The app service
+sudo systemctl disable --now azavclub-poc
+sudo rm -f /etc/systemd/system/azavclub-poc.service && sudo systemctl daemon-reload
+
+# Nginx: the site, its rate limit, and the backups of the site file
+sudo rm -f /etc/nginx/sites-enabled/azavclub /etc/nginx/sites-available/azavclub \
+  /etc/nginx/conf.d/azavclub-ratelimit.conf /etc/nginx/azavclub.site.bak-*
+sudo nginx -t && sudo systemctl reload nginx
+
+# Certificate (if not already deleted when disabling)
+sudo certbot delete --cert-name OLD_DOMAIN
+
+# The test database and its login. Never touch the older "azavclub" database.
+sudo mysql -e "DROP DATABASE IF EXISTS azavclub_poc; DROP USER IF EXISTS 'azavclub_poc'@'localhost'"
+
+# Settings and secrets (including uWSGI's), code, Python environment, maintenance switch, static pages
+sudo rm -rf /etc/azavclub /srv/azavclub /var/lib/azavclub ~/azavclub
+
+# The system user
+sudo userdel azavclub
+```
+
+Finally, delete the domain's DNS record if nothing else uses it, and check that the owner's other sites still answer.
+
+## Keeping the scripts current
+
+These scripts only work if they keep up with the app. When you:
+
+- **Add a setting:** add it to the new-file block in `provision.sh` with a safe default, and to `server/azav/settings.py`. Restores carry existing settings across automatically.
+- **Add files the app writes**, such as newsletter PDFs: keep them under `/srv/azavclub/SITE/media`. It's already backed up, restored and writable by the app.
+- **Add a model:** nothing to change. `data_check` and the restore comparison pick up every table. Run a restore test after deploying.
+- **Change Nginx, uWSGI or systemd:** edit `templates/`, then run `provision.sh --configs-only` on each server. Never hand-edit the files on a server; the next run would undo it.
+- **Change the server's Ubuntu version:** build a new server and move to it, rather than upgrading in place.
+
+Test any script change with a rehearsal or a restore test before relying on it.
+
+## Before production
+
+- **Least-privilege database logins.** The app's login has full rights to its own database. CLAUDE.md requires that it can only INSERT and SELECT on the audit table. Do this with a separate login for migrations, used only by `server/deploy.sh`.
+- **Off-site copies** of the nightly backups (see Backups).
+- **Pin the Python packages** (`pip freeze` into a lock file), so a new server gets exactly the tested versions.
+- **MariaDB upgrades.** After a major MariaDB upgrade, run `sudo mariadb-upgrade`. The blog server had skipped it after 10.3 to 10.6, which broke `mysqldump --routines` until the owner ran it on 2026-12-08. `backup.sh` skips stored routines anyway, since the app has none.

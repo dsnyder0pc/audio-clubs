@@ -1,0 +1,24 @@
+# Copy to a file outside git (ops/*.local is ignored) and fill in.
+# Then:  ops/migrate.sh ops/to-newbox.local rehearse
+
+# The old server, as your SSH config names it, and where its site lives there.
+SRC_HOST=oldserver
+SRC_ENV=/etc/azavclub/poc.env
+SRC_APP=/srv/azavclub/poc/app
+SRC_VENV=/srv/azavclub/poc/venv
+SRC_SERVICE=azavclub-poc
+SRC_MAINT=/var/lib/azavclub/poc.maintenance
+
+# The new server. DST_IP is looked up from your SSH config if left out.
+DST_HOST=newserver
+#DST_IP=203.0.113.7
+DST_SITE=poc
+
+# The site's address. Keep it the same to keep everyone's fingerprint or face sign-in.
+DOMAIN=app.example.org
+# Set to 1 only if DOMAIN differs from the old server's (ends fingerprint or face sign-ins).
+#DOMAIN_CHANGE=1
+# For Let's Encrypt notices, if the new server must request its own certificate.
+#CERT_EMAIL=you@example.org
+# Set to 1 for the production site only: allow search engines.
+#INDEX=1
