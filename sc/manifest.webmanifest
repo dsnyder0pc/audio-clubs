@@ -1,0 +1,18 @@
+{
+  "id": "/sc/",
+  "name": "AZAVClub Steering Committee",
+  "short_name": "AZAVClub SC",
+  "description": "Door check-in, welcome calls, members and payments for the Steering Committee.",
+  "start_url": "/sc/",
+  "scope": "/sc/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121417",
+  "theme_color": "#121417",
+  "icons": [
+    { "src": "/assets/azav-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/azav-logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/azav-icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/azav-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -79,6 +79,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - `POC=1` turns on the test tools. Management commands: `seed_demo`, `grant_role`, `signin_link` (a one-time code and link without email) and `data_check` (row counts and the audit chain, used by restore tests).
   - Tests: `cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club`. Add a test with any change to sign-in, payments or the door.
 - **Security:** see `DESIGN.md` D4. Treat every request as hostile, and add a `HostileInputTests` case for any new endpoint.
+- **Installing:** each app has a web app manifest (`manifest.webmanifest` at `/` and `sc/manifest.webmanifest` at `/sc/`), so Chrome offers "Install app" and it opens full screen. Nginx serves `.webmanifest` as `application/manifest+json`.
 - **Deploying:** `server/deploy.sh` (code, requirements, migrations, restart) and `deploy.sh` (pages and the assets they use; it refuses the never-publish placeholder). Both take the target from the environment, so no server names are in the repo.
 - **Servers, backups and moves:** `ops/README.md` is the runbook (provisioning, nightly encrypted backups, restore tests, moving to a new droplet and then to the club's own DigitalOcean account, and retiring the copy on the owner's server). `ops/setup-prompts.md` holds the prompts for setting up Google Cloud and PayPal with an assistant. Keep both current when the app changes.
 - **The owner's personal server** hosts other sites and an older `azavclub` database. Never change its existing schemas; the test site uses only `azavclub_poc`. Server-specific settings go in git-ignored `ops/*.local` files, and the owner's personal domain stays out of the repo.
@@ -187,6 +188,7 @@ This repository is intended to be **public**.
 - **Code only.** Secrets, site config (real Nginx and uWSGI files, env files) and site assets live outside the repo: on the server under `/etc/azavclub/`, or in a separate private repo.
 - `assets/` is git-ignored. Copy it between machines by hand. It contains:
   - the club logo and its original source file
+  - the app icons the manifests use: `azav-icon-192.png` (the 512px logo resized), and `azav-icon-maskable-192.png` and `-512.png` (the logo at 400px centered on a 512px `#18191D` square, so Android's round crop doesn't cut it)
   - the owner's AXPONA 2026 photos
   - `home-theater-center.jpg`, the owner's own center speaker, cropped from their "Temporary Home Theater" album so the TV screen (a concert video) is out of frame. Used on Renew.
   - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** No longer used by the prototype; it can be deleted.

@@ -11,7 +11,7 @@ set -euo pipefail
 : "${DEPLOY_TARGET:?Set DEPLOY_TARGET=host:/path/to/webroot}"
 cd "$(dirname "$0")"
 
-pages=(index.html sc/index.html privacy.html)
+pages=(index.html sc/index.html privacy.html manifest.webmanifest sc/manifest.webmanifest)
 never=(assets/home-cinema-placeholder.webp)
 
 list=$(mktemp); trap 'rm -f "$list"' EXIT
