@@ -78,10 +78,11 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - Membership rules (anniversary terms, 60-day grace, A6 candidates, door decisions) live in `server/club/rules.py`.
   - `POC=1` turns on the test tools. Management commands: `seed_demo`, `grant_role`, `signin_link` (a one-time code and link without email) and `data_check` (row counts and the audit chain, used by restore tests).
   - Tests: `cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club`. Add a test with any change to sign-in, payments or the door.
+- **Security:** see `DESIGN.md` D4. Treat every request as hostile, and add a `HostileInputTests` case for any new endpoint.
 - **Deploying:** `server/deploy.sh` (code, requirements, migrations, restart) and `deploy.sh` (pages and the assets they use; it refuses the never-publish placeholder). Both take the target from the environment, so no server names are in the repo.
 - **Servers, backups and moves:** `ops/README.md` is the runbook (provisioning, nightly encrypted backups, restore tests, moving to a new droplet and then to the club's own DigitalOcean account, and retiring the copy on the owner's server). `ops/setup-prompts.md` holds the prompts for setting up Google Cloud and PayPal with an assistant. Keep both current when the app changes.
 - **The owner's personal server** hosts other sites and an older `azavclub` database. Never change its existing schemas; the test site uses only `azavclub_poc`. Server-specific settings go in git-ignored `ops/*.local` files, and the owner's personal domain stays out of the repo.
-- The sample members are fictional, with `@example.com` addresses. The earlier claude.ai artifact copy is a static snapshot and is no longer kept up to date.
+- The sample members are fictional, with `@example.com` addresses. The earlier claude.ai artifact copy now shows only a "moved" notice pointing to the test site.
 
 ### Privacy rules the screens must follow (agreed with the Steering Committee draft)
 - **Visitors (public Join page):** no names at all. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. Name a city only if 3 or more members live there; otherwise use a region.

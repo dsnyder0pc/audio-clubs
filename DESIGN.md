@@ -4,7 +4,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided, **NOT IMPLEMENTED.** On purpose, the prototype (`index.html`) still shows link-only sign-in on the `#link` and `#signin` screens. Don't change the prototype for this unless the owner asks. Build the code flow from the start when real sign-in is built. All three apps share it, and the Members and SC apps both go live by Dec 31, 2026.
+- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
 - **Decision (dsnyder, 2026-12-05):** sign-in stays passwordless. Every sign-in email contains both:
   1. a **6-digit code** that the member types into the app they're already using. This is the main path.
   2. a **link** as a shortcut, tap-to-confirm as described in `CLAUDE.md` ("Sign-in design").
@@ -38,3 +38,18 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Roles connect the apps.** They're assigned in the SC app. In a few cases a role unlocks something in another app, but only something that belongs to that app's subject. For example, a newsletter editor can upload to the archive in the Communications app.
 - **Why:** SC members and officers are members too. Keeping the Members app to one subject gives everyone, officers included, a simple, predictable experience, and it keeps the apps from growing into a tangle of unrelated features.
 - **Where it applies:** the prototype's officer "Send a sign-in link" screen (`#officer`) was removed from `index.html` for this reason. It belongs in an SC app prototype. The schedule consequence (a minimal SC app by Dec 31, 2026) is in `CLAUDE.md`, "Roadmap".
+
+## D4. Security: every request is treated as hostile
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept. Audited the same day against the OWASP Top 10, with a fuzzer sending about 16,000 malformed requests to every endpoint: no crashes and no way in.
+- **Decision:** never assume a request came from our own pages. Anyone can send anything to any endpoint, so the server checks everything itself:
+  - **Input:** request bodies must be JSON objects (`util.body()` turns anything else into `{}`); record ids go through `util.as_id()`; every choice is checked against a fixed list (interests, days, times, payment method, call outcome, sign-in landing page); free text is trimmed and length-capped. Unexpected input gets a polite 4xx, never a 500.
+  - **Queries:** Django's ORM only. No raw SQL, `.extra()` or cursors.
+  - **Output:** pages insert anything a person typed with `textContent` or the `esc()` helper, never as markup. A Content-Security-Policy (`ops/templates/nginx-https.conf`) allows scripts only from our own site, and the QR library is vendored in `vendor/`, not loaded from a CDN.
+  - **CSRF on every POST and role checks on the server** (`@needs(area)` in `server/club/util.py`). The pages hide tabs a role can't use, but that is only convenience.
+  - **Payments** complete only when PayPal reports COMPLETED, in USD, for the expected amount.
+  - **Abuse limits:** Nginx rate limits on sign-in, payment and API calls, plus per-address, per-IP and site-wide daily caps on sign-in emails and wrong codes (`server/azav/settings.py`). The emailed link keeps working when codes pause, so a member is never locked out.
+  - **Errors** never echo internal details to the browser; details go to the server log.
+  - **The service** runs sandboxed under systemd (`ops/templates/app.service`) and can't write its own code.
+- **Where it applies:** any new endpoint must follow these rules and add a case to `HostileInputTests` in `server/club/tests.py` (odd bodies, odd field values, CSRF, role checks). Rerun a dependency check (`pip-audit -r server/requirements.txt`) before each deploy to production.
+- **Still open before real member data:** the database login has full rights. In production it must get only INSERT and SELECT on the audit table (see `CLAUDE.md`, "Audit log").
