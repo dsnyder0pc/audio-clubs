@@ -21,7 +21,7 @@ See `DESIGN.md` D3. SC members and officers are members too, and everyone should
 | **Communications** | Telling people about the club | The public and members read it; editors by role |
 
 - **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, the nearby-member finder, and display settings. Nothing else.
-- **SC app:** roles and permissions (assigning members to SC positions, officer roles, greeter, welcome caller, editors), door check-in (QR scanning, name search, guests and guest fees), the candidate welcome queue and approvals, renewal follow-up, sending sign-in links to members, cash and check payments, attendance and membership reports, minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the no-endorsement acknowledgment and the quarterly audit log review.
+- **SC app:** roles and permissions (assigning members to SC positions, officer roles, greeter, welcome caller, editors), door check-in (QR scanning, name search, guests' first visits), the candidate welcome queue and approvals, renewal follow-up, sending sign-in links to members, cash and check payments, attendance and membership reports, minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the no-endorsement acknowledgment and the quarterly audit log review.
 - **Communications app:** the public site that replaces GoDaddy, plus the editing screens for its content.
   - the next meeting (when, where, topic, Zoom link) at the top of the home page
   - join information that Google can find, linking to the Members app
@@ -29,6 +29,7 @@ See `DESIGN.md` D3. SC members and officers are members too, and everyone should
   - leadership: current SC members and roles, generated from the roles in the SC app
   - later: event announcements, industry news and the no-endorsement line on dealer content
   - It does not change how the newsletter is written, edited or published; the editor owns that.
+  - The newsletter mailing list lives here, managed by the editor role. If the SC opens the newsletter to non-members (undecided as of 2026-12-08), the public sign-up form is here too, with a confirmation email and a one-tap unsubscribe link in every issue. A non-member subscriber is kept only as a name and email, and only while subscribed. A member's own newsletter on/off choice is a Members app profile setting.
 - **Roles connect the apps.** They're assigned in the SC app. In a few cases a role unlocks something in another app, but only something that belongs to that app's subject: a newsletter editor can upload to the archive in the Communications app. A role never adds SC screens to the Members app.
 - All three share one sign-in, the same account and the same fingerprint or face. They may share a server and database.
 
@@ -38,7 +39,7 @@ The owner pays for hosting until GoDaddy is cancelled, so the April cutover date
 
 | By | Milestone |
 | --- | --- |
-| Dec 31, 2026 | **Members app live**, and with it a **minimal SC app**: roles, sending sign-in links, cash and check entry, member status lists (current, due, in grace, lapsed), and door check-in in time for the Jan 27 general meeting |
+| Dec 31, 2026 | **Members app live**, and with it a **minimal SC app**: roles, sending sign-in links, cash and check entry, member status lists (current, due, in grace, lapsed, lifetime), and door check-in in time for the Jan 27 general meeting |
 | Feb 22, 2027 | Bylaw ballot closes. Candidate approvals must be in the SC app before A6 takes effect |
 | Feb 28, 2027 | **Communications app live on a subdomain** for member feedback |
 | March 2027 | Feedback, fixes and SC acceptance of all three |
@@ -46,6 +47,11 @@ The owner pays for hosting until GoDaddy is cancelled, so the April cutover date
 
 - **Why the SC app can't wait.** January is renewal season. From Jan 1 the Treasurer needs to enter checks and officers need to send sign-in links, so a minimal SC app ships with the Members app. Keep it small; grow it after launch.
 - **Bylaw dependency.** Until the ballot passes, the Members app follows the current rules: calendar-year terms at the quarterly dues the SC approved on Feb 5, 2026 ($35 in Q1, $25 in Q2, $15 in Q3, $35 in Q4 covering the next year), and no candidate stage, so joiners are members on payment. It records each payment's exact date, because the transition clause makes that date the anniversary. Anniversary terms and the candidate stage (A6) switch on by config once the ballot passes. If the SC splits the ballot and defers A6, joiners keep becoming members on payment.
+- **Membership rules agreed with John (2026-12-07).** Follow them in both apps. A8 puts the guest rule in the bylaws; the household rule is practice, not an amendment.
+  - Guests: someone who has never been a member gets one free visit. After that they join. A lapsed member renews at the door. There are no guest fees. The app decides at the door, so the greeter never has to.
+  - Households: one membership covers a member's spouse, partner or family at home, with one vote.
+  - Lifetime members (added in the Feb 2026 bylaws, granted by a 2/3 SC vote) pay no dues and never expire.
+- The current bylaws are the February 2026 revision. Elections are held in December and the handover is Jan 1, so this ballot leaves election timing alone. Moving elections to early November (so a new team has two months to train and plan) is undecided and would be a later amendment; anniversary renewals make it possible.
 - The nearby-member finder comes after amendment A7 passes and the drive-time map is set up.
 - PayPal, cash and check renewals stay open throughout. SC members try each app on staging before members use it.
 - **Cutover checklist:**
@@ -53,7 +59,7 @@ The owner pays for hosting until GoDaddy is cancelled, so the April cutover date
   - Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
   - Pages still to decide: `/gallery`, `/music`, `/for-sale`, `/community-1`, `/archives-2020-2021`.
   - Keep the domain registered, check for GoDaddy mailboxes or forwarding, and get the itemized bill.
-- Deferred until there's a reason: the $240 badge printer and setup-crew sign-ups. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause) and cleanups (A9 to A11) go first, with A6, A7, A8 and A1 later.
+- Badges aren't decided. John prefers printing badges for all members once a year and laying them out at the door. The owner is testing a label printer at their own cost, and it's adopted only if a badge prints within seconds of a scan. Setup-crew sign-ups are deferred until there's a reason. Proposed but not decided: splitting the bylaw ballot so anniversary renewals (A3 to A5, transition clause), and cleanups (A9, A10) go first, with A6, A7, A8 and A1 later.
 
 ## Current state: the prototype
 
@@ -119,7 +125,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Use the `py_webauthn` library. Never write custom crypto.
 - **Email-link fallback:** for a new phone, or for members who haven't set up fingerprint or face.
 - **Passkey domain:** set the WebAuthn RP ID to the registrable domain `azavclub.com`, even if the app runs on a subdomain. Changing it later invalidates every member's passkey. Decide it before anyone enrolls.
-- Open question: household memberships, where two members share one email.
+- Households are one membership with one vote (see Roadmap). Still open: how two people who share one email each sign in.
 
 ## Planned production stack
 
