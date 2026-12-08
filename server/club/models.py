@@ -1,0 +1,219 @@
+"""The club's records. One Person table for members, candidates and officers alike;
+roles connect a person to the SC and Communications apps."""
+import hashlib
+import json
+import secrets
+from datetime import date
+
+from django.db import models
+from django.utils import timezone
+
+CARD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I
+
+
+def new_card_token():
+    pick = lambda n: "".join(secrets.choice(CARD_ALPHABET) for _ in range(n))
+    return f"{pick(4)}-{pick(4)}"
+
+
+def new_user_handle():
+    return secrets.token_bytes(32)
+
+
+def new_checkout_id():
+    return secrets.token_urlsafe(16)
+
+
+class Person(models.Model):
+    name = models.CharField(max_length=120)
+    nickname = models.CharField(max_length=60, blank=True)
+    email = models.EmailField(unique=True)  # stored lowercased
+    phone = models.CharField(max_length=40, blank=True)
+    addresses = models.JSONField(default=list, blank=True)  # up to 2: {line1,line2,city,state,zip,season}
+    interests = models.JSONField(default=list, blank=True)
+    system_note = models.CharField(max_length=280, blank=True)
+    sharing = models.JSONField(default=dict, blank=True)  # {email, phone, avail}: all off by default
+    newsletter = models.BooleanField(default=True)
+
+    # Membership. term_end is the last day of the paid year.
+    member_since = models.PositiveIntegerField(null=True, blank=True)
+    lifetime = models.BooleanField(default=False)
+    term_start = models.DateField(null=True, blank=True)
+    term_end = models.DateField(null=True, blank=True)
+    awaiting_welcome = models.BooleanField(default=False)  # paid, candidate stage (A6)
+    paid_on = models.DateTimeField(null=True, blank=True)  # first payment, exact time
+    approved_on = models.DateField(null=True, blank=True)
+    auto_renew = models.BooleanField(default=False)
+
+    card_token = models.CharField(max_length=9, unique=True, default=new_card_token)
+    user_handle = models.BinaryField(max_length=32, default=new_user_handle)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def first(self):
+        return self.nickname or self.name.split()[0]
+
+    def roles_now(self):
+        today = timezone.localdate()
+        return sorted({r.role for r in self.roles.all() if r.start <= today and (r.end is None or r.end >= today)})
+
+
+class Role(models.Model):
+    ROLES = [
+        ("admin", "Prototype admin"),
+        ("president", "President"),
+        ("treasurer", "Treasurer"),
+        ("secretary", "Secretary"),
+        ("greeter", "Greeter"),
+        ("welcome_caller", "Welcome caller"),
+        ("editor", "Newsletter editor"),
+    ]
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="roles")
+    role = models.CharField(max_length=20, choices=ROLES)
+    start = models.DateField(default=date.today)
+    end = models.DateField(null=True, blank=True)  # access ends the day a term ends
+
+
+class Payment(models.Model):
+    METHODS = [("paypal", "PayPal"), ("cash", "Cash"), ("check", "Check"), ("pretend", "Pretend PayPal")]
+    person = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="payments")
+    purpose = models.CharField(max_length=10, choices=[("join", "Join"), ("renew", "Renew")])
+    amount = models.DecimalField(max_digits=7, decimal_places=2)
+    method = models.CharField(max_length=10, choices=METHODS)
+    check_number = models.CharField(max_length=20, blank=True)
+    paypal_order_id = models.CharField(max_length=40, blank=True)
+    paypal_capture_id = models.CharField(max_length=40, blank=True)
+    paid_at = models.DateTimeField(default=timezone.now)  # exact: the transition clause uses it
+    recorded_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    term_end_after = models.DateField(null=True, blank=True)
+
+
+class Checkout(models.Model):
+    """A PayPal order in progress. Join data waits here until payment is captured,
+    so nobody becomes a record before they've paid."""
+    id = models.CharField(primary_key=True, max_length=32, default=new_checkout_id)
+    purpose = models.CharField(max_length=10)
+    person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.CASCADE)
+    join_data = models.JSONField(null=True, blank=True)
+    amount = models.DecimalField(max_digits=7, decimal_places=2)
+    auto_renew = models.BooleanField(default=False)
+    paypal_order_id = models.CharField(max_length=40, blank=True)
+    session_key = models.CharField(max_length=64, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    completed = models.DateTimeField(null=True, blank=True)
+    result_person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class SignIn(models.Model):
+    """One emailed (or officer-issued) way in: a 6-digit code and a tap-to-confirm
+    link, both single use. Only hashes are stored."""
+    email = models.EmailField()
+    person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=10, choices=[("self", "Asked for it"), ("officer", "Sent by an officer")])
+    purpose = models.CharField(max_length=20, blank=True)  # where to land: renew, profile, sc...
+    token_hash = models.CharField(max_length=64, unique=True)
+    code_hash = models.CharField(max_length=64, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    issued_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    expires = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    replaced = models.BooleanField(default=False)
+
+    @staticmethod
+    def hash(value):
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    def usable(self):
+        return not self.used_at and not self.replaced and self.expires > timezone.now()
+
+
+class Passkey(models.Model):
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="passkeys")
+    credential_id = models.BinaryField(max_length=1024)
+    credential_id_b64 = models.CharField(max_length=1400, unique=True)
+    public_key = models.BinaryField()
+    sign_count = models.PositiveBigIntegerField(default=0)
+    device = models.CharField(max_length=120, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    last_used = models.DateTimeField(null=True, blank=True)
+
+
+class CheckIn(models.Model):
+    KINDS = [("member", "Member"), ("guest", "Guest, first visit"), ("speaker", "Invited speaker or host")]
+    day = models.DateField(default=timezone.localdate)
+    at = models.DateTimeField(default=timezone.now)
+    person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.CASCADE)
+    guest_name = models.CharField(max_length=120, blank=True)
+    guest_email = models.EmailField(blank=True)
+    kind = models.CharField(max_length=10, choices=KINDS)
+    by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class WelcomeCall(models.Model):
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="calls")
+    by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
+    at = models.DateTimeField(default=timezone.now)
+    outcome = models.CharField(max_length=40)
+    note = models.TextField(blank=True)
+
+
+class Setting(models.Model):
+    """Rule switches that change when the ballot passes (A6 and so on)."""
+    key = models.CharField(max_length=40, primary_key=True)
+    value = models.JSONField()
+
+    @classmethod
+    def get(cls, key, default=None):
+        row = cls.objects.filter(key=key).first()
+        return row.value if row else default
+
+
+class OutboxEmail(models.Model):
+    """Every message the app sends. Bodies are kept only in the test outbox mode."""
+    to = models.EmailField()
+    subject = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    backend = models.CharField(max_length=10)
+    status = models.CharField(max_length=10, default="queued")
+    error = models.TextField(blank=True)
+
+
+class AuditEntry(models.Model):
+    """Append-only, hash-chained log of every view of member information.
+    In production the app's database user gets INSERT and SELECT only."""
+    at = models.DateTimeField(default=timezone.now)
+    actor = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    app = models.CharField(max_length=10)
+    action = models.CharField(max_length=40)
+    subject = models.ForeignKey(Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    detail = models.CharField(max_length=200, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=200, blank=True)
+    session = models.CharField(max_length=16, blank=True)  # first 16 hex of a hash of the session key
+    prev_hash = models.CharField(max_length=64)
+    hash = models.CharField(max_length=64)
+
+    def compute_hash(self):
+        payload = json.dumps([self.at.isoformat(), self.actor_id, self.app, self.action, self.subject_id,
+                              self.detail, self.ip, self.user_agent, self.session, self.prev_hash], sort_keys=True)
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+    @classmethod
+    def verify_chain(cls):
+        """(count, id of the first bad entry or None, hash of the last entry)."""
+        prev, broken, n = "0" * 64, None, 0
+        for e in cls.objects.order_by("id").iterator():
+            n += 1
+            if broken is None and (e.prev_hash != prev or e.compute_hash() != e.hash):
+                broken = e.pk
+            prev = e.hash
+        return n, broken, prev

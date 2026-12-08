@@ -1,0 +1,116 @@
+"""Settings for the AZAVClub apps' backend.
+
+Everything secret or site-specific comes from the environment. On the server
+that is /etc/azavclub/<site>.env, loaded by systemd; nothing secret is in git.
+"""
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+env = os.environ.get
+
+DEBUG = env("DJANGO_DEBUG") == "1"
+SECRET_KEY = env("DJANGO_SECRET_KEY") or ("dev-only-not-secret" if DEBUG else None)
+if not SECRET_KEY:
+    raise RuntimeError("DJANGO_SECRET_KEY is not set")
+
+# The public address of the site, e.g. https://app.example.org. Used in emails,
+# PayPal return addresses and as the expected WebAuthn origin.
+SITE_URL = env("SITE_URL", "http://localhost:8000").rstrip("/")
+SITE_HOST = SITE_URL.split("://", 1)[1].split("/", 1)[0].split(":")[0]
+ALLOWED_HOSTS = [SITE_HOST] + (["localhost", "127.0.0.1"] if DEBUG else [])
+CSRF_TRUSTED_ORIGINS = [SITE_URL]
+
+# WebAuthn relying party. Changing RP_ID later invalidates every passkey made
+# under the old one, so production must decide it before anyone enrolls.
+RP_ID = env("RP_ID", SITE_HOST)
+RP_NAME = "AZAVClub"
+
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "club",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+ROOT_URLCONF = "azav.urls"
+WSGI_APPLICATION = "azav.wsgi.application"
+TEMPLATES = []
+
+if env("DB_ENGINE", "mysql") == "sqlite":
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": env("DB_NAME", str(BASE_DIR / "dev.sqlite3"))}}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST", "localhost"),
+            "OPTIONS": {"charset": "utf8mb4", "init_command": "SET sql_mode='STRICT_TRANS_TABLES'"},
+        }
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+TIME_ZONE = "America/Phoenix"
+USE_TZ = True
+LANGUAGE_CODE = "en-us"
+
+# Sessions: members stay signed in on their own phone for a long time.
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 90
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_NAME = "azav_session"
+CSRF_COOKIE_NAME = "azav_csrf"
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False  # the pages read it to send X-CSRFToken
+SECURE = SITE_URL.startswith("https://")
+SESSION_COOKIE_SECURE = SECURE
+CSRF_COOKIE_SECURE = SECURE
+# HTTPS: uWSGI sets the request scheme from Nginx's HTTPS variable (uwsgi_params).
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
+# Club rules. Dues come from config, never hard-coded in the pages.
+DUES = env("DUES", "35.00")
+GRACE_DAYS = int(env("GRACE_DAYS", "60"))
+SOON_DAYS = int(env("SOON_DAYS", "60"))
+
+# Sign-in
+SELF_LINK_MINUTES = 30
+OFFICER_LINK_DAYS = 7
+CODE_ATTEMPTS = 5
+EMAIL_REQUESTS_PER_15_MIN = 3   # per address
+EMAIL_REQUESTS_PER_HOUR_IP = 12  # per IP address
+
+# Mail: "outbox" keeps messages in the database for the SC app's test outbox;
+# "gmail" sends through the Gmail API (see club/mail.py and tools/gmail_token.py).
+MAIL_BACKEND = env("MAIL_BACKEND", "outbox")
+MAIL_FROM = env("MAIL_FROM", "AZAVClub <noreply@example.com>")
+GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
+GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
+GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")
+
+# PayPal: "sandbox" or "live" with credentials, or "pretend" for a labelled
+# stand-in checkout page that records the payment without PayPal.
+PAYPAL_MODE = env("PAYPAL_MODE", "pretend")
+PAYPAL_CLIENT_ID = env("PAYPAL_CLIENT_ID", "")
+PAYPAL_SECRET = env("PAYPAL_SECRET", "")
+
+# Proof-of-concept extras (sample data, test outbox, rule switches) are on
+# only where this is set. Never on in production.
+POC = env("POC") == "1"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

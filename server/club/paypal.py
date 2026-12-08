@@ -1,0 +1,90 @@
+"""PayPal Orders v2: create an order, send the member to PayPal, capture on return.
+
+PAYPAL_MODE:
+  sandbox  PayPal's test system, play money (api-m.sandbox.paypal.com)
+  live     real money; credentials belong to the club's PayPal Business account
+  pretend  no PayPal at all: a clearly labelled stand-in page for demos
+Only PayPal's IDs are stored, never card data.
+"""
+import time
+
+import requests
+from django.conf import settings
+
+BASE = {"sandbox": "https://api-m.sandbox.paypal.com", "live": "https://api-m.paypal.com"}
+_token = {"value": None, "expires": 0}
+
+
+class PayPalError(Exception):
+    pass
+
+
+def configured_mode():
+    """What the server's settings say: pretend, sandbox or live."""
+    return settings.PAYPAL_MODE
+
+
+def mode():
+    """How new payments start. On a proof-of-concept site an admin can switch a
+    sandbox site to pretend payments for a demo (Setting "pay_pretend")."""
+    if settings.POC and settings.PAYPAL_MODE == "sandbox":
+        from .models import Setting
+        if Setting.get("pay_pretend", False):
+            return "pretend"
+    return settings.PAYPAL_MODE
+
+
+def _base():
+    # Orders already started at PayPal finish there, even if the switch flips meanwhile.
+    return BASE[configured_mode()]
+
+
+def _access_token():
+    if _token["value"] and _token["expires"] > time.time() + 60:
+        return _token["value"]
+    r = requests.post(f"{_base()}/v1/oauth2/token", timeout=15, data={"grant_type": "client_credentials"},
+                      auth=(settings.PAYPAL_CLIENT_ID, settings.PAYPAL_SECRET))
+    if r.status_code != 200:
+        raise PayPalError(f"PayPal sign-in failed ({r.status_code})")
+    data = r.json()
+    _token.update(value=data["access_token"], expires=time.time() + int(data.get("expires_in", 3000)))
+    return _token["value"]
+
+
+def create_order(checkout_id, amount, description, return_url, cancel_url):
+    """Returns (order_id, approve_url)."""
+    r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20,
+                      headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id},
+                      json={
+                          "intent": "CAPTURE",
+                          "purchase_units": [{"custom_id": checkout_id, "description": description,
+                                              "amount": {"currency_code": "USD", "value": f"{amount:.2f}"}}],
+                          "payment_source": {"paypal": {"experience_context": {
+                              "brand_name": "Arizona Audio/Video Club", "shipping_preference": "NO_SHIPPING",
+                              "user_action": "PAY_NOW", "return_url": return_url, "cancel_url": cancel_url}}},
+                      })
+    if r.status_code not in (200, 201):
+        raise PayPalError(f"PayPal didn't create the order ({r.status_code}): {r.text[:300]}")
+    data = r.json()
+    link = next((l["href"] for l in data.get("links", []) if l.get("rel") in ("payer-action", "approve")), None)
+    if not link:
+        raise PayPalError("PayPal returned no checkout link")
+    return data["id"], link
+
+
+def capture(order_id):
+    """Capture an approved order. Returns (capture_id, amount) or raises."""
+    r = requests.post(f"{_base()}/v2/checkout/orders/{order_id}/capture", timeout=20,
+                      headers={"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json",
+                               "PayPal-Request-Id": f"cap-{order_id}"})
+    data = r.json() if r.content else {}
+    if r.status_code == 422 and "ORDER_ALREADY_CAPTURED" in r.text:
+        r = requests.get(f"{_base()}/v2/checkout/orders/{order_id}", timeout=20,
+                         headers={"Authorization": f"Bearer {_access_token()}"})
+        data = r.json()
+    elif r.status_code not in (200, 201):
+        raise PayPalError(f"PayPal didn't take the payment ({r.status_code}): {r.text[:300]}")
+    if data.get("status") != "COMPLETED":
+        raise PayPalError(f"PayPal order status is {data.get('status')}")
+    cap = data["purchase_units"][0]["payments"]["captures"][0]
+    return cap["id"], cap["amount"]["value"]

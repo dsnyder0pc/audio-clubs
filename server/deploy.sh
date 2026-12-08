@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Deploy the backend to a server that's already set up (see the server notes,
+# kept outside this public repo). Copies the code, installs requirements,
+# migrates the database and restarts the service.
+#
+#   DEPLOY_HOST=myhost SERVICE=azavclub-poc ENV_FILE=/etc/azavclub/poc.env ./server/deploy.sh
+set -euo pipefail
+: "${DEPLOY_HOST:?Set DEPLOY_HOST}"
+SERVICE=${SERVICE:-azavclub-poc}
+ENV_FILE=${ENV_FILE:-/etc/azavclub/poc.env}
+APP=${APP:-/srv/azavclub/app}
+VENV=${VENV:-/srv/azavclub/venv}
+cd "$(dirname "$0")"
+
+stage=$(ssh "$DEPLOY_HOST" mktemp -d)
+rsync -a --delete --exclude '__pycache__' --exclude '*.sqlite3' --exclude 'deploy.sh' ./ "$DEPLOY_HOST:$stage/server/"
+ssh "$DEPLOY_HOST" bash -s -- "$stage" "$APP" "$VENV" "$SERVICE" "$ENV_FILE" <<'REMOTE'
+set -euo pipefail
+stage=$1 app=$2 venv=$3 service=$4 env_file=$5
+sudo install -d -o root -g azavclub -m 755 "$app"
+sudo rsync -a --delete --chown=root:azavclub --chmod=D755,F644 "$stage/server/" "$app/server/"
+rm -rf "$stage"
+[[ -x $venv/bin/python ]] || sudo python3 -m venv "$venv"
+sudo "$venv/bin/pip" install -q --upgrade pip
+sudo "$venv/bin/pip" install -q -r "$app/server/requirements.txt"
+run() { sudo -u azavclub bash -c "set -a; . '$env_file'; set +a; cd '$app/server' && '$venv/bin/python' manage.py $*"; }
+run check --deploy --fail-level ERROR >/dev/null
+run migrate --noinput
+sudo systemctl restart "$service"
+sleep 2
+systemctl is-active "$service"
+REMOTE

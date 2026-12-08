@@ -1,0 +1,283 @@
+"""Signing in with no reusable password.
+
+1. Email: a 6-digit code (the main path, see DESIGN.md D1) and a tap-to-confirm
+   link, both single use. Self-requested: 30 minutes. Officer-sent: 7 days.
+   The link carries its token in the URL fragment (#link:...), so it never
+   reaches a server log, and opening it only shows a page: the member taps
+   Sign in to use it, so email scanners that "click" links can't use it up.
+2. Fingerprint or face (a passkey, via py_webauthn) after the first sign-in.
+"""
+import hmac
+import json
+import re
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_POST
+from webauthn import (base64url_to_bytes, generate_authentication_options, generate_registration_options,
+                      options_to_json, verify_authentication_response, verify_registration_response)
+from webauthn.helpers import bytes_to_base64url
+from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
+from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
+                                      ResidentKeyRequirement, UserVerificationRequirement)
+
+from . import mail, rules
+from .models import Passkey, Person, SignIn
+from .util import body, client_ip, current_person, err, ok, sign_in, signed_in
+
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+LANDINGS = {"renew", "profile", "card", "members", "sc"}
+
+
+def norm_email(s):
+    return (s or "").strip().lower()
+
+
+def _code_hash(signin_token_hash, code):
+    return hmac.new(settings.SECRET_KEY.encode(), f"{signin_token_hash}:{code}".encode(), "sha256").hexdigest()
+
+
+def issue(person, email, kind, purpose="", issued_by=None, ip=None, life=None):
+    """Create a sign-in and return (token, code). Earlier unused ones of the
+    same kind for this address stop working."""
+    SignIn.objects.filter(email=email, kind=kind, used_at__isnull=True, replaced=False).update(replaced=True)
+    token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(10**6):06d}"
+    th = SignIn.hash(token)
+    life = life or (timedelta(days=settings.OFFICER_LINK_DAYS) if kind == "officer" else timedelta(minutes=settings.SELF_LINK_MINUTES))
+    SignIn.objects.create(email=email, person=person, kind=kind, purpose=purpose, token_hash=th,
+                          code_hash=_code_hash(th, code), issued_by=issued_by, ip=ip,
+                          expires=timezone.now() + life)
+    return token, code
+
+
+def link_url(token):
+    return f"{settings.SITE_URL}/#link:{token}"
+
+
+def signin_email(person, token, code, kind="self", issued_by=None, purpose=""):
+    if kind == "officer":
+        why = {"renew": "renew your membership"}.get(purpose, "sign in to the club app")
+        lead = f"{issued_by.name} sent you this so you can {why}."
+        life = f"They work once, until {fmt_date(timezone.localdate() + timedelta(days=settings.OFFICER_LINK_DAYS))}."
+    else:
+        lead = "You asked to sign in to the AZAVClub app."
+        life = f"They work once, for {settings.SELF_LINK_MINUTES} minutes."
+    body_text = (
+        f"Hello {person.first},\n\n{lead}\n\n"
+        f"Your sign-in code is {code}\n\n"
+        f"Type the code into the app where you asked for it. Or tap this link to sign in on this phone or computer:\n"
+        f"{link_url(token)}\n\n"
+        f"{life} If you didn't expect this email, you can ignore it. Nobody can sign in without the code or link.\n\n"
+        f"Arizona Audio/Video Club\n"
+    )
+    mail.send(person.email, f"{code} is your AZAVClub sign-in code", body_text)
+
+
+def fmt_date(d):
+    return f"{d:%A, %B} {d.day}, {d.year}"
+
+
+def person_json(p):
+    return {
+        "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.email, "phone": p.phone,
+        "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
+        "sharing": p.sharing, "newsletter": p.newsletter, "auto_renew": p.auto_renew,
+        "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
+        "membership": rules.summary(p), "roles": p.roles_now(),
+        "passkeys": [{"id": k.pk, "credential": k.credential_id_b64, "device": k.device,
+                      "created": k.created.date().isoformat()} for k in p.passkeys.all()],
+    }
+
+
+@require_GET
+@ensure_csrf_cookie
+def me(request):
+    p = current_person(request)
+    from . import paypal
+    return ok({
+        "signed_in": bool(p), "person": person_json(p) if p else None,
+        "today": rules.today().isoformat(), "dues": str(rules.dues()), "a6": rules.a6_on(),
+        "grace_days": settings.GRACE_DAYS, "soon_days": settings.SOON_DAYS,
+        "paypal": paypal.mode(), "mail": settings.MAIL_BACKEND, "poc": settings.POC,
+    })
+
+
+@require_POST
+def email_request(request):
+    data = body(request)
+    email = norm_email(data.get("email"))
+    purpose = data.get("next") if data.get("next") in LANDINGS else ""
+    if not EMAIL_RE.match(email):
+        return err("Please enter the email address the club has for you.")
+    since = timezone.now()
+    ip = client_ip(request)
+    if SignIn.objects.filter(email=email, kind="self", created__gte=since - timedelta(minutes=15)).count() >= settings.EMAIL_REQUESTS_PER_15_MIN:
+        return err("We've sent several codes to this address in the last few minutes. Please use the newest one, or try again in 15 minutes.", 429)
+    if ip and SignIn.objects.filter(ip=ip, created__gte=since - timedelta(hours=1)).count() >= settings.EMAIL_REQUESTS_PER_HOUR_IP:
+        return err("Too many sign-in requests from here. Please try again in an hour.", 429)
+    person = Person.objects.filter(email=email).first()
+    try:
+        if person:
+            token, code = issue(person, email, "self", purpose, ip=ip)
+            signin_email(person, token, code)
+        else:
+            # Count it toward the limits, then tell the address owner what happened.
+            SignIn.objects.create(email=email, kind="self", token_hash=SignIn.hash(secrets.token_urlsafe(32)),
+                                  ip=ip, expires=since, replaced=True)
+            mail.send(email, "Signing in to AZAVClub", (
+                "Hello,\n\nSomeone asked to sign in to the AZAVClub app with this email address, "
+                "but the club doesn't have it on file.\n\n"
+                f"If it was you, the club may have a different address for you. Any officer can help at a meeting. "
+                f"To join the club, visit {settings.SITE_URL}/#join\n\n"
+                "If it wasn't you, you can ignore this email.\n\nArizona Audio/Video Club\n"))
+    except mail.MailError:
+        return err("We couldn't send the email just now. Please try again in a few minutes, or ask an officer.", 503)
+    # Same answer either way, so this screen can't be used to find out who's a member.
+    return ok({"sent_to": email, "minutes": settings.SELF_LINK_MINUTES})
+
+
+@require_POST
+def code_signin(request):
+    data = body(request)
+    email = norm_email(data.get("email"))
+    code = re.sub(r"\D", "", str(data.get("code", "")))
+    if len(code) != 6:
+        return err("The code has 6 digits.")
+    with transaction.atomic():
+        s = (SignIn.objects.select_for_update().filter(email=email, used_at__isnull=True, replaced=False,
+                                                       expires__gt=timezone.now(), person__isnull=False)
+             .order_by("-created").first())
+        if not s:
+            return err("That code has expired or was already used. Ask for a new one.", 400, expired=True)
+        if s.attempts >= settings.CODE_ATTEMPTS:
+            return err("Too many tries with that code. Ask for a new one.", 400, expired=True)
+        s.attempts += 1
+        if not hmac.compare_digest(s.code_hash, _code_hash(s.token_hash, code)):
+            s.save(update_fields=["attempts"])
+            left = settings.CODE_ATTEMPTS - s.attempts
+            return err(f"That code doesn't match. Check the newest email and try again." + (f" {left} tries left." if left <= 2 else ""), 400)
+        s.used_at = timezone.now()
+        s.save(update_fields=["attempts", "used_at"])
+    sign_in(request, s.person, "code")
+    return ok({"next": s.purpose, "person": person_json(s.person)})
+
+
+def _link(token):
+    return SignIn.objects.select_related("person", "issued_by").filter(token_hash=SignIn.hash(token or "")).first()
+
+
+@require_GET
+def link_peek(request, token):
+    s = _link(token)
+    if not s or not s.person:
+        return err("This link isn't valid. Ask for a new one.", 404)
+    if not s.usable():
+        why = "used" if s.used_at else "replaced" if s.replaced else "expired"
+        return err({"used": "This link was already used.", "replaced": "A newer email replaced this link.",
+                    "expired": "This link has expired."}[why], 410, why=why)
+    returning = SignIn.objects.filter(person=s.person, used_at__isnull=False).exists()
+    return ok({"name": s.person.name, "first": s.person.first, "email": s.email, "kind": s.kind,
+               "purpose": s.purpose, "returning": returning, "expires": timezone.localtime(s.expires).isoformat(),
+               "issued_by": s.issued_by.name if s.issued_by else None,
+               "issued_by_roles": s.issued_by.roles_now() if s.issued_by else []})
+
+
+@require_POST
+def link_confirm(request, token):
+    with transaction.atomic():
+        s = SignIn.objects.select_for_update().filter(token_hash=SignIn.hash(token or "")).first()
+        if not s or not s.person or not s.usable():
+            return err("This link no longer works. Ask for a new one.", 410)
+        s.used_at = timezone.now()
+        s.save(update_fields=["used_at"])
+    sign_in(request, s.person, "link")
+    return ok({"next": s.purpose, "person": person_json(s.person)})
+
+
+@require_POST
+def sign_out(request):
+    request.session.flush()
+    return ok()
+
+
+# ---------- Fingerprint or face (passkeys) ----------
+
+def _origin():
+    return settings.SITE_URL
+
+
+@require_POST
+@signed_in
+def passkey_register_options(request):
+    p = request.person
+    opts = generate_registration_options(
+        rp_id=settings.RP_ID, rp_name=settings.RP_NAME, user_id=bytes(p.user_handle),
+        user_name=p.email, user_display_name=p.name,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.PREFERRED),
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=bytes(k.credential_id)) for k in p.passkeys.all()],
+    )
+    request.session["reg_challenge"] = bytes_to_base64url(opts.challenge)
+    return ok(json.loads(options_to_json(opts)))
+
+
+@require_POST
+@signed_in
+def passkey_register_verify(request):
+    data = body(request)
+    challenge = request.session.pop("reg_challenge", None)
+    if not challenge:
+        return err("Please start again.")
+    try:
+        v = verify_registration_response(credential=data.get("credential"), expected_challenge=base64url_to_bytes(challenge),
+                                         expected_rp_id=settings.RP_ID, expected_origin=_origin())
+    except (InvalidRegistrationResponse, ValueError, KeyError, TypeError) as e:
+        return err(f"Your phone's answer didn't check out. Please try again. ({e})")
+    k = Passkey.objects.create(person=request.person, credential_id=v.credential_id,
+                               credential_id_b64=bytes_to_base64url(v.credential_id), public_key=v.credential_public_key,
+                               sign_count=v.sign_count, device=str(data.get("device", ""))[:120])
+    return ok({"id": k.pk, "credential": k.credential_id_b64})
+
+
+@require_POST
+def passkey_login_options(request):
+    opts = generate_authentication_options(rp_id=settings.RP_ID, user_verification=UserVerificationRequirement.PREFERRED)
+    request.session["auth_challenge"] = bytes_to_base64url(opts.challenge)
+    return ok(json.loads(options_to_json(opts)))
+
+
+@require_POST
+def passkey_login_verify(request):
+    data = body(request)
+    cred = data.get("credential") or {}
+    challenge = request.session.pop("auth_challenge", None)
+    if not challenge:
+        return err("Please start again.")
+    k = Passkey.objects.select_related("person").filter(credential_id_b64=str(cred.get("id", ""))).first()
+    if not k:
+        return err("This phone's fingerprint or face sign-in isn't on file anymore. Use an emailed code instead.", 400, unknown=True)
+    handle = (cred.get("response") or {}).get("userHandle")
+    if handle and base64url_to_bytes(handle) != bytes(k.person.user_handle):
+        return err("That sign-in doesn't match. Use an emailed code instead.")
+    try:
+        v = verify_authentication_response(credential=cred, expected_challenge=base64url_to_bytes(challenge),
+                                           expected_rp_id=settings.RP_ID, expected_origin=_origin(),
+                                           credential_public_key=bytes(k.public_key), credential_current_sign_count=k.sign_count)
+    except (InvalidAuthenticationResponse, ValueError, KeyError, TypeError) as e:
+        return err(f"Your phone's answer didn't check out. Please try again. ({e})")
+    k.sign_count, k.last_used = v.new_sign_count, timezone.now()
+    k.save(update_fields=["sign_count", "last_used"])
+    sign_in(request, k.person, "passkey")
+    return ok({"person": person_json(k.person)})
+
+
+@require_POST
+@signed_in
+def passkey_delete(request, pk):
+    n, _ = Passkey.objects.filter(person=request.person, pk=pk).delete()
+    return ok({"deleted": n})

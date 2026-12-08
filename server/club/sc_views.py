@@ -1,0 +1,372 @@
+"""SC app: running the club, including acting on other people's records.
+Every view of member information is written to the audit log."""
+import re
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from . import mail, paypal, rules
+from .auth_views import EMAIL_RE, issue, norm_email, signin_email
+from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Setting, WelcomeCall
+from .util import CAN, audit, body, can, err, needs, ok, signed_in
+
+TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
+
+
+def clock(dt):
+    t = timezone.localtime(dt)
+    return f"{t:%I:%M %p}".lstrip("0")
+
+
+def brief(p):
+    """Names and status only: what a greeter may see."""
+    return {"id": p.pk, "name": p.name, "membership": rules.summary(p)}
+
+
+def full(p):
+    return {**brief(p), "email": p.email, "phone": p.phone, "interests": p.interests,
+            "since": p.member_since, "auto_renew": p.auto_renew}
+
+
+@require_GET
+@signed_in
+def sc_me(request):
+    p = request.person
+    roles = p.roles_now()
+    return ok({"name": p.name, "first": p.first, "roles": roles,
+               "can": {area: can(p, area) for area in CAN}, "a6": rules.a6_on(),
+               "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
+               "paypal": paypal.mode(), "paypal_configured": paypal.configured_mode(),
+               "mail": mail.health() if can(p, "links") else None})
+
+
+# ---------- Door ----------
+
+def _checkin_json(p, request):
+    today = rules.today()
+    v = rules.door_verdict(p)
+    existing = CheckIn.objects.filter(day=today, person=p).first()
+    if v["enter"] and not existing:
+        c = CheckIn.objects.create(person=p, kind="member", by=request.person)
+        at, already = c.at, False
+    else:
+        at, already = (existing.at if existing else None), bool(existing)
+    return {"person": brief(p), "verdict": v, "checked_in_at": clock(at) if at else None, "already": already}
+
+
+@require_POST
+@needs("door")
+def checkin(request):
+    data = body(request)
+    p = None
+    if data.get("code"):
+        m = TOKEN_RE.search(str(data["code"]))
+        p = Person.objects.filter(card_token=m.group(1).upper()).first() if m else None
+        if not p:
+            audit(request, "sc", "door-scan-unknown", detail=str(data["code"])[-20:])
+            return ok({"unknown": True})
+    elif data.get("person_id"):
+        p = Person.objects.filter(pk=data["person_id"]).first()
+    if not p:
+        return err("Not found.", 404)
+    audit(request, "sc", "door-checkin", p)
+    return ok(_checkin_json(p, request))
+
+
+@require_GET
+@needs("door")
+def search(request):
+    q = request.GET.get("q", "").strip()
+    words = [w for w in q.split() if w]
+    if not words:
+        return ok({"people": []})
+    qs = Person.objects.all()
+    for w in words:
+        qs = qs.filter(Q(name__iregex=rf"(^|\s){re.escape(w)}") | Q(nickname__istartswith=w))
+    people = list(qs[:8])
+    audit(request, "sc", "search", detail=q[:60])
+    return ok({"people": [brief(p) for p in people]})
+
+
+@require_GET
+@needs("door")
+def checkins(request):
+    rows = CheckIn.objects.filter(day=rules.today()).select_related("person").order_by("-at")
+    return ok({"checkins": [{"name": c.person.name if c.person else c.guest_name, "at": clock(c.at),
+                             "tag": "" if c.kind == "member" else c.get_kind_display()} for c in rows]})
+
+
+def _norm(s):
+    return re.sub(r"[^a-z@.]+", " ", (s or "").lower()).strip()
+
+
+@require_POST
+@needs("door")
+def guest(request):
+    data = body(request)
+    name = re.sub(r"\s+", " ", str(data.get("name", "")).strip())[:120]
+    email = norm_email(data.get("email"))
+    kind = "speaker" if data.get("kind") == "speaker" else "guest"
+    if not name:
+        return err("Please enter their name.", field="name")
+    # Already on file? Then they're a member (or a lapsed one), not a guest.
+    match = Person.objects.filter(email=email).first() if email else None
+    if not match:
+        match = next((p for p in Person.objects.filter(name__iexact=name)), None)
+    if match:
+        audit(request, "sc", "door-checkin", match, "via someone new")
+        return ok({"member": _checkin_json(match, request)})
+    today = rules.today()
+    tonight = CheckIn.objects.filter(day=today, person__isnull=True).filter(
+        Q(guest_name__iexact=name) | (Q(guest_email=email) if email else Q(pk__in=[]))).first()
+    if tonight:
+        return ok({"kind": tonight.kind, "name": name, "already": clock(tonight.at)})
+    if kind == "guest":
+        before = CheckIn.objects.filter(kind="guest", person__isnull=True).exclude(day=today).filter(
+            Q(guest_name__iexact=name) | (Q(guest_email=email) if email else Q(pk__in=[]))).order_by("day").first()
+        if before:
+            return ok({"kind": "guest-again", "name": name, "email": email, "first_visit": before.day.isoformat()})
+    c = CheckIn.objects.create(kind=kind, guest_name=name, guest_email=email, by=request.person)
+    return ok({"kind": kind, "name": name, "email": email, "at": clock(c.at)})
+
+
+# ---------- Payments at the door ----------
+
+@require_POST
+@needs("door")
+def payment(request):
+    data = body(request)
+    method = data.get("method")
+    if method not in ("cash", "check"):
+        return err("Cash or check only here. PayPal happens in the member's own app.")
+    if method == "check" and not str(data.get("check_number", "")).strip():
+        return err("Please enter the check number.", field="check_number")
+    if not (can(request.person, "payments") or can(request.person, "door")):
+        return err("Your role doesn't include this.", 403)
+    now = timezone.now()
+    with transaction.atomic():
+        if data.get("join"):
+            j = data["join"]
+            name = re.sub(r"\s+", " ", str(j.get("name", "")).strip())[:120]
+            email = norm_email(j.get("email"))
+            if len(name.split()) < 2:
+                return err("Please enter their full name.", field="name")
+            if not EMAIL_RE.match(email):
+                return err("Please enter their email address, so they can sign in to the club app.", field="email")
+            if Person.objects.filter(email=email).exists():
+                return err("That email address is already on file. Find them by name instead.", 409, field="email")
+            p = Person.objects.create(name=name, email=email)
+            rules.apply_join_payment(p, now)
+            purpose = "join"
+            # The guest visit they just used isn't a guest visit anymore.
+            CheckIn.objects.filter(day=rules.today(), person__isnull=True, guest_name__iexact=name).delete()
+        else:
+            p = Person.objects.select_for_update().filter(pk=data.get("person_id")).first()
+            if not p:
+                return err("Not found.", 404)
+            if p.lifetime:
+                return err(f"{p.name} is a lifetime member and pays no dues.")
+            if p.awaiting_welcome:
+                return err(f"{p.name} has already paid. Their year starts after the welcome call.")
+            rules.apply_renewal(p, now)
+            purpose = "renew"
+        p.save()
+        Payment.objects.create(person=p, purpose=purpose, amount=rules.dues(), method=method,
+                               check_number=str(data.get("check_number", "")).strip()[:20], paid_at=now,
+                               recorded_by=request.person, term_end_after=p.term_end)
+    audit(request, "sc", f"payment-{method}", p)
+    if purpose == "join":
+        _welcome_email(p)
+    return ok({"checkin": _checkin_json(p, request), "person": brief(p)})
+
+
+def _welcome_email(p):
+    try:
+        token, code = issue(p, p.email, "self", "profile", life=timedelta(days=settings.OFFICER_LINK_DAYS))
+        nxt = ("Within a week, a member of the Steering Committee will call you. Your 12 months start that day."
+               if p.awaiting_welcome else f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
+        from .auth_views import link_url
+        mail.send(p.email, "Welcome to the Arizona Audio/Video Club", (
+            f"Hello {p.first},\n\nThank you for joining tonight.\n\n{nxt}\n\n"
+            f"The club app shows your club card for the door. To open it on your phone, use this code: {code}\n"
+            f"or tap this link: {link_url(token)}\n(They work once, for 7 days.)\n\nArizona Audio/Video Club\n"))
+    except mail.MailError:
+        pass
+
+
+@require_GET
+@needs("payments")
+def payments(request):
+    day = rules.today()
+    rows = Payment.objects.filter(paid_at__date=day).select_related("person", "recorded_by").order_by("-paid_at")
+    audit(request, "sc", "payments-list", detail=day.isoformat())
+    return ok({"payments": [{"name": x.person.name, "purpose": x.purpose, "method": x.method, "amount": str(x.amount),
+                             "check_number": x.check_number, "at": clock(x.paid_at),
+                             "by": x.recorded_by.name if x.recorded_by else "PayPal"} for x in rows]})
+
+
+# ---------- Welcome calls ----------
+
+@require_GET
+@needs("welcome")
+def candidates(request):
+    people = Person.objects.filter(awaiting_welcome=True).order_by("paid_on").prefetch_related("calls__by")
+    audit(request, "sc", "welcome-list")
+    today = rules.today()
+    out = []
+    for p in people:
+        paid = timezone.localtime(p.paid_on).date() if p.paid_on else today
+        last = p.payments.order_by("-paid_at").first()
+        out.append({**full(p), "paid_on": paid.isoformat(), "waiting_days": (today - paid).days,
+                    "paid_how": last.get_method_display() if last else "",
+                    "calls": [{"at": timezone.localtime(c.at).date().isoformat(), "outcome": c.outcome, "note": c.note,
+                               "by": c.by.name if c.by else ""} for c in p.calls.order_by("at")]})
+    approved = Person.objects.filter(approved_on=today)
+    return ok({"a6": rules.a6_on(), "candidates": out, "approved_today": [brief(p) for p in approved]})
+
+
+@require_POST
+@needs("welcome")
+def log_call(request):
+    data = body(request)
+    p = Person.objects.filter(pk=data.get("person_id"), awaiting_welcome=True).first()
+    if not p:
+        return err("Not found.", 404)
+    WelcomeCall.objects.create(person=p, by=request.person, outcome=str(data.get("outcome", ""))[:40],
+                               note=str(data.get("note", ""))[:1000])
+    audit(request, "sc", "welcome-call", p)
+    return ok()
+
+
+@require_POST
+@needs("welcome")
+def approve(request):
+    data = body(request)
+    with transaction.atomic():
+        p = Person.objects.select_for_update().filter(pk=data.get("person_id"), awaiting_welcome=True).first()
+        if not p:
+            return err("Not found, or already approved.", 404)
+        rules.approve(p)
+        p.save()
+    audit(request, "sc", "approve", p)
+    try:
+        mail.send(p.email, "You're a full member of the Arizona Audio/Video Club", (
+            f"Hello {p.first},\n\nWelcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.\n\n"
+            f"You can now see other members' names in the club app: {settings.SITE_URL}/\n\nArizona Audio/Video Club\n"))
+    except mail.MailError:
+        pass
+    return ok({"person": brief(p)})
+
+
+# ---------- Members ----------
+
+@require_GET
+@needs("members")
+def people(request):
+    status = request.GET.get("status", "")
+    q = request.GET.get("q", "").strip()
+    qs = Person.objects.all()
+    for w in q.split():
+        qs = qs.filter(Q(name__iregex=rf"(^|\s){re.escape(w)}") | Q(nickname__istartswith=w))
+    everyone = list(qs)
+    counts = {}
+    for p in everyone:
+        s = rules.status(p)
+        counts[s] = counts.get(s, 0) + 1
+    shown = [p for p in everyone if q or rules.status(p) == status]
+    shown.sort(key=lambda p: (p.term_end or rules.today(), p.name))
+    audit(request, "sc", "members-list", detail=(q or status)[:60])
+    return ok({"counts": counts, "people": [brief(p) for p in shown[:200]]})
+
+
+@require_GET
+@needs("members")
+def person(request, pk):
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    audit(request, "sc", "member-view", p)
+    return ok({"person": full(p)})
+
+
+@require_POST
+@needs("links")
+def send_link(request):
+    data = body(request)
+    p = Person.objects.filter(pk=data.get("person_id")).first()
+    if not p:
+        return err("Not found.", 404)
+    purpose = "renew" if data.get("purpose") == "renew" else ""
+    token, code = issue(p, p.email, "officer", purpose, issued_by=request.person)
+    try:
+        signin_email(p, token, code, "officer", request.person, purpose)
+    except mail.MailError:
+        return err("Club email didn't send. Check the email connection, then try again.", 503)
+    audit(request, "sc", "send-link", p, purpose)
+    return ok({"sent_to": p.email, "days": settings.OFFICER_LINK_DAYS})
+
+
+# ---------- Audit log review ----------
+
+@require_GET
+@needs("poc")
+def audit_log(request):
+    count, broken, _ = AuditEntry.verify_chain()
+    recent = AuditEntry.objects.select_related("actor", "subject").order_by("-id")[:60]
+    return ok({"count": count, "chain_ok": broken is None, "broken_at": broken,
+               "entries": [{"at": timezone.localtime(e.at).strftime("%b %d, %I:%M %p"), "actor": e.actor.name if e.actor else "",
+                            "action": e.action, "subject": e.subject.name if e.subject else "", "detail": e.detail,
+                            "ip": e.ip} for e in recent]})
+
+
+# ---------- Proof-of-concept tools (POC=1 only) ----------
+
+def _poc(view):
+    def wrapper(request, *a, **kw):
+        if not settings.POC:
+            return err("Not available.", 404)
+        return view(request, *a, **kw)
+    wrapper.__name__ = view.__name__
+    return wrapper
+
+
+@require_GET
+@_poc
+@needs("poc")
+def outbox(request):
+    rows = OutboxEmail.objects.order_by("-id")[:30]
+    return ok({"backend": settings.MAIL_BACKEND, "emails": [
+        {"to": m.to, "subject": m.subject, "body": m.body, "status": m.status, "error": m.error,
+         "at": timezone.localtime(m.created).strftime("%b %d, %I:%M %p")} for m in rows]})
+
+
+@require_POST
+@_poc
+@needs("poc")
+def set_a6(request):
+    on = bool(body(request).get("on"))
+    Setting.objects.update_or_create(key="a6", defaults={"value": on})
+    return ok({"a6": on})
+
+
+@require_POST
+@_poc
+@needs("poc")
+def set_pretend_pay(request):
+    if paypal.configured_mode() != "sandbox":
+        return err("This switch works only when the PayPal sandbox is connected.")
+    on = bool(body(request).get("on"))
+    Setting.objects.update_or_create(key="pay_pretend", defaults={"value": on})
+    return ok({"paypal": paypal.mode()})
+
+
+@require_GET
+@_poc
+@needs("poc")
+def sample_cards(request):
+    rows = Person.objects.filter(email__endswith="@example.com").order_by("name")
+    return ok({"cards": [{"name": p.name, "status": rules.status(p), "url": f"{settings.SITE_URL}/c/{p.card_token}"} for p in rows]})

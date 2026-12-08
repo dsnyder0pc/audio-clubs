@@ -1,0 +1,5 @@
+# Python 3.10+ (the blog server runs 3.10)
+Django>=5.2,<5.3
+webauthn>=2.5,<3
+requests>=2.31,<3
+mysqlclient>=2.2,<3
