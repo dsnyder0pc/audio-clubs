@@ -89,6 +89,9 @@ OFFICER_LINK_DAYS = 7
 CODE_ATTEMPTS = 5
 EMAIL_REQUESTS_PER_15_MIN = 3   # per address
 EMAIL_REQUESTS_PER_HOUR_IP = 12  # per IP address
+EMAIL_REQUESTS_PER_DAY = 10      # per address
+CODE_FAILURES_PER_DAY = 15       # wrong codes per address, then codes pause for a day (links still work)
+UNKNOWN_EMAILS_PER_DAY = 40      # "not on file" emails for the whole site, so it can't be used to spam strangers
 
 # Mail: "outbox" keeps messages in the database for the SC app's test outbox;
 # "gmail" sends through the Gmail API (see club/mail.py and tools/gmail_token.py).

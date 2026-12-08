@@ -12,10 +12,24 @@ from .models import AuditEntry, Person
 
 
 def body(request):
+    """The JSON object a request sent. Anything else (not JSON, a list, a bare
+    string or number) reads as an empty object, so views never see odd types."""
     try:
-        return json.loads(request.body or b"{}")
+        data = json.loads(request.body or b"{}")
     except ValueError:
         return {}
+    return data if isinstance(data, dict) else {}
+
+
+def as_id(value):
+    """A record id from a request, or None. Accepts 12 or "12", nothing else."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if 0 < value < 2**31 else None
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 10:
+        return int(value)
+    return None
 
 
 def ok(data=None, status=200):

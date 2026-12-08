@@ -87,4 +87,8 @@ def capture(order_id):
     if data.get("status") != "COMPLETED":
         raise PayPalError(f"PayPal order status is {data.get('status')}")
     cap = data["purchase_units"][0]["payments"]["captures"][0]
+    if cap.get("status") != "COMPLETED":  # e.g. PENDING for an eCheck: not paid yet
+        raise PayPalError(f"PayPal capture status is {cap.get('status')}")
+    if cap["amount"].get("currency_code") != "USD":
+        return cap["id"], None
     return cap["id"], cap["amount"]["value"]

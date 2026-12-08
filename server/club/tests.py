@@ -219,3 +219,97 @@ class PretendSwitchTests(Base):
         from club.models import Setting
         Setting.objects.create(key="pay_pretend", value=True)
         self.assertEqual(paypal.mode(), "sandbox")
+
+
+@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="pretend", POC=True,
+                   EMAIL_REQUESTS_PER_15_MIN=100, EMAIL_REQUESTS_PER_HOUR_IP=100)
+class AbuseLimitTests(Base):
+    def test_wrong_codes_pause_code_sign_in_for_a_day(self):
+        from django.conf import settings
+        for _ in range(settings.CODE_FAILURES_PER_DAY // settings.CODE_ATTEMPTS):
+            self.post("/api/auth/email", {"email": self.bob.email})
+            for _ in range(settings.CODE_ATTEMPTS):
+                self.post("/api/auth/code", {"email": self.bob.email, "code": "000000"})
+        self.post("/api/auth/email", {"email": self.bob.email})
+        _, code, token = last_mail()
+        r = self.post("/api/auth/code", {"email": self.bob.email, "code": code})
+        self.assertEqual(r.status_code, 429)   # even the right code is refused today
+        self.assertEqual(self.post(f"/api/auth/link/{token}/confirm").status_code, 200)  # the link still works
+
+    @override_settings(EMAIL_REQUESTS_PER_DAY=4)
+    def test_daily_cap_per_address(self):
+        codes = [self.post("/api/auth/email", {"email": self.bob.email}).status_code for _ in range(5)]
+        self.assertEqual(codes, [200, 200, 200, 200, 429])
+
+    @override_settings(UNKNOWN_EMAILS_PER_DAY=2)
+    def test_strangers_get_few_emails_and_the_same_answer(self):
+        before = OutboxEmail.objects.count()
+        for i in range(5):
+            r = self.post("/api/auth/email", {"email": f"stranger{i}@example.net"})
+            self.assertEqual(r.status_code, 200)
+        self.assertEqual(OutboxEmail.objects.count() - before, 2)
+
+    def test_email_with_extra_recipients_refused(self):
+        for bad in ["a,b@example.com", "a@example.com;c@example.com", '"x"@example.com', "a@b"]:
+            self.assertEqual(self.post("/api/auth/email", {"email": bad}).status_code, 400, bad)
+
+
+class HostileInputTests(Base):
+    """Requests can come from anywhere, not just our pages. Odd shapes and
+    values must get a polite 4xx (or a harmless 200), never a crash, and must
+    never store anything outside the known choices."""
+    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew",
+             "profile", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
+    VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
+              "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
+    KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
+            "person_id", "method", "check_number", "join", "note", "outcome", "on"]
+
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="admin")
+        self.sign_in_as(self.linda)
+
+    def test_odd_bodies_never_crash(self):
+        for ep in self.POSTS:
+            for raw in [b"not json", b"[1,2]", b'"text"', b"null", b"42", b"\xff\xfe"]:
+                r = self.client.post(f"/api/{ep}", raw, content_type="application/json")
+                self.assertLess(r.status_code, 500, (ep, raw))
+
+    def test_odd_field_values_never_crash(self):
+        for ep in self.POSTS:
+            for k in self.KEYS:
+                for v in self.VALUES:
+                    r = self.post(f"/api/{ep}", {k: v})
+                    self.assertLess(r.status_code, 500, (ep, k, v))
+            self.sign_in_as(self.linda)  # a case may have signed us out
+
+    def test_profile_keeps_only_known_choices(self):
+        r = self.post("/api/profile", {"name": "Linda Park", "email": "linda.park@example.com",
+                                       "interests": ["Headphones", "Headphones", "<b>x</b>", ["Vinyl Collecting"]],
+                                       "addresses": ["text", {"line1": "1 Main", "city": "Mesa", "evil": "x"}],
+                                       "sharing": {"email": "yes", "phone": True, "days": ["Weekends", "Caturday"],
+                                                   "busy": ["x"], "extra": 1}})
+        self.assertEqual(r.status_code, 200)
+        p = Person.objects.get(pk=self.linda.pk)
+        self.assertEqual(p.interests, ["Headphones"])
+        self.assertEqual(len(p.addresses), 1)
+        self.assertNotIn("evil", p.addresses[0])
+        self.assertEqual(p.sharing, {"email": False, "phone": True, "avail": False,
+                                     "days": ["Weekends"], "times": [], "busy": ""})
+
+    def test_csrf_required_on_every_post(self):
+        from django.test import Client
+        c = Client(enforce_csrf_checks=True)
+        for ep in self.POSTS:
+            r = c.post(f"/api/{ep}", "{}", content_type="application/json")
+            self.assertEqual(r.status_code, 403, ep)
+
+    def test_stranger_cannot_reach_sc(self):
+        self.post("/api/auth/signout")
+        self.sign_in_as(self.bob)  # a member with no role
+        for ep in ["sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]:
+            self.assertEqual(self.post(f"/api/{ep}", {"person_id": self.bob.pk}).status_code, 403, ep)
+        for ep in ["sc/people", "sc/person/1", "sc/payments", "sc/candidates", "sc/audit", "sc/poc/outbox"]:
+            self.assertEqual(self.client.get(f"/api/{ep}").status_code, 403, ep)

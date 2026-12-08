@@ -1,5 +1,6 @@
 """Members app: join, renew and pay, and my own profile."""
 import logging
+from decimal import Decimal
 import re
 from datetime import timedelta
 
@@ -17,11 +18,32 @@ from .util import body, err, ok, sign_in, signed_in
 log = logging.getLogger(__name__)
 INTERESTS = {'DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming',
              'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music'}
+DAYS = ("Weekdays", "Weekends")
+TIMES = ("Mornings", "Afternoons", "Evenings")
+
+
+def _clean_interests(raw):
+    picked = raw if isinstance(raw, list) else []
+    return [i for i in dict.fromkeys(x for x in picked if isinstance(x, str)) if i in INTERESTS]
+
+
+def _pick(raw, allowed):
+    return [x for x in allowed if isinstance(raw, list) and x in raw]
+
+
+def _clean_sharing(raw):
+    """Only the known choices, each in its own shape. Everything off unless sent."""
+    s = raw if isinstance(raw, dict) else {}
+    return {"email": s.get("email") is True, "phone": s.get("phone") is True, "avail": s.get("avail") is True,
+            "days": _pick(s.get("days"), DAYS), "times": _pick(s.get("times"), TIMES),
+            "busy": s["busy"].strip()[:60] if isinstance(s.get("busy"), str) else ""}
 
 
 def _clean_addresses(raw):
     out = []
-    for a in (raw or [])[:2]:
+    for a in (raw if isinstance(raw, list) else [])[:2]:
+        if not isinstance(a, dict):
+            continue
         a = {k: str(a.get(k, "")).strip()[:120] for k in ("line1", "line2", "city", "state", "zip", "season")}
         if a["line1"] or a["city"]:
             a["state"] = a["state"].upper()[:20]
@@ -37,7 +59,7 @@ def _clean_profile(data):
         "email": norm_email(data.get("email")),
         "phone": str(data.get("phone", "")).strip()[:40],
         "addresses": _clean_addresses(data.get("addresses")),
-        "interests": [i for i in data.get("interests", []) if i in INTERESTS],
+        "interests": _clean_interests(data.get("interests")),
     }
 
 
@@ -156,6 +178,10 @@ def pay_return(request):
         except paypal.PayPalError as e:
             log.error("capture failed for %s: %s", c.pk, e)
             return HttpResponseRedirect(f"/#pay-problem")
+        if _amount is None or Decimal(str(_amount)) != c.amount:
+            # PayPal took a different amount from the order we created. Don't grant anything; look into it.
+            log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, _amount)
+            return HttpResponseRedirect("/#pay-problem")
         p, fresh = complete(c, "paypal", c.paypal_order_id, capture_id)
     else:
         p, fresh = c.result_person, False
@@ -198,8 +224,7 @@ def profile_save(request):
     for k, v in clean.items():
         setattr(p, k, v)
     p.system_note = str(data.get("system_note", p.system_note))[:280]
-    sharing = data.get("sharing", p.sharing) or {}
-    p.sharing = {k: sharing.get(k) for k in ("email", "phone", "avail", "days", "times", "busy") if k in sharing}
+    p.sharing = _clean_sharing(data.get("sharing", p.sharing))
     if "newsletter" in data:
         p.newsletter = bool(data["newsletter"])
     try:

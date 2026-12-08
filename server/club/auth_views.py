@@ -9,12 +9,14 @@
 """
 import hmac
 import json
+import logging
 import re
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -29,12 +31,14 @@ from . import mail, rules
 from .models import Passkey, Person, SignIn
 from .util import body, client_ip, current_person, err, ok, sign_in, signed_in
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+log = logging.getLogger(__name__)
+
+EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$")
 LANDINGS = {"renew", "profile", "card", "members", "sc"}
 
 
 def norm_email(s):
-    return (s or "").strip().lower()
+    return s.strip().lower()[:254] if isinstance(s, str) else ""
 
 
 def _code_hash(signin_token_hash, code):
@@ -111,7 +115,8 @@ def me(request):
 def email_request(request):
     data = body(request)
     email = norm_email(data.get("email"))
-    purpose = data.get("next") if data.get("next") in LANDINGS else ""
+    nxt = data.get("next")
+    purpose = nxt if isinstance(nxt, str) and nxt in LANDINGS else ""
     if not EMAIL_RE.match(email):
         return err("Please enter the email address the club has for you.")
     since = timezone.now()
@@ -120,6 +125,8 @@ def email_request(request):
         return err("We've sent several codes to this address in the last few minutes. Please use the newest one, or try again in 15 minutes.", 429)
     if ip and SignIn.objects.filter(ip=ip, created__gte=since - timedelta(hours=1)).count() >= settings.EMAIL_REQUESTS_PER_HOUR_IP:
         return err("Too many sign-in requests from here. Please try again in an hour.", 429)
+    if SignIn.objects.filter(email=email, kind="self", created__gte=since - timedelta(days=1)).count() >= settings.EMAIL_REQUESTS_PER_DAY:
+        return err("We've sent this address a lot of codes today. Please use the newest one, try again tomorrow, or ask an officer.", 429)
     person = Person.objects.filter(email=email).first()
     try:
         if person:
@@ -129,6 +136,10 @@ def email_request(request):
             # Count it toward the limits, then tell the address owner what happened.
             SignIn.objects.create(email=email, kind="self", token_hash=SignIn.hash(secrets.token_urlsafe(32)),
                                   ip=ip, expires=since, replaced=True)
+            unknown_today = SignIn.objects.filter(person__isnull=True, created__gte=since - timedelta(days=1)).count()
+            if unknown_today > settings.UNKNOWN_EMAILS_PER_DAY:
+                log.warning("not sending a 'not on file' email: %s today", unknown_today)
+                return ok({"sent_to": email, "minutes": settings.SELF_LINK_MINUTES})
             mail.send(email, "Signing in to AZAVClub", (
                 "Hello,\n\nSomeone asked to sign in to the AZAVClub app with this email address, "
                 "but the club doesn't have it on file.\n\n"
@@ -156,6 +167,11 @@ def code_signin(request):
             return err("That code has expired or was already used. Ask for a new one.", 400, expired=True)
         if s.attempts >= settings.CODE_ATTEMPTS:
             return err("Too many tries with that code. Ask for a new one.", 400, expired=True)
+        wrong_today = (SignIn.objects.filter(email=email, used_at__isnull=True, created__gte=timezone.now() - timedelta(days=1))
+                       .aggregate(n=Sum("attempts"))["n"] or 0)
+        if wrong_today >= settings.CODE_FAILURES_PER_DAY:
+            return err("For safety, signing in with a code is paused for this address until tomorrow. "
+                       "The link in the email still works, or an officer can help.", 429, expired=True)
         s.attempts += 1
         if not hmac.compare_digest(s.code_hash, _code_hash(s.token_hash, code)):
             s.save(update_fields=["attempts"])
@@ -233,11 +249,15 @@ def passkey_register_verify(request):
     challenge = request.session.pop("reg_challenge", None)
     if not challenge:
         return err("Please start again.")
+    cred = data.get("credential")
+    if not isinstance(cred, dict):
+        return err("Your phone's answer didn't check out. Please try again.")
     try:
-        v = verify_registration_response(credential=data.get("credential"), expected_challenge=base64url_to_bytes(challenge),
+        v = verify_registration_response(credential=cred, expected_challenge=base64url_to_bytes(challenge),
                                          expected_rp_id=settings.RP_ID, expected_origin=_origin())
-    except (InvalidRegistrationResponse, ValueError, KeyError, TypeError) as e:
-        return err(f"Your phone's answer didn't check out. Please try again. ({e})")
+    except Exception as e:  # any malformed answer is refused the same way; details go to the log only
+        log.info("passkey registration refused: %s", e)
+        return err("Your phone's answer didn't check out. Please try again.")
     k = Passkey.objects.create(person=request.person, credential_id=v.credential_id,
                                credential_id_b64=bytes_to_base64url(v.credential_id), public_key=v.credential_public_key,
                                sign_count=v.sign_count, device=str(data.get("device", ""))[:120])
@@ -254,22 +274,25 @@ def passkey_login_options(request):
 @require_POST
 def passkey_login_verify(request):
     data = body(request)
-    cred = data.get("credential") or {}
+    cred = data.get("credential")
+    cred = cred if isinstance(cred, dict) else {}
     challenge = request.session.pop("auth_challenge", None)
     if not challenge:
         return err("Please start again.")
     k = Passkey.objects.select_related("person").filter(credential_id_b64=str(cred.get("id", ""))).first()
     if not k:
         return err("This phone's fingerprint or face sign-in isn't on file anymore. Use an emailed code instead.", 400, unknown=True)
-    handle = (cred.get("response") or {}).get("userHandle")
-    if handle and base64url_to_bytes(handle) != bytes(k.person.user_handle):
-        return err("That sign-in doesn't match. Use an emailed code instead.")
     try:
+        resp = cred.get("response")
+        handle = resp.get("userHandle") if isinstance(resp, dict) else None
+        if handle and base64url_to_bytes(handle) != bytes(k.person.user_handle):
+            return err("That sign-in doesn't match. Use an emailed code instead.")
         v = verify_authentication_response(credential=cred, expected_challenge=base64url_to_bytes(challenge),
                                            expected_rp_id=settings.RP_ID, expected_origin=_origin(),
                                            credential_public_key=bytes(k.public_key), credential_current_sign_count=k.sign_count)
-    except (InvalidAuthenticationResponse, ValueError, KeyError, TypeError) as e:
-        return err(f"Your phone's answer didn't check out. Please try again. ({e})")
+    except Exception as e:  # any malformed answer is refused the same way; details go to the log only
+        log.info("passkey sign-in refused: %s", e)
+        return err("Your phone's answer didn't check out. Please try again.")
     k.sign_count, k.last_used = v.new_sign_count, timezone.now()
     k.save(update_fields=["sign_count", "last_used"])
     sign_in(request, k.person, "passkey")

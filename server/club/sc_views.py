@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Setting, WelcomeCall
-from .util import CAN, audit, body, can, err, needs, ok, signed_in
+from .util import CAN, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
 
@@ -70,7 +70,7 @@ def checkin(request):
             audit(request, "sc", "door-scan-unknown", detail=str(data["code"])[-20:])
             return ok({"unknown": True})
     elif data.get("person_id"):
-        p = Person.objects.filter(pk=data["person_id"]).first()
+        p = Person.objects.filter(pk=as_id(data["person_id"])).first()
     if not p:
         return err("Not found.", 404)
     audit(request, "sc", "door-checkin", p)
@@ -165,7 +165,7 @@ def payment(request):
             # The guest visit they just used isn't a guest visit anymore.
             CheckIn.objects.filter(day=rules.today(), person__isnull=True, guest_name__iexact=name).delete()
         else:
-            p = Person.objects.select_for_update().filter(pk=data.get("person_id")).first()
+            p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id"))).first()
             if not p:
                 return err("Not found.", 404)
             if p.lifetime:
@@ -233,7 +233,7 @@ def candidates(request):
 @needs("welcome")
 def log_call(request):
     data = body(request)
-    p = Person.objects.filter(pk=data.get("person_id"), awaiting_welcome=True).first()
+    p = Person.objects.filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
     if not p:
         return err("Not found.", 404)
     WelcomeCall.objects.create(person=p, by=request.person, outcome=str(data.get("outcome", ""))[:40],
@@ -247,7 +247,7 @@ def log_call(request):
 def approve(request):
     data = body(request)
     with transaction.atomic():
-        p = Person.objects.select_for_update().filter(pk=data.get("person_id"), awaiting_welcome=True).first()
+        p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
         if not p:
             return err("Not found, or already approved.", 404)
         rules.approve(p)
@@ -297,7 +297,7 @@ def person(request, pk):
 @needs("links")
 def send_link(request):
     data = body(request)
-    p = Person.objects.filter(pk=data.get("person_id")).first()
+    p = Person.objects.filter(pk=as_id(data.get("person_id"))).first()
     if not p:
         return err("Not found.", 404)
     purpose = "renew" if data.get("purpose") == "renew" else ""
