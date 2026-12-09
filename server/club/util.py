@@ -4,11 +4,13 @@ import hashlib
 import json
 from functools import wraps
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 
-from .models import AuditEntry, Person
+from .models import AuditEntry, Person, Setting
+
+AUDIT_LOCK = "audit_lock"  # the Setting row audit() locks while it appends
 
 
 def body(request):
@@ -105,9 +107,19 @@ def needs(area):
 
 
 def audit(request, app, action, subject=None, detail=""):
-    """Append one hash-chained entry. Locks the last row so two requests can't
-    both chain to the same predecessor."""
+    """Append one hash-chained entry. Appends take turns on one fixed lock row, so two
+    requests can't both chain to the same predecessor.
+
+    Locking the last entry instead isn't enough on MariaDB: a request waiting on that row
+    still gets it back as "the last entry" once the other request has added a newer one.
+    That broke the test site's chain on 2026-12-09 (two entries 1.3 ms apart)."""
+    if not Setting.objects.filter(key=AUDIT_LOCK).exists():
+        try:
+            Setting.objects.create(key=AUDIT_LOCK, value=0)
+        except IntegrityError:
+            pass  # another request made it first
     with transaction.atomic():
+        Setting.objects.select_for_update().get(key=AUDIT_LOCK)
         last = AuditEntry.objects.select_for_update().order_by("-id").first()
         # request is None for a management command run on the server (import_roster).
         sk = (request.session.session_key or "") if request else ""

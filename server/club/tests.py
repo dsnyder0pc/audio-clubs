@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from club import rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, SignIn
+from club.models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, Setting, SignIn
 
 
 def last_mail():
@@ -1206,6 +1206,18 @@ class RosterImportTests(TestCase):
             self.run_import("--apply")
         self.run_import("--apply", "--allow-test-site")
         self.assertEqual(Person.objects.count(), 1)
+
+
+class AuditLockTests(Base):
+    def test_appends_take_turns_on_one_lock_row(self):
+        """On MariaDB, locking the last entry let two requests chain to the same one (2026-12-09).
+        SQLite can't show the race, so check the lock row is in place and the chain holds."""
+        from club.util import AUDIT_LOCK, audit
+        for i in range(3):
+            audit(None, "sc", "test", detail=str(i))
+        self.assertTrue(Setting.objects.filter(key=AUDIT_LOCK).exists())
+        n, broken, _ = AuditEntry.verify_chain()
+        self.assertIsNone(broken)
 
 
 class TestSiteMailTests(Base):
