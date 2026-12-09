@@ -192,3 +192,19 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - Quick runs of taps may be gathered into one save after a moment, but must be saved before the person leaves the screen or the app.
   - A save never redraws a card the person is still typing in.
 - **Where it applies:** `saveProfile`, `saveSoon`, `saveNow` and `leaveProfile` in `members/index.html`; checked by `tools/qa_profile_autosave.py` and the `ux-review` skill. Follow it for every new screen in the Members, SC and Communications apps.
+
+## D15. Loading the membership spreadsheet
+
+- **Status:** decided (dsnyder, 2026-12-09) and implemented; the first real load waits for production.
+- **Decision:** `manage.py import_roster SHEET` loads John's membership workbook. It only shows what it would do until run with `--apply`, and it can be run again with each newer copy of the sheet:
+  - The roster is everyone on the year tabs from 2026 on. Earlier tabs give the first year someone appears ("member since") and, for anyone unpaid this year, the last year they paid.
+  - Dues for 2026 or earlier are calendar-year dues: the term ends December 31. Dues on a 2027 tab or later run twelve months from the day received (the transition clause in the SC proposal).
+  - **The first renewal of an imported calendar-year term starts the day the member pays**, early or in the grace period, and that day becomes their anniversary (`rules.calendar_term`). Renew and Profile say so. Every renewal after that keeps the date, as for anyone else.
+  - "Perpetual" or "Lifetime" in the tab's SC column makes a lifetime member. The SC column never assigns roles: officers do that in the SC app (D7).
+  - People are matched by email, the "Update Email" column, or the name imported last time. Nobody is deleted, a term is only extended and lifetime is never removed.
+  - Name, email, phone and Arizona address follow the sheet until the member changes them in the app. `Person.sheet_row` keeps what the sheet said last time; a field that differs from it was changed in the app and is kept, and the report says so.
+  - One payment per person and tab (`Payment.source`, such as `sheet:2026`), corrected if the sheet changes. A payment with no date isn't recorded.
+  - Anything unclear goes in the report to check with John, not guessed: no email, no payment on any tab, no payment date, odd payment methods or amounts, and 2026 rows paid before the fourth quarter of 2025 (some match the 2025 tab exactly and may be carried over, unpaid).
+- **Why:** the SC proposal promises that current members are loaded for them, with no signup form, and that anniversaries come from the date each member paid. John's sheet changes between now and launch, so loading it must be repeatable without undoing what members have since done in the app.
+- **Privacy:** real members go only into the live app. The command refuses the test site (`POC=1`) unless told the sheet is made up, and spreadsheets are git-ignored. Each `--apply` adds a "roster-import" entry to the audit log.
+- **Where it applies:** `server/club/roster.py`, `server/club/management/commands/import_roster.py`, `rules.calendar_term` and `renewal_term`, `membership.calendar` in `members/index.html`, `RosterImportTests`.

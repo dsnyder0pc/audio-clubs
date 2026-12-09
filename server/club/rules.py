@@ -51,12 +51,23 @@ def status(p, on=None):
     return "lapsed"
 
 
+FIRST_ANNIVERSARY_YEAR = 2027  # dues before 2027 were calendar-year dues
+
+
+def calendar_term(p):
+    """A membership loaded from the spreadsheet that runs to December 31 under the old calendar-year
+    dues. The transition clause makes the day the next dues are received the member's anniversary."""
+    return bool(p.sheet_row and p.term_end and (p.term_end.month, p.term_end.day) == (12, 31)
+                and p.term_end.year < FIRST_ANNIVERSARY_YEAR)
+
+
 def renewal_term(p, on=None):
     """Renewing early or within the grace period keeps the member's date.
-    After that, the new year starts the day they renew."""
+    After that, the new year starts the day they renew. So does the first renewal of a
+    calendar-year membership from the spreadsheet (transition clause)."""
     on = on or today()
     s = status(p, on)
-    start = on if s in ("lapsed", "none") or not p.term_end else p.term_end
+    start = on if s in ("lapsed", "none") or not p.term_end or calendar_term(p) else p.term_end
     return start, add_year(start)
 
 
@@ -64,7 +75,7 @@ def summary(p, on=None):
     on = on or today()
     s = status(p, on)
     out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end else None,
-           "member_since": p.member_since, "lifetime": p.lifetime}
+           "member_since": p.member_since, "lifetime": p.lifetime, "calendar_term": calendar_term(p)}
     if s == "candidate":
         out["paid_on"] = timezone.localtime(p.paid_on).date().isoformat() if p.paid_on else None
     if s in ("current", "soon", "grace", "lapsed", "none"):

@@ -33,3 +33,9 @@ desktop.ini
 
 # Migration settings for real servers
 ops/*.local
+
+# The club's membership spreadsheets hold real members' details: never commit them
+*.xlsx
+*.xlsm
+*.xls
+*.csv

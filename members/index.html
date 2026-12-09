@@ -1469,7 +1469,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     return 'lapsed';
   };
   // Renewing before the date, or within the grace period, keeps the member's date. After that, the new year starts today.
-  const newTerm = () => { const start = statusOf() === 'lapsed' ? TODAY : membership.end; return [start, addYear(start)]; };
+  // A calendar-year membership from the old spreadsheet starts its first anniversary year the day they pay.
+  const newTerm = () => { const start = statusOf() === 'lapsed' || membership.calendar ? TODAY : membership.end; return [start, addYear(start)]; };
 
   /* ---------- Auto-renew notes ---------- */
   const autoText = {
@@ -1674,8 +1675,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       grace: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your renewal was due <span class="num">${fmtLong(end)}</span>. You're still a member for now. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.</span>`,
       lapsed: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. When you renew, your new year starts the day you pay.</span>`
     }[s];
-    note.hidden = membership.renewed || !noteText;
-    if (noteText) note.innerHTML = noteText;
+    // From the old spreadsheet: their next year starts the day they pay (the bylaws' transition clause).
+    const calNote = `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Dues used to run by the calendar year, so yours ${s === 'grace' ? 'ran' : 'run'} to <span class="num">${fmtLong(end)}</span>. ${s === 'grace' ? `You're still a member until <span class="num">${fmtLong(graceEnd)}</span>. ` : ''}When you renew, your year starts the day you pay and runs 12 months, and that day becomes your renewal date.</span>`;
+    const shown = membership.calendar && (s === 'soon' || s === 'grace') ? calNote : noteText;
+    note.hidden = membership.renewed || !shown;
+    if (shown) note.innerHTML = shown;
     $('[data-new-term]').textContent = newTerm().map(fmtShort).join(' to ');
     $('#renew-pay').hidden = membership.renewed;
     $('#renew-done').hidden = !membership.renewed;
@@ -1692,6 +1696,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         grace: `Your renewal was due <span class="num">${fmtLong(end)}</span>. You're still a member for now. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.`,
         lapsed: `Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew any time, and your new year starts the day you renew.`
       }[s];
+    if (membership.calendar && !membership.renewed && (s === 'soon' || s === 'grace'))
+      $('[data-status-line]').innerHTML = `Dues used to run by the calendar year, so yours ${s === 'grace' ? 'ran' : 'run'} to <span class="num">${fmtLong(end)}</span>. When you renew, your year starts the day you pay.`;
     $('[data-status-cta]').hidden = membership.renewed || s === 'current';
   };
   const renderPendingStatus = () => {
@@ -2218,6 +2224,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const m = p.membership;
     membership.kind = m.status;
     membership.end = m.term_end ? isoDate(m.term_end) : null;
+    membership.calendar = !!m.calendar_term;
     membership.renewed = false;
     profile.contact = { name: p.name, nickname: p.nickname, email: p.email, phone: p.phone };
     profile.addresses = (p.addresses || []).map((a, i) => ({ ...a, icon: i ? 'i-pine' : 'i-home', tag: i ? seasonTag(a.season) : 'Home in Arizona' }));

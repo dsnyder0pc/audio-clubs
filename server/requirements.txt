@@ -3,3 +3,4 @@ Django>=5.2,<5.3
 webauthn>=2.5,<3
 requests>=2.31,<3
 mysqlclient>=2.2,<3
+openpyxl>=3.1,<4  # import_roster reads the membership spreadsheet

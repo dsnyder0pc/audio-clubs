@@ -109,10 +109,11 @@ def audit(request, app, action, subject=None, detail=""):
     both chain to the same predecessor."""
     with transaction.atomic():
         last = AuditEntry.objects.select_for_update().order_by("-id").first()
-        sk = request.session.session_key or ""
+        # request is None for a management command run on the server (import_roster).
+        sk = (request.session.session_key or "") if request else ""
         e = AuditEntry(actor=getattr(request, "person", None), app=app, action=action, subject=subject,
-                       detail=detail[:200], ip=client_ip(request),
-                       user_agent=request.META.get("HTTP_USER_AGENT", "")[:200],
+                       detail=detail[:200], ip=client_ip(request) if request else None,
+                       user_agent=request.META.get("HTTP_USER_AGENT", "")[:200] if request else "manage.py",
                        session=hashlib.sha256(sk.encode()).hexdigest()[:16] if sk else "",
                        prev_hash=last.hash if last else "0" * 64)
         e.hash = e.compute_hash()

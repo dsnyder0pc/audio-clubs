@@ -49,6 +49,9 @@ class Person(models.Model):
     approved_on = models.DateField(null=True, blank=True)
     auto_renew = models.BooleanField(default=False)
 
+    # What the membership spreadsheet said at the last import (club/roster.py), so a later import
+    # changes only what the sheet changed and never what the member has since changed in the app.
+    sheet_row = models.JSONField(default=dict, blank=True)
     card_token = models.CharField(max_length=9, unique=True, default=new_card_token)
     user_handle = models.BinaryField(max_length=32, default=new_user_handle)
     created = models.DateTimeField(auto_now_add=True)
@@ -88,7 +91,8 @@ class Role(models.Model):
 
 
 class Payment(models.Model):
-    METHODS = [("paypal", "PayPal"), ("cash", "Cash"), ("check", "Check"), ("pretend", "Pretend PayPal")]
+    METHODS = [("paypal", "PayPal"), ("cash", "Cash"), ("check", "Check"), ("pretend", "Pretend PayPal"),
+               ("other", "Other")]
     person = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="payments")
     purpose = models.CharField(max_length=10, choices=[("join", "Join"), ("renew", "Renew")])
     amount = models.DecimalField(max_digits=7, decimal_places=2)
@@ -99,6 +103,9 @@ class Payment(models.Model):
     paid_at = models.DateTimeField(default=timezone.now)  # exact: the transition clause uses it
     recorded_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     term_end_after = models.DateField(null=True, blank=True)
+    # "sheet:2026" for a payment loaded from that year's tab of the membership spreadsheet:
+    # one per person and tab, so importing the sheet again updates it instead of adding another.
+    source = models.CharField(max_length=20, blank=True, db_index=True)
 
 
 class Checkout(models.Model):
