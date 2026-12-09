@@ -70,13 +70,17 @@ def signed_in(view):
     return wrapper
 
 
-SC_ROLES = {"admin", "president", "treasurer", "secretary", "greeter", "welcome_caller"}
+OFFICERS = {"president", "vice_president", "treasurer", "secretary"}
+# Every SC job. Each gets its own screens over time; all of them can work the door.
+SC_ROLES = {"admin", "sc_member", "webmaster", "editor", "greeter", "welcome_caller"} | OFFICERS
 CAN = {
-    "door": {"admin", "president", "treasurer", "secretary", "greeter"},
-    "welcome": {"admin", "president", "secretary", "welcome_caller"},
-    "members": {"admin", "president", "treasurer", "secretary"},
-    "payments": {"admin", "president", "treasurer"},
-    "links": {"admin", "president", "treasurer", "secretary"},
+    "door": SC_ROLES,
+    "welcome": {"admin", "president", "vice_president", "secretary", "welcome_caller"},
+    "members": {"admin"} | OFFICERS,
+    "payments": {"admin", "president", "vice_president", "treasurer"},
+    "links": {"admin"} | OFFICERS,
+    "roles": {"admin"} | OFFICERS,  # only club officers assign roles (dsnyder, 2026-12-08)
+    "audit": {"admin"} | OFFICERS,  # officers review the audit log, role changes included
     "poc": {"admin"},
 }
 

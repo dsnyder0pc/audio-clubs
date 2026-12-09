@@ -21,90 +21,48 @@
     window.addEventListener('hashchange', forward);
   })();
 </script>
-<link rel="icon" type="image/png" href="assets/azav-logo-96.png">
+<link rel="icon" type="image/png" href="/assets/azav-logo-96.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-/* The club's future public site (the Communications app), as a mock-up.
-   Same palette and type as the Members and SC apps: charcoal, brass, Newsreader and Source Sans 3.
-   Mobile-first; two columns only for the meeting and join cards on wide screens. */
-:root {
-  --bg: #121417; --card: #1A1D22; --line: #2F333A; --walnut: #2B1F17; --walnut-line: #4A3526;
-  --accent: #D4A359; --accent-soft: rgba(212,163,89,.14); --on-accent: #1A1206;
-  --text: #F3EFE8; --text-2: #C2BBB0; --red: #D9786C;
-  color-scheme: dark;
-}
-*, *::before, *::after { box-sizing: border-box; }
-[hidden] { display: none !important; }
-html, body { margin: 0; overflow-anchor: none; }
-body { background: var(--bg); color: var(--text); font: 18px/1.55 "Source Sans 3", system-ui, sans-serif; }
-h1, h2, h3 { font-family: "Newsreader", Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
-h1 { font-size: clamp(36px, 6vw, 56px); }
-h2 { font-size: clamp(28px, 4vw, 36px); }
-h3 { font-size: 24px; }
-p { margin: 0; }
-a { color: var(--accent); }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-.mock { background: var(--walnut); border-bottom: 1px solid var(--walnut-line); color: var(--text-2); font-size: 16px; padding: 10px 0; }
-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-family: "Newsreader", Georgia, serif; font-size: 28px; font-weight: 600; }
-.brand img { width: 48px; height: 48px; border-radius: 50%; }
-nav { display: flex; gap: 8px 20px; flex-wrap: wrap; align-items: center; }
-nav a { color: var(--text); text-decoration: none; font-weight: 600; padding: 10px 0; }
-nav a:hover, nav a:focus-visible { color: var(--accent); }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 24px; border-radius: 14px; font-weight: 700; font-size: 18px; text-decoration: none; }
-.btn-primary { background: linear-gradient(180deg, #E2B56E, #C9944A); color: var(--on-accent); }
-.btn-ghost { border: 1px solid var(--accent); color: var(--accent); }
-nav .btn { min-height: 46px; padding: 0 18px; color: var(--on-accent); }
-.btn:focus-visible, nav a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.hero { position: relative; margin-top: 8px; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); }
-.hero img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-@media (min-width: 900px) { .hero img { aspect-ratio: auto; height: 42vh; min-height: 300px; } }
-.next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; background: var(--walnut); border: 1px solid var(--walnut-line); border-radius: 16px; padding: 14px 20px; margin-bottom: 16px; }
-.next b { font-weight: 700; }
-.next a { font-weight: 700; padding: 8px 0; }
-.hero-text { padding: 28px 24px 32px; display: grid; gap: 16px; background: var(--card); }
-.hero-text p { color: var(--text-2); font-size: 20px; max-width: 46ch; }
-.row { display: flex; gap: 12px; flex-wrap: wrap; }
-section { padding: 48px 0 0; }
-.grid { display: grid; gap: 20px; }
-@media (min-width: 900px) { .grid.two { grid-template-columns: 1fr 1fr; } }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: grid; gap: 12px; align-content: start; }
-.card.meeting { background: var(--walnut); border-color: var(--walnut-line); }
-.when { font-size: 22px; font-weight: 700; }
-.muted { color: var(--text-2); }
-.small { font-size: 16px; }
-ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-ul.plain li { display: grid; gap: 2px; }
-ul.plain b { font-weight: 700; }
-.roles { display: grid; gap: 0; }
-.roles div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.roles div:last-child { border-bottom: 0; }
-footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--text-2); font-size: 16px; }
-footer .wrap { display: grid; gap: 10px; }
-footer nav a { color: var(--text-2); font-weight: 400; }
-</style>
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<div class="mock"><div class="wrap">This is a mock-up of the club's future public site, on a test server. The meeting details and lists below are samples.</div></div>
+<!-- Generated by tools/mock_site.py. Edit that, not this page. -->
+<div class="mock"><div class="wrap">This is a mock-up of the club's future public site, on a test server. Newsletters and reviews open from the current site.</div></div>
 
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="assets/azav-logo-96.png" alt="">AZAVClub</a>
-    <nav aria-label="Main">
-      <a href="#meeting">Meetings</a>
-      <a href="#newsletters">Newsletters</a>
-      <a href="#leadership">Leadership</a>
-      <a class="btn btn-primary" href="/members/">Members app</a>
-    </nav>
+    <a class="brand" href="/"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
+    <a class="btn btn-primary members" href="/members/">Members app</a>
   </div>
+  <details class="menu">
+    <summary><span class="wrap">Menu</span></summary>
+    <nav class="wrap" aria-label="Main">
+      <a href="/calendar">Calendar</a>
+      <a href="/join">Join</a>
+      <a href="/upcoming-events">Upcoming events</a>
+      <a href="/past-events">Past events</a>
+      <a href="/2026-event-reviews">Reviews</a>
+      <a href="/2026-newsletters">Newsletters</a>
+      <a href="/steering-committee">Steering Committee</a>
+    </nav>
+  </details>
+  <nav class="wide wrap" aria-label="Main">
+      <a href="/calendar">Calendar</a>
+      <a href="/join">Join</a>
+      <a href="/upcoming-events">Upcoming events</a>
+      <a href="/past-events">Past events</a>
+      <a href="/2026-event-reviews">Reviews</a>
+      <a href="/2026-newsletters">Newsletters</a>
+      <a href="/steering-committee">Steering Committee</a>
+  </nav>
 </header>
 
 <main class="wrap">
-  <p class="next"><span><b>Next meeting:</b> Wednesday, January 27, 2027, at 7 PM</span><a href="#meeting">Details</a></p>
+  <p class="next"><span><b>Coming up:</b> Annual end-of-year club party (potluck), Saturday, December 12, 2026, 3 to 9 PM</span><a href="/upcoming-events">Details</a></p>
   <div class="hero">
-    <img src="assets/axpona-open-baffle.jpg" alt="Open-baffle speakers and a tube amplifier in a listening room">
+    <img src="/assets/axpona-open-baffle.jpg" alt="Open-baffle speakers and a tube amplifier in a listening room">
     <div class="hero-text">
       <h1>Arizona Audio/Video Club</h1>
       <p>A friendly group of Valley music lovers, tinkerers and home-theater fans. We meet every month to listen, compare and learn from each other. No sales pitch, no gear snobbery.</p>
@@ -115,62 +73,36 @@ footer nav a { color: var(--text-2); font-weight: 400; }
     </div>
   </div>
 
-  <section id="meeting" class="grid two">
+  <section class="grid two">
     <div class="card meeting">
-      <h2>Next meeting</h2>
-      <p class="when">Wednesday, January 27, 2027, at 7 PM</p>
-      <p>General meeting. The topic will be announced in the January newsletter.</p>
-      <p class="muted">Members get the location by email. Can't make it in person? The Zoom link appears here on the day of the meeting.</p>
+      <h2>Coming up</h2>
+      <p class="when">Saturday, December 12, 2026, 3 to 9 PM</p>
+      <h3>Annual end-of-year club party (potluck)</h3>
+      <p>Club President John Harvell and his wife, Ginette, host this potluck in their home. Music on the CLX system in the family room and the Lilium system upstairs.</p>
+      <p class="muted">Members get the details by email. <a href="/calendar">See the calendar</a>.</p>
     </div>
     <div class="card">
       <h2>Come as a guest</h2>
       <p>Your first visit is free. Tell the greeter at the door it's your first time.</p>
       <p class="muted">Dues are $35 a year, less if you join later in the year. One membership covers your household.</p>
-      <div class="row"><a class="btn btn-primary" href="/members/#join">Join online</a></div>
+      <div class="row"><a class="btn btn-primary" href="/join">How to join</a></div>
     </div>
   </section>
 
   <section>
-    <h2>What members do</h2>
-    <div class="grid two" style="margin-top:20px">
-      <div class="card">
-        <ul class="plain">
-          <li><b>Monthly gatherings and shootouts</b><span class="muted">Hosted in members' rooms and local venues across Phoenix, Scottsdale, Tempe and the West Valley.</span></li>
-          <li><b>Listening sessions</b><span class="muted">Bring a record or a file you love and hear it on someone else's system.</span></li>
-          <li><b>Friendly advice</b><span class="muted">Room acoustics, vinyl setup, streaming, home theater and DIY builds.</span></li>
-        </ul>
-      </div>
-      <div class="hero" style="margin-top:0">
-        <img src="assets/axpona-turntable-clamp.jpg" alt="A turntable with a brass platter">
-      </div>
-    </div>
+    <div class="head"><h2>Latest newsletters</h2><a href="/2026-newsletters">All 2026 newsletters</a></div>
+    <div class="covers"><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/NOVEMBER%202026%20AAVC%20Newsletter-38b6d73.pdf"><img src="/assets/newsletters/2026-11.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">November 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/OCTOBER%202026%20AAVC%20Newsletter.pdf"><img src="/assets/newsletters/2026-10.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">October 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/September%202026%20AAVC%20Newsletter.pdf"><img src="/assets/newsletters/2026-09.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">September 2026</span></a></div>
   </section>
 
-  <section id="newsletters">
-    <h2>Newsletters and event writeups</h2>
-    <div class="grid two" style="margin-top:20px">
-      <div class="card">
-        <h3>2026 newsletters</h3>
-        <p class="muted">Each month's newsletter as a PDF. The archive moves here from the current site before it closes.</p>
-      </div>
-      <div class="card">
-        <h3>2026 event writeups</h3>
-        <p class="muted">Reports and photos from meetings, shootouts and AXPONA trips, also as PDFs.</p>
-      </div>
-    </div>
+  <section>
+    <div class="head"><h2>Recent events</h2><a href="/past-events">All past events</a></div>
+    <div class="grid two"><article class="card event"><p class="when">Wednesday, November 18, 2026, 7 to 9 PM</p><h3>Subwoofer setup and demo</h3><p class="muted">Faith Lutheran Church, Parish Hall, 801 E Camelback Rd, Phoenix</p><p>Member David Snyder walks through choosing subwoofers to go with your main speakers, finding where to put them, and blending them in level and time. The main speakers are Barrett Strong&#x27;s DIY speakers from the September newsletter.</p></article><article class="card event"><p class="when">Saturday, October 24, 2026, 2 to 6 PM</p><h3>Multichannel Final speaker demo</h3><p class="muted">A member&#x27;s home in Phoenix</p><p>Native 5.1 SACD playback, Jim Fosgate&#x27;s all-tube 7.1 processor, and time permitting a 7.6.4 Dolby Atmos demo, all on Final electrostatic panels.</p><p><a href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Multichannel%20Final%20Speaker%20Demo%20Event.pdf">Read the review (PDF)</a></p></article></div>
   </section>
 
-  <section id="leadership">
-    <h2>Steering Committee</h2>
-    <div class="card" style="margin-top:20px">
-      <p class="muted">This list comes from the roles set in the Steering Committee app, so it's always current. Names appear once the roles are set.</p>
-      <div class="roles">
-        <div><span>President</span><span class="muted">To be listed</span></div>
-        <div><span>Vice President</span><span class="muted">To be listed</span></div>
-        <div><span>Treasurer</span><span class="muted">To be listed</span></div>
-        <div><span>Secretary</span><span class="muted">To be listed</span></div>
-        <div><span>Newsletter editor</span><span class="muted">To be listed</span></div>
-      </div>
+  <section>
+    <div class="head"><h2>Steering Committee</h2><a href="/steering-committee">Who's who</a></div>
+    <div class="card">
+      <p>The club is run by volunteers. Club President John Harvell leads the Steering Committee, which plans the meetings and looks after the club.</p>
     </div>
   </section>
 </main>

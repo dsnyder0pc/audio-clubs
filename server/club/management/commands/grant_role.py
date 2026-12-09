@@ -1,8 +1,10 @@
 """Give someone an SC role (creating their record if needed):
     manage.py grant_role you@example.com admin --name "Your Name"
 Roles: admin (proof of concept only), president, treasurer, secretary,
-greeter, welcome_caller, editor. Use --end to end a role today."""
+vice_president, greeter, welcome_caller, editor. Use --end to take a role away now."""
 from django.core.management.base import BaseCommand, CommandError
+from datetime import timedelta
+
 from django.utils import timezone
 
 from club.models import Person, Role
@@ -24,7 +26,7 @@ class Command(BaseCommand):
             p = Person.objects.create(email=email, name=name, member_since=timezone.localdate().year,
                                       term_start=timezone.localdate(), term_end=timezone.localdate().replace(year=timezone.localdate().year + 1))
         if end:
-            n = Role.objects.filter(person=p, role=role, end__isnull=True).update(end=timezone.localdate())
+            n = Role.objects.filter(person=p, role=role, end__isnull=True).update(end=timezone.localdate() - timedelta(days=1))
             self.stdout.write(f"Ended {n} {role} role(s) for {p.name}.")
         else:
             Role.objects.get_or_create(person=p, role=role, end=None)

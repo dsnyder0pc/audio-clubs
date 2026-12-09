@@ -698,6 +698,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .row-btn .who span, .row-static .who span { display: block; color: var(--text-2); font-size: 16px; }
 .row-btn > svg { width: 22px; height: 22px; flex: none; color: var(--text-2); }
 .row-static { display: flex; align-items: center; gap: 14px; padding: 12px 2px; }
+.role-row .btn { width: auto; flex: none; padding: 0 20px; }
 .row-static .when { flex: none; color: var(--text-2); font-size: 16px; font-variant-numeric: tabular-nums; }
 .empty { color: var(--text-2); }
 
@@ -925,6 +926,28 @@ body.signed-out .tabbar { display: none; }
           <a class="btn btn-secondary" href="/members/" style="text-decoration:none">Open the Members app</a>
         </div>
 
+        <div class="card stack" id="roles-card" hidden>
+          <div class="section-title"><h3>Roles</h3><p class="muted">Club officers give and end roles. No one can change their own roles, so another officer has to.</p></div>
+          <ul class="rows" id="role-holders"></ul>
+          <div class="field" id="role-find">
+            <label for="role-search">Give someone a role</label>
+            <input class="input" id="role-search" type="search" autocomplete="off" placeholder="First or last name">
+          </div>
+          <ul class="rows" id="role-results"></ul>
+          <div class="stack" id="role-give" hidden>
+            <p id="role-for"></p>
+            <div class="seg-stack" role="radiogroup" aria-labelledby="role-for" id="role-choice-give"></div>
+            <button class="btn btn-primary" type="button" id="role-give-btn" disabled>Give this role</button>
+            <button class="btn btn-secondary" type="button" id="role-cancel">Cancel</button>
+          </div>
+        </div>
+
+        <div class="card stack" id="audit-card" hidden>
+          <div class="section-title"><h3>Audit log</h3><p class="muted">Every look at member information, and every role given or ended, is recorded here. No one can change or remove an entry.</p></div>
+          <button class="btn btn-secondary" type="button" data-audit="roles"><svg aria-hidden="true"><use href="#i-shield"/></svg>Role changes</button>
+          <button class="btn btn-secondary" type="button" data-audit="all"><svg aria-hidden="true"><use href="#i-shield"/></svg>Everything</button>
+        </div>
+
         <div class="card stack" id="role-card" hidden>
           <div class="section-title"><h3 id="role-title">Preview a role</h3><p class="muted">Each role sees only what it needs. This changes only what this phone shows you; the server still checks your real roles.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="role-title" id="role-choice">
@@ -958,8 +981,6 @@ body.signed-out .tabbar { display: none; }
           <div class="btn-row">
             <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
             <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
-            <button class="btn btn-secondary" type="button" id="audit-open"><svg aria-hidden="true"><use href="#i-shield"/></svg>Audit log</button>
-            <a class="btn btn-secondary" href="../" style="text-decoration:none">Open the Members app</a>
           </div>
         </div>
       </div>
@@ -1828,15 +1849,18 @@ body.signed-out .tabbar { display: none; }
       openSheet('outbox-scrim');
     } catch (e) { fail(e); }
   });
-  $('#audit-open').addEventListener('click', async () => {
+  $$('[data-audit]').forEach(b => b.addEventListener('click', async () => {
     try {
-      const r = await api('sc/audit');
+      const roles = b.dataset.audit === 'roles';
+      const r = await api('sc/audit' + (roles ? '?only=roles' : ''));
+      $('#audit-title').textContent = roles ? 'Role changes' : 'Audit log';
       $('#audit-chain').className = 'notice' + (r.chain_ok ? ' on' : '');
       $('#audit-chain').innerHTML = `<svg aria-hidden="true"><use href="#i-shield"/></svg><span>${r.count} entries. ${r.chain_ok ? 'The chain checks out: no entry has been changed or removed.' : `The chain is broken at entry ${r.broken_at}. Something was changed.`}</span>`;
-      $('#audit-list').innerHTML = r.entries.map(e => `<li class="row-static"><div class="who"><b>${esc(e.actor)}: ${esc(e.action.replace(/-/g, ' '))}${e.subject ? `, ${esc(e.subject)}` : ''}</b><span>${esc(e.at)}${e.detail ? `. ${esc(e.detail)}` : ''}. From ${esc(e.ip)}.</span></div></li>`).join('');
+      $('#audit-list').innerHTML = r.entries.length ? r.entries.map(e => `<li class="row-static"><div class="who"><b>${esc(e.text)}</b><span>${esc(e.at)}${e.detail ? `. ${esc(e.detail)}` : ''}. From ${esc(e.ip || 'unknown')}.</span></div></li>`).join('')
+        : `<li class="row-static empty">${roles ? 'No roles have been given or ended yet.' : 'Nothing recorded yet.'}</li>`;
       openSheet('audit-scrim');
     } catch (e) { fail(e); }
-  });
+  }));
 
   /* ---------- Render the current tab ---------- */
   function render() {
@@ -1846,7 +1870,61 @@ body.signed-out .tabbar { display: none; }
     if (current === 'payments') renderPayments();
   }
 
-  const ROLE_NAMES = { admin: 'Prototype admin', president: 'President', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
+  /* ---------- Roles: club officers only (DESIGN.md D7) ---------- */
+  const ROLE_WHAT = {
+    president: 'Every screen. Gives and ends roles.',
+    vice_president: 'Every screen. Gives and ends roles.',
+    sc_member: 'Door check-in. More as the club adds screens for SC jobs.',
+    webmaster: 'Door check-in. Website tools as they are added.',
+    treasurer: 'Door, members, payments and sign-in links. Gives and ends roles.',
+    secretary: 'Door, welcome calls, members and sign-in links. Gives and ends roles.',
+    greeter: 'Door check-in: names and status only',
+    welcome_caller: 'Welcome calls only',
+    editor: 'Door check-in. Uploads to the newsletter archive when that is built.',
+  };
+  let roleFor = null, rolePick = '';
+  const loadRoles = async () => {
+    if (!ME || !ME.can.roles) return;
+    try {
+      const r = await api('sc/roles');
+      $('#role-holders').innerHTML = r.holders.map(h => `<li class="row-static role-row"><div class="who"><b>${esc(h.name)}</b><span>${esc(h.label)}, since ${esc(h.since)}</span></div>${h.mine || h.fixed ? '' : `<button class="btn btn-secondary" type="button" data-end="${h.id}" data-what="${esc(h.name)}'s ${esc(h.label)} role">End role</button>`}</li>`).join('');
+      $('#role-choice-give').innerHTML = r.roles.map(o => `<button type="button" class="seg-option" role="radio" aria-checked="false" data-give="${esc(o.key)}"><span class="dot"></span><span><b>${esc(o.label)}</b><span class="sub">${esc(ROLE_WHAT[o.key] || '')}</span></span></button>`).join('');
+    } catch (e) { fail(e); }
+  };
+  const closeGive = () => { roleFor = null; rolePick = ''; $('#role-give').hidden = true; $('#role-find').hidden = false; };
+  wireSearch($('#role-search'), $('#role-results'), p => {
+    roleFor = p; rolePick = '';
+    $('#role-for').innerHTML = `Which role for <b>${esc(p.name)}</b>?`;
+    $$('#role-choice-give [data-give]').forEach(b => b.setAttribute('aria-checked', 'false'));
+    $('#role-give-btn').disabled = true;
+    $('#role-give-btn').textContent = 'Give this role';
+    $('#role-find').hidden = true; $('#role-give').hidden = false;
+  }, 'No one by that name.');
+  $('#role-choice-give').addEventListener('click', e => {
+    const b = e.target.closest('[data-give]');
+    if (!b) return;
+    rolePick = b.dataset.give;
+    $$('#role-choice-give [data-give]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    $('#role-give-btn').disabled = false;
+    $('#role-give-btn').textContent = `Give ${roleFor.name.split(' ')[0]} the ${ROLE_NAMES[rolePick] || rolePick} role`;
+  });
+  $('#role-cancel').addEventListener('click', closeGive);
+  $('#role-give-btn').addEventListener('click', async () => {
+    if (!roleFor || !rolePick) return;
+    try {
+      await api('sc/role/grant', { person_id: roleFor.id, role: rolePick });
+      toast(`${roleFor.name} now has the ${ROLE_NAMES[rolePick] || rolePick} role.`);
+      closeGive(); loadRoles();
+    } catch (e) { fail(e); }
+  });
+  $('#role-holders').addEventListener('click', async e => {
+    const b = e.target.closest('[data-end]');
+    if (!b || !confirm(`End ${b.dataset.what} now? Their access ends straight away.`)) return;
+    try { await api('sc/role/end', { id: Number(b.dataset.end) }); toast('Role ended.'); loadRoles(); }
+    catch (e2) { fail(e2); }
+  });
+
+  const ROLE_NAMES = { admin: 'Prototype admin', president: 'President', vice_president: 'Vice President', sc_member: 'Steering Committee member', webmaster: 'Webmaster', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
   const boot = async () => {
     try { ME = await api('sc/me'); }
     catch (e) { if (e.status !== 401) toast(e.message); return showSignIn(); }
@@ -1862,6 +1940,9 @@ body.signed-out .tabbar { display: none; }
         : ME.mail.ok ? '<span class="badge ok"><span class="led"></span>Connected</span>'
         : '<span class="badge stop"><span class="led"></span>Club email is disconnected</span>';
     }
+    $('#roles-card').hidden = !ME.can.roles;
+    $('#audit-card').hidden = !ME.can.audit;
+    loadRoles();
     const admin = ME.roles.includes('admin');
     $('#role-card').hidden = !admin;
     $('#poc-card').hidden = !(ME.poc && admin);

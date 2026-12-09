@@ -68,11 +68,14 @@ class Role(models.Model):
     ROLES = [
         ("admin", "Prototype admin"),
         ("president", "President"),
+        ("vice_president", "Vice President"),
         ("treasurer", "Treasurer"),
         ("secretary", "Secretary"),
+        ("sc_member", "Steering Committee member"),
+        ("webmaster", "Webmaster"),
+        ("editor", "Newsletter editor"),
         ("greeter", "Greeter"),
         ("welcome_caller", "Welcome caller"),
-        ("editor", "Newsletter editor"),
     ]
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="roles")
     role = models.CharField(max_length=20, choices=ROLES)

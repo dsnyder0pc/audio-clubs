@@ -1,0 +1,86 @@
+/* The club's future public site (the Communications app), as a mock-up. Shared by every page
+   that tools/mock_site.py builds.
+   Same palette and type as the Members and SC apps: charcoal, brass, Newsreader and Source Sans 3.
+   Mobile-first; two columns only for the meeting and join cards on wide screens. */
+:root {
+  --bg: #121417; --card: #1A1D22; --line: #2F333A; --walnut: #2B1F17; --walnut-line: #4A3526;
+  --accent: #D4A359; --accent-soft: rgba(212,163,89,.14); --on-accent: #1A1206;
+  --text: #F3EFE8; --text-2: #C2BBB0; --red: #D9786C;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; overflow-anchor: none; }
+body { background: var(--bg); color: var(--text); font: 18px/1.55 "Source Sans 3", system-ui, sans-serif; }
+h1, h2, h3 { font-family: "Newsreader", Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(36px, 6vw, 56px); }
+h2 { font-size: clamp(28px, 4vw, 36px); }
+h3 { font-size: 24px; }
+p { margin: 0; }
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.mock { background: var(--walnut); border-bottom: 1px solid var(--walnut-line); color: var(--text-2); font-size: 16px; padding: 10px 0; }
+header > .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; padding-bottom: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-family: "Newsreader", Georgia, serif; font-size: 28px; font-weight: 600; }
+.brand img { width: 48px; height: 48px; border-radius: 50%; }
+nav { display: flex; gap: 4px 22px; flex-wrap: wrap; align-items: center; }
+nav a { color: var(--text); text-decoration: none; font-weight: 600; padding: 10px 0; }
+nav a:hover, nav a:focus-visible { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 24px; border-radius: 14px; font-weight: 700; font-size: 18px; text-decoration: none; }
+.btn-primary { background: linear-gradient(180deg, #E2B56E, #C9944A); color: var(--on-accent); }
+.btn-ghost { border: 1px solid var(--accent); color: var(--accent); }
+header .members { min-height: 48px; padding: 0 18px; flex: none; }
+nav a[aria-current="page"] { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; }
+/* Phones get a Menu button; wide screens show the links in a row. */
+details.menu { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+details.menu summary { list-style: none; cursor: pointer; font-weight: 700; padding: 14px 0; min-height: 54px; }
+details.menu summary::-webkit-details-marker { display: none; }
+details.menu summary .wrap { display: flex; align-items: center; gap: 10px; }
+details.menu summary .wrap::before { content: ""; width: 22px; height: 14px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
+details.menu nav { display: grid; gap: 0; padding-bottom: 12px; }
+details.menu nav a { padding: 12px 0; border-top: 1px solid var(--line); }
+nav.wide { display: none; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { details.menu { display: none; } nav.wide { display: flex; } }
+.title { margin-top: 32px; }
+.lede { color: var(--text-2); font-size: 20px; max-width: 52ch; margin-top: 12px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; margin-bottom: 20px; }
+.head a { font-weight: 700; padding: 8px 0; }
+section > h2 { margin-bottom: 20px; }
+.event .when { font-size: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+/* Covers of newsletters and reviews. Two across on phones; each opens the PDF. */
+.covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
+@media (min-width: 640px) { .covers { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+.cover { display: grid; gap: 6px; align-content: start; color: var(--text); text-decoration: none; }
+.cover img { width: 100%; height: auto; aspect-ratio: 480 / 621; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.cover .t { font-weight: 700; }
+.cover .s { color: var(--text-2); font-size: 16px; }
+.cover:hover .t, .cover:focus-visible .t { color: var(--accent); }
+.cover:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 10px; }
+.btn:focus-visible, nav a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hero { position: relative; margin-top: 8px; border-radius: 24px; overflow: hidden; border: 1px solid var(--line); }
+.hero img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+@media (min-width: 900px) { .hero img { aspect-ratio: auto; height: 42vh; min-height: 300px; } }
+.next { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; background: var(--walnut); border: 1px solid var(--walnut-line); border-radius: 16px; padding: 14px 20px; margin-bottom: 16px; }
+.next b { font-weight: 700; }
+.next a { font-weight: 700; padding: 8px 0; }
+.hero-text { padding: 28px 24px 32px; display: grid; gap: 16px; background: var(--card); }
+.hero-text p { color: var(--text-2); font-size: 20px; max-width: 46ch; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+section { padding: 48px 0 0; }
+.grid { display: grid; gap: 20px; }
+@media (min-width: 900px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: grid; gap: 12px; align-content: start; }
+.card.meeting { background: var(--walnut); border-color: var(--walnut-line); }
+.when { font-size: 22px; font-weight: 700; }
+.muted { color: var(--text-2); }
+.small { font-size: 16px; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+ul.plain li { display: grid; gap: 2px; }
+ul.plain b { font-weight: 700; }
+.roles { display: grid; gap: 0; }
+.roles div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.roles div:last-child { border-bottom: 0; }
+footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--text-2); font-size: 16px; }
+footer .wrap { display: grid; gap: 10px; }
+footer nav a { color: var(--text-2); font-weight: 400; }

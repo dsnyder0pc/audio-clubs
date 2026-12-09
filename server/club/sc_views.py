@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
-from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Setting, WelcomeCall
+from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
@@ -334,15 +334,88 @@ def send_link(request):
 
 # ---------- Audit log review ----------
 
+def _audit_text(e):
+    who, whom = (e.actor.name if e.actor else "Someone"), (e.subject.name if e.subject else "")
+    role = dict(Role.ROLES).get(e.detail, e.detail)
+    if e.action == "role-grant":
+        return f"{who} gave {whom} the {role} role", ""
+    if e.action == "role-end":
+        return f"{who} ended {whom}'s {role} role", ""
+    return f"{who}: {e.action.replace('-', ' ')}{', ' + whom if whom else ''}", e.detail
+
+
 @require_GET
-@needs("poc")
+@needs("audit")
 def audit_log(request):
     count, broken, _ = AuditEntry.verify_chain()
-    recent = AuditEntry.objects.select_related("actor", "subject").order_by("-id")[:60]
-    return ok({"count": count, "chain_ok": broken is None, "broken_at": broken,
-               "entries": [{"at": timezone.localtime(e.at).strftime("%b %d, %I:%M %p"), "actor": e.actor.name if e.actor else "",
-                            "action": e.action, "subject": e.subject.name if e.subject else "", "detail": e.detail,
-                            "ip": e.ip} for e in recent]})
+    qs = AuditEntry.objects.select_related("actor", "subject").order_by("-id")
+    roles_only = request.GET.get("only") == "roles"
+    if roles_only:
+        qs = qs.filter(action__in=["role-grant", "role-end"])
+    audit(request, "sc", "audit-view", detail="role changes" if roles_only else "everything")
+    entries = []
+    for e in qs[:100]:
+        text, detail = _audit_text(e)
+        entries.append({"at": timezone.localtime(e.at).strftime("%b %d, %I:%M %p"), "text": text,
+                        "detail": detail, "ip": e.ip})
+    return ok({"count": count, "chain_ok": broken is None, "broken_at": broken, "entries": entries})
+
+
+# ---------- Roles (club officers only, DESIGN.md D7) ----------
+
+# The prototype's admin role is granted only on the server (grant_role), never here.
+ASSIGNABLE = [(k, label) for k, label in Role.ROLES if k != "admin"]
+SELF_CHANGE = "Another officer has to change your own roles. That way no one can give themselves more access."
+
+
+def _active_roles():
+    today = rules.today()
+    return (Role.objects.filter(start__lte=today).filter(Q(end__isnull=True) | Q(end__gte=today))
+            .select_related("person").order_by("person__name", "role"))
+
+
+@require_GET
+@needs("roles")
+def roles(request):
+    labels = dict(Role.ROLES)
+    return ok({"roles": [{"key": k, "label": label} for k, label in ASSIGNABLE],
+               "holders": [{"id": r.pk, "person_id": r.person_id, "name": r.person.name, "role": r.role,
+                            "label": labels.get(r.role, r.role), "since": r.start.strftime("%b %-d, %Y"),
+                            "mine": r.person_id == request.person.pk, "fixed": r.role == "admin"}
+                           for r in _active_roles()]})
+
+
+@require_POST
+@needs("roles")
+def role_grant(request):
+    data = body(request)
+    role = data.get("role")
+    if not isinstance(role, str) or role not in dict(ASSIGNABLE):
+        return err("Please pick a role.")
+    p = Person.objects.filter(pk=as_id(data.get("person_id"))).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.pk == request.person.pk:
+        return err(SELF_CHANGE, 403)
+    if role not in p.roles_now():
+        Role.objects.create(person=p, role=role, start=rules.today())
+        audit(request, "sc", "role-grant", p, detail=role)
+    return ok({"name": p.name, "roles": p.roles_now()})
+
+
+@require_POST
+@needs("roles")
+def role_end(request):
+    r = _active_roles().filter(pk=as_id(body(request).get("id"))).first()
+    if not r or r.role == "admin":
+        return err("Not found.", 404)
+    if r.person_id == request.person.pk:
+        return err(SELF_CHANGE, 403)
+    # Access ends now, not at midnight: an active role is one whose end is today or later.
+    r.end = rules.today() - timedelta(days=1)
+    r.save(update_fields=["end"])
+    audit(request, "sc", "role-end", r.person, detail=r.role)
+    return ok({"name": r.person.name, "roles": r.person.roles_now()})
 
 
 # ---------- Proof-of-concept tools (POC=1 only) ----------

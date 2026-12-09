@@ -258,12 +258,12 @@ class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
-    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me",
+    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end",
              "profile", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id"]
 
     def setUp(self):
         super().setUp()
@@ -377,9 +377,82 @@ class CheckMyselfInTests(Base):
         self.assertTrue(CheckIn.objects.filter(person=caller, day=rules.today()).exists())
         self.assertTrue(self.post("/api/sc/checkin-me").json()["already"])
         self.assertIsNotNone(self.client.get("/api/sc/me").json()["checked_in_at"])
-        # still can't check in anyone else without the door role
-        self.assertEqual(self.post("/api/sc/checkin", {"person_id": self.bob.pk}).status_code, 403)
+        # every SC role works the door now (DESIGN.md D7), so a welcome caller checks others in too
+        self.assertEqual(self.post("/api/sc/checkin", {"person_id": self.bob.pk}).status_code, 200)
 
     def test_member_without_role_cannot(self):
         self.sign_in_as(self.bob)
         self.assertEqual(self.post("/api/sc/checkin-me").status_code, 403)
+
+
+class RoleAssignmentTests(Base):
+    """Only club officers assign roles, never their own (DESIGN.md D7)."""
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="secretary")
+        self.sign_in_as(self.linda)
+
+    def test_officer_gives_and_ends_a_role(self):
+        r = self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "greeter"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.bob.roles_now(), ["greeter"])
+        self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "greeter"})
+        self.assertEqual(Role.objects.filter(person=self.bob, role="greeter").count(), 1, "no duplicates")
+        holders = self.client.get("/api/sc/roles").json()["holders"]
+        rid = next(h["id"] for h in holders if h["person_id"] == self.bob.pk)
+        self.assertEqual(self.post("/api/sc/role/end", {"id": rid}).status_code, 200)
+        self.assertEqual(self.bob.roles_now(), [], "access ends at once, not at midnight")
+        self.assertEqual(AuditEntry.objects.filter(action__in=["role-grant", "role-end"]).count(), 2)
+
+    def test_vice_president_is_an_officer(self):
+        self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "vice_president"})
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.bob)
+        self.assertTrue(self.client.get("/api/sc/me").json()["can"]["roles"])
+
+    def test_no_one_changes_their_own_roles(self):
+        self.assertEqual(self.post("/api/sc/role/grant", {"person_id": self.linda.pk, "role": "president"}).status_code, 403)
+        mine = Role.objects.get(person=self.linda)
+        self.assertEqual(self.post("/api/sc/role/end", {"id": mine.pk}).status_code, 403)
+        self.assertEqual(self.linda.roles_now(), ["secretary"])
+
+    def test_admin_role_is_not_assignable_here(self):
+        self.assertEqual(self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "admin"}).status_code, 400)
+        admin = Role.objects.create(person=self.bob, role="admin")
+        self.assertEqual(self.post("/api/sc/role/end", {"id": admin.pk}).status_code, 404)
+
+    def test_non_officers_cannot(self):
+        greeter = Person.objects.exclude(pk__in=[self.linda.pk, self.bob.pk]).first()
+        Role.objects.create(person=greeter, role="greeter")
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(greeter)
+        self.assertEqual(self.client.get("/api/sc/roles").status_code, 403)
+        self.assertEqual(self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "president"}).status_code, 403)
+
+
+class SCJobsAndAuditTests(Base):
+    """Every SC job can work the door; officers read the audit log, role changes included."""
+    def test_every_sc_role_can_work_the_door(self):
+        for role in ["sc_member", "webmaster", "editor"]:
+            p = Person.objects.create(email=f"{role}@example.com", name=f"Test {role}")
+            Role.objects.create(person=p, role=role)
+            self.client.post("/api/auth/signout")
+            self.sign_in_as(p)
+            can = self.client.get("/api/sc/me").json()["can"]
+            self.assertTrue(can["door"], role)
+            self.assertFalse(can["roles"] or can["audit"] or can["members"], role)
+
+    def test_officers_see_who_gave_which_role(self):
+        paul = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=paul, role="treasurer")
+        self.sign_in_as(paul)
+        self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "webmaster"})
+        r = self.client.get("/api/sc/audit?only=roles").json()
+        self.assertEqual(r["entries"][0]["text"], f"{paul.name} gave {self.bob.name} the Webmaster role")
+        self.assertTrue(r["chain_ok"])
+        self.assertTrue(AuditEntry.objects.filter(action="audit-view").exists(), "reading the log is logged too")
+
+    def test_non_officers_cannot_read_the_log(self):
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get("/api/sc/audit").status_code, 403)

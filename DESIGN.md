@@ -77,7 +77,20 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 ## D6. Steering Committee members check themselves in
 
 - **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
-- **Decision:** anyone holding an SC role can check themselves in to a meeting with one tap, from the Door tab or from Settings. "We trust them." Checking in anyone else still needs a door role (greeter, officers).
+- **Decision:** anyone holding an SC role can check themselves in to a meeting with one tap, from the Door tab or from Settings. "We trust them." Since D7, every SC role can also check others in, so this matters most for anyone whose role is outside the SC.
 - **Why:** the greeter is busy checking everyone else in and is the person most likely to be missed, and welcome callers have no Door tab at all. Attendance reports should count the people running the meeting.
 - **Where it applies:** `checkin_me` in `server/club/sc_views.py` (`/api/sc/checkin-me`, any role in `SC_ROLES`, audited as `door-checkin-self`); `sc/me` and `sc/checkins` report the caller's own check-in time; `CheckMyselfInTests`.
 - **Related door rule:** when the camera restarts after a scan, the card just read is ignored for 5 seconds ("That card was just scanned. Show the next card."). After that, scanning it again shows when that person already checked in, which is fine.
+
+## D7. Only club officers assign roles, and never their own
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
+- **Decision:** the four officers (President, Vice President, Treasurer, Secretary) give and end SC roles from a Roles card in SC Settings. Anyone else, greeters and welcome callers included, cannot see it.
+  - No one can give themselves a role or end one of their own; another officer has to. This stops anyone from raising their own access, and it means the last officer can't remove themselves by mistake.
+  - Ending a role takes effect at once, not at midnight.
+  - Every grant and end is written to the audit log (`role-grant`, `role-end`), so the quarterly review sees them.
+  - The prototype's admin role can't be given or ended here; only the server's `grant_role` command does that.
+- **Any officer can give any SC role to any member.** The SC roles are President, Vice President, Treasurer, Secretary, Steering Committee member, Webmaster, Newsletter editor, Greeter and Welcome caller. Every SC role can work the door (all SC members can be greeters). Over time each SC job gets its own screens, for that job only: the webmaster and the newsletter editor use the SC app but can't assign roles.
+- **Officers watch the audit log.** A Settings card shows the four officers "Role changes" (who gave or ended which role for whom, and when) and the full log. Reading it is itself logged. The officers today are John, Paul and David; if one of them sees something odd there, they deal with it. That is the safeguard, rather than requiring two officers to approve.
+- **Why:** roles open other people's records, so handing them out belongs with the elected officers. Four people means someone is always available at a meeting or during the January handover.
+- **Where it applies:** `CAN["roles"]` and `OFFICERS` in `server/club/util.py`; `roles`, `role_grant` and `role_end` in `server/club/sc_views.py` (`/api/sc/roles`, `/api/sc/role/grant`, `/api/sc/role/end`); the Roles card in `sc/index.html`; `RoleAssignmentTests`. The Vice President role was added for this (migration `0002`) and sees every SC screen, like the President.
