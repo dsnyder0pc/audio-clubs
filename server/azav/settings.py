@@ -86,6 +86,14 @@ X_FRAME_OPTIONS = "DENY"
 DUES = env("DUES", "35.00")
 GRACE_DAYS = int(env("GRACE_DAYS", "60"))
 SOON_DAYS = int(env("SOON_DAYS", "60"))
+# How the public pages name the club's area when a member's city is too small to name.
+CLUB_REGION = env("CLUB_REGION", "the West Valley")
+# Drive times (DESIGN.md D13): our own routing engine, and how far counts as "near you".
+OSRM_URL = env("OSRM_URL", "http://127.0.0.1:5000")
+NEARBY_MINUTES = int(env("NEARBY_MINUTES", "30"))
+# How addresses become map points (club/geo.py): nominatim (OpenStreetMap), census (the US
+# Census Bureau, which refuses DigitalOcean servers) or off (tests).
+GEOCODER = env("GEOCODER", "nominatim")
 
 # Sign-in
 SELF_LINK_MINUTES = 30

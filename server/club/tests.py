@@ -19,7 +19,9 @@ def last_mail():
     return m, (code.group(1) or code.group(2)) if code else None, token.group(1) if token else None
 
 
-@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="pretend", POC=True)
+# Tests never reach the Census Bureau, and port 9 refuses at once, so drive times fall back to
+# straight-line estimates instead of needing the routing engine.
+@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="pretend", POC=True, GEOCODER="off", OSRM_URL="http://127.0.0.1:9")
 class Base(TestCase):
     def setUp(self):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
@@ -254,6 +256,132 @@ class AbuseLimitTests(Base):
             self.assertEqual(self.post("/api/auth/email", {"email": bad}).status_code, 400, bad)
 
 
+class NearbyTests(Base):
+    """Unnamed "a member in <city> enjoys ..." examples (DESIGN.md D13)."""
+
+    def names(self):
+        return [p.name for p in Person.objects.all()] + [w for p in Person.objects.all() for w in p.name.split() if len(w) > 3]
+
+    def test_visitors_get_cities_and_interests_never_names(self):
+        r = self.client.get("/api/nearby").json()
+        self.assertTrue(1 <= len(r["examples"]) <= 5)
+        text = json.dumps(r)
+        for n in self.names():
+            if n not in ("Park",):  # "Linda Park" vs "Litchfield Park"
+                self.assertNotIn(n, text)
+        for k in ("email", "phone", "line1", "zip", "name"):
+            self.assertNotIn(f'"{k}"', text)
+
+    def test_a_city_with_fewer_than_three_members_is_never_named(self):
+        cities = {e["city"] for e in self.client.get("/api/nearby").json()["examples"]}
+        self.assertTrue(cities <= {"Peoria", "Sun City West", "Glendale"}, cities)
+
+    def test_candidates_and_members_see_more_led_by_their_interests(self):
+        mike = Person.objects.get(email="mike.brandt@example.com")
+        self.assertEqual(rules.status(mike), "candidate")
+        self.sign_in_as(mike)
+        ex = self.client.get("/api/nearby").json()["examples"]
+        self.assertGreater(len(ex), 5)
+        self.assertTrue(set(mike.interests) & set(ex[0]["interests"]))
+
+    def test_odd_addresses_dont_break_it(self):
+        for odd in ["Peoria", [None], [{"city": 5}], [{"city": ["x"]}], {"city": "Peoria"}, []]:
+            Person.objects.filter(pk=self.bob.pk).update(addresses=odd)
+            self.assertEqual(self.client.get("/api/nearby").status_code, 200, odd)
+
+
+class DriveTimeTests(Base):
+    """Drive times from a member's Arizona home (DESIGN.md D13). Names only for approved members."""
+
+    def test_a_candidate_gets_counts_by_interest_never_names(self):
+        mike = Person.objects.get(email="mike.brandt@example.com")
+        self.sign_in_as(mike)
+        r = self.client.get("/api/nearby").json()
+        d = r["drive"]
+        self.assertEqual(d["minutes"], 30)
+        self.assertTrue(d["approx"], "no routing engine in tests, so straight-line estimates")
+        self.assertEqual(set(d["counts"]), set(mike.interests))
+        for v in d["counts"].values():
+            self.assertTrue(v == "few" or v == 0 or v >= 3, v)
+        self.assertEqual(self.client.get("/api/finder").status_code, 403)
+
+    def test_visitors_and_members_get_no_counts_block(self):
+        self.assertNotIn("drive", self.client.get("/api/nearby").json())
+
+    def test_an_approved_member_sees_names_drive_times_and_only_what_is_shared(self):
+        self.sign_in_as(self.bob)
+        before = AuditEntry.objects.filter(action="finder").count()
+        r = self.client.get("/api/finder").json()
+        self.assertTrue(r["members"])
+        text = json.dumps(r)
+        for leak in ("city", "line1", "zip", "home_lat", "lat", "Peoria", "Glendale", "Sun City", "Example Ave"):
+            self.assertNotIn(leak, text)
+        names = [m["name"] for m in r["members"]]
+        self.assertNotIn("Robert Hennessey", names, "not myself")
+        self.assertNotIn("Mike Brandt", names, "candidates aren't listed")
+        for m in r["members"]:
+            self.assertEqual(m["mins"] % 5, 0)
+            self.assertLessEqual(m["mins"], 30)
+        self.assertEqual([m["mins"] for m in r["members"]], sorted(m["mins"] for m in r["members"]))
+        by = {m["name"]: m for m in r["members"]}
+        if "Frank Delgado" in by:
+            self.assertNotIn("email", by["Frank Delgado"])
+        if "Walt Brenner" in by:
+            self.assertEqual(by["Walt Brenner"]["email"], "walt.brenner@example.com")
+        self.assertEqual(AuditEntry.objects.filter(action="finder").count(), before + 1)
+
+    def test_no_address_on_the_map_says_why(self):
+        Person.objects.filter(pk=self.bob.pk).update(home_lat=None, home_lon=None, addresses=[])
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get("/api/finder").json()["missing"], "no-address")
+
+    def test_a_lookup_happens_once_per_address(self):
+        from unittest import mock
+        from club import geo
+        with override_settings(GEOCODER="census"), mock.patch("club.geo.lookup", return_value=(33.6, -112.2)) as look:
+            p = Person.objects.create(name="Lu Lookup", email="lu@example.org",
+                                      addresses=[{"line1": "1 Main St", "city": "Peoria", "state": "AZ", "zip": "85345"}])
+            geo.refresh_home(p)
+            geo.refresh_home(p)
+            self.assertEqual(look.call_count, 1)
+            self.assertEqual((p.home_lat, p.home_lon), (33.6, -112.2))
+            p.addresses[0]["line1"] = "2 Main St"
+            geo.refresh_home(p)
+            self.assertEqual(look.call_count, 2)
+            look.side_effect = TimeoutError
+            p.addresses[0]["line1"] = "3 Main St"
+            geo.refresh_home(p)  # never raises; tries again next time
+            self.assertEqual(p.home_lat, 33.6)
+        with mock.patch("club.geo.lookup") as look:
+            p.addresses[0]["line1"] = "4 Main St"
+            geo.refresh_home(p)
+            look.assert_not_called()
+
+    def test_a_zip_or_town_match_is_not_good_enough(self):
+        from unittest import mock
+        from club import geo
+        a = {"line1": "1 Main St", "city": "Peoria", "state": "AZ", "zip": "85383"}
+        reply = lambda rank: mock.Mock(raise_for_status=lambda: None,
+                                       json=lambda: [{"lat": "33.7", "lon": "-112.3", "place_rank": rank}])
+        with override_settings(GEOCODER="nominatim"):
+            for rank, want in ((30, (33.7, -112.3)), (26, (33.7, -112.3)), (21, None), (16, None)):
+                with mock.patch("club.geo.requests.get", return_value=reply(rank)) as get:
+                    self.assertEqual(geo.lookup(a), want, rank)
+                    self.assertNotIn("@", get.call_args.kwargs["headers"]["User-Agent"])
+            with mock.patch("club.geo.requests.get", return_value=mock.Mock(raise_for_status=lambda: None, json=lambda: [])):
+                self.assertIsNone(geo.lookup(a))
+
+    def test_summer_address_is_not_the_arizona_home(self):
+        from club import geo
+        p = Person(addresses=[{"line1": "9 Lake Rd", "city": "Duluth", "state": "MN", "zip": "55803"},
+                              {"line1": "5 Sun Ave", "city": "Surprise", "state": "az", "zip": "85374"}])
+        self.assertEqual(geo.arizona_address(p)["city"], "Surprise")
+
+    def test_rounding(self):
+        from club import geo
+        self.assertEqual([geo.rounded(m) for m in (0, 1, 5, 5.1, 22, 29.9)], [5, 5, 5, 10, 25, 30])
+
+
 class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
@@ -264,6 +392,19 @@ class HostileInputTests(Base):
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
             "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname"]
+
+    def test_finder_needs_sign_in_and_is_read_only(self):
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.client.get("/api/finder").status_code, 401)
+        self.assertEqual(self.post("/api/finder", {}).status_code, 405)
+
+    def test_nearby_is_read_only_and_ignores_odd_queries(self):
+        self.assertEqual(self.post("/api/nearby", {"city": "x"}).status_code, 405)
+        self.client.post("/api/auth/signout")
+        for q in ["?limit=99999", "?city=<script>", "?me=1", "?" + "a=1&" * 500]:
+            r = self.client.get("/api/nearby" + q)
+            self.assertEqual(r.status_code, 200, q)
+            self.assertLessEqual(len(r.json()["examples"]), 5)
 
     def test_capture_needs_the_matching_order(self):
         from unittest import mock

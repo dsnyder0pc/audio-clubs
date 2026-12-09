@@ -150,3 +150,28 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Idea:** when a member types a mailing address on Join or My Profile, check it and offer a correction ("Did you mean 8742 W Calle Lejos, Peoria AZ 85383?"), never silently change it. The member's own text wins if they say so.
 - **Free options to check:** the USPS's address API (free with a USPS developer account; check its limits and terms) and the US Census Bureau's geocoder (free, no account; matches an address to a known street and returns coordinates). The Census one could also give the coordinates the nearby-member finder needs for drive times (A7), so one lookup would serve both.
 - **Rules:** an address goes only to that service, over HTTPS, and nothing is kept there. Note it on the privacy page. A lookup that fails or is slow never blocks joining.
+
+## D13. "Members near you": more at each step, never less
+
+- **Status:** decided (dsnyder, 2026-12-08), for SC feedback. Built, with drive times, on the test site. The named finder for members is still subject to the A7 vote.
+- **Principle:** each step toward membership shows more than the one before, never less. Paying dues or being approved must never take something away.
+- **What to protect:** a member's **name joined to where they live**. A name plus a town is easy to look up in public property records, and the SC proposal promised members a drive time, not a location. An unnamed line like "A member in Peoria enjoys Vinyl Collecting" is equally safe whoever reads it, so everyone sees it.
+
+  | Who | Sees |
+  | --- | --- |
+  | Visitor | Unnamed examples by city ("A member in Peoria enjoys ..."), up to 5, plus a count for the wider area (`CLUB_REGION`). |
+  | Candidate (paid, before the welcome call) | The same examples, up to 8, led by members who share their interests, plus how many approved members within 30 minutes of their Arizona home share each interest they picked. No names (A6). |
+  | Approved member | The same examples, plus the named finder: name, interests, a drive time rounded up to 5 minutes and whatever each member chose to share. Never a city: a city says little (parts of Peoria are over 30 minutes from each other) and gives away more than a drive time. |
+
+- **Rules:** a city is named only where 3 or more approved members live; others aren't shown at all. No name, street, ZIP or contact detail is ever in the examples. The choice is the same all day, so the page doesn't change on every visit. A possible later addition, for the SC: a "show my city" sharing choice, off by default like email and phone.
+- **Location of a visitor:** not guessed. IP location is often wrong at city level (phones on cellular data, snowbirds away), so the visitor examples cover the club's whole area rather than claiming "near you".
+- **Where it applies:** `nearby` in `server/club/member_views.py` (`/api/nearby`), `renderNearby` in `members/index.html`, `NearbyTests` and `HostileInputTests.test_nearby_is_read_only_and_ignores_odd_queries`. The sample members get made-up cities from `seed_demo`.
+- **How drive times work:**
+  1. When a member saves an Arizona address (joining, on My Profile, or an officer's edit), the server sends that address, and nothing else (no name, email or member number), to OpenStreetMap's free Nominatim service, which returns map coordinates. Only a match to the house or its street counts; a match only to the ZIP code or town is treated as "not found" and the member is asked to check the address. The US Census Bureau's geocoder was the first choice, but it refuses DigitalOcean servers. ZIP code centers were tried and rejected: the middle of 85383 is 18 minutes' drive from a real house in it.
+  2. The coordinates are stored on the member's record next to the address, with the same protection (database, encrypted backups). They are never sent to a browser or to anyone else.
+  3. Drive times are worked out on our own server by OSRM, a free routing engine, with the Arizona road map from OpenStreetMap (`ops/build-map.sh`, `ops/templates/osrm.service`). No outside service learns which members live near each other, or who looked.
+  4. Only rounded drive times ("Under 25 minutes away") and unnamed counts leave the server. Counts under 3 show as "a few".
+  5. If the routing engine is down, straight-line estimates stand in so the screens still work.
+- **What an outside service sees:** Nominatim sees one address per lookup, from our server, with no name attached; a lookup happens only when an address is new or changed. Its usage policy limits us to one lookup a second, which `geocode_members` respects. Google's Geocoding API was considered as a backup for addresses OpenStreetMap can't find; not used for now, because its terms limit how long its coordinates may be kept (30 days, as recalled; check before using) and every address would go to Google.
+- **Credit:** the Members tab says "Drive times use map data from OpenStreetMap contributors", as OpenStreetMap's license requires.
+- **Where it applies:** `server/club/geo.py`; `nearby` and `finder` in `server/club/member_views.py`; `geocode_members`; `DriveTimeTests`.

@@ -13,7 +13,8 @@ The rule: **everything a server needs is either in this repo or in the backup bu
 | `restore.sh` | the server | Loads a bundle into a site and checks every table and the audit log against the bundle's fingerprint. `--test` does a restore test into a throwaway database instead. Installed as `azavclub-restore`. |
 | `migrate.sh` | your computer | Runs a move in steps: `provision`, `rehearse`, `cutover`, `finish`, `rollback`. |
 | `verify.sh` | your computer | Checks a site from outside: certificate, pages, API, redirects, headers. `--ip` checks a new server before DNS points at it. |
-| `templates/` | | Nginx, uWSGI, systemd, MariaDB, backup timer and pending-payment timer files, with `@SITE@`-style placeholders. |
+| `build-map.sh` | your computer | Builds the Arizona drive-time map with OSRM's official container (needs podman and a few GB of memory, which the server lacks) and copies it to the server. Rebuild every few months for new roads. |
+| `templates/` | | Nginx, uWSGI, systemd, MariaDB, backup timer, pending-payment timer and drive-time (`osrm.service`) files, with `@SITE@`-style placeholders. |
 | `migrate.local.example` | | The settings `migrate.sh` reads. Copy it to `ops/NAME.local` (git ignores `*.local`). |
 
 The backend's own deploy script is `server/deploy.sh`; the pages deploy with `deploy.sh` at the top of the repo. `migrate.sh` calls both.
@@ -32,8 +33,9 @@ One server can hold several sites (for example `staging` and `prod`). For a site
 | Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
 | Maintenance switch | `/var/lib/azavclub/SITE.maintenance`: while it exists, the API answers "moving to a new server, try again in a few minutes" |
 | Nightly backups | `/var/backups/azavclub/` (encrypted, last 14 kept) |
+| Drive times | `/srv/azavclub-map` (the Arizona map, about 1.2 GB, shared by every site; not in backups, since `build-map.sh` remakes it) and `azavclub-osrm.service` (OSRM in a podman container, listening on `127.0.0.1:5000` only). Without it, drive times fall back to straight-line estimates. |
 
-The proof of concept on the blog server predates this layout (`/srv/azavclub/app`, `/srv/azavclub/venv`, `/etc/azavclub/poc.env`, pages in the owner's home folder). `backup.sh` takes `--env`, `--app` and `--venv` for that reason. The new servers use the standard layout.
+The proof of concept on the blog server predates this layout (`/srv/azavclub/app`, `/srv/azavclub/venv`, `/etc/azavclub/poc.env`, pages and the drive-time map in the owner's home folder). `backup.sh` takes `--env`, `--app` and `--venv` for that reason. The new servers use the standard layout.
 
 ## Decide before the first move
 
@@ -75,6 +77,16 @@ ops/migrate.sh ops/from-blog.local provision
 ```
 
 It ends without a certificate, since DNS still points at the old server; the cutover copies the certificate over.
+
+Then give it the drive-time map, and run the provisioning again so it starts the routing engine:
+
+```sh
+ssh NEWHOST 'sudo install -d -o $USER /srv/azavclub-map'
+MAP_DEST=NEWHOST:/srv/azavclub-map ops/build-map.sh
+ssh NEWHOST 'sudo /path/to/ops/provision.sh --site SITE --domain DOMAIN --configs-only'
+```
+
+After the data moves, run `python manage.py geocode_members` once on the new server, in case any address lookups were missed.
 
 ### 4. Rehearse
 
@@ -209,9 +221,15 @@ ssh blog "sudo $D/backup.sh --env /etc/azavclub/poc.env --app /srv/azavclub/app 
 Then, on the blog server, remove each piece that was added:
 
 ```sh
-# The app service
-sudo systemctl disable --now azavclub-poc
-sudo rm -f /etc/systemd/system/azavclub-poc.service && sudo systemctl daemon-reload
+# The app service and the pending-payment timer
+sudo systemctl disable --now azavclub-poc azavclub-pending-poc.timer
+sudo rm -f /etc/systemd/system/azavclub-poc.service /etc/systemd/system/azavclub-pending-poc.{service,timer}
+
+# Drive times: the routing engine, its container image and the map (podman itself stays installed)
+sudo systemctl disable --now azavclub-osrm
+sudo rm -f /etc/systemd/system/azavclub-osrm.service && sudo systemctl daemon-reload
+sudo podman rmi ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e
+rm -rf ~/www/ts/azavclub-map
 
 # Nginx: the site, its rate limit, and the backups of the site file
 sudo rm -f /etc/nginx/sites-enabled/azavclub /etc/nginx/sites-available/azavclub \

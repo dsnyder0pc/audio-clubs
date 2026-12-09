@@ -25,6 +25,8 @@ urlpatterns = [
     path("pay/pretend/<str:checkout_id>", m.pay_pretend),
     path("profile", m.profile_save),
     path("interest-counts", m.interest_counts),
+    path("nearby", m.nearby),
+    path("finder", m.finder),
 
     path("sc/me", s.sc_me),
     path("sc/checkin", s.checkin),

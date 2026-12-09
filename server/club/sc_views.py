@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import mail, paypal, rules
+from . import geo, mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import _clean_addresses
 from .models import AuditEntry, Checkout, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
@@ -401,6 +401,7 @@ def person_edit(request, pk):
             notes.append(label)
     if notes:
         p.save()
+        geo.refresh_home(p)
         audit(request, "sc", "member-edit", p, detail="; ".join(notes)[:200])
     return ok({"person": full(p), "changed": len(notes)})
 

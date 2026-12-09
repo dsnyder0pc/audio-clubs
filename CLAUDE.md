@@ -84,7 +84,8 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - Bank payments: PayPal holds a payment from a bank account (an eCheck) for 3 to 5 business days. The checkout is then pending: the member sees "your payment is on its way" and gets an email, joining or renewing again is refused, and the SC Payments tab lists it. `check_pending_payments` (a systemd timer, four times a day) finishes it when it clears, dated the day the member paid, or emails the member if it fails.
   - Emails are written once with `mail.Letter` and sent as plain text plus HTML in the app's look (multipart/alternative).
   - Membership rules (anniversary terms, 60-day grace, A6 candidates, door decisions) live in `server/club/rules.py`.
-  - `POC=1` turns on the test tools. Management commands: `seed_demo`, `check_pending_payments`, `grant_role` (the server-side way to give a role, and the only way to give admin), `signin_link` (a one-time code and link without email) and `data_check` (row counts and the audit chain, used by restore tests).
+  - Drive times (`DESIGN.md` D13): `server/club/geo.py` turns a member's Arizona address into map coordinates with OpenStreetMap's Nominatim (address only, no name) and asks our own OSRM routing engine for drive times. OSRM runs in its official container (`ops/templates/osrm.service`, podman) with the Arizona map built by `ops/build-map.sh` on a machine with a few GB of memory. Coordinates never leave the server; only rounded drive times and counts do.
+  - `POC=1` turns on the test tools. Management commands: `seed_demo`, `check_pending_payments`, `grant_role` (the server-side way to give a role, and the only way to give admin), `signin_link` (a one-time code and link without email), `geocode_members` (look up map points for new or changed addresses) and `data_check` (row counts and the audit chain, used by restore tests).
   - Tests: `cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club`. Add a test with any change to sign-in, payments or the door.
 - **Security:** see `DESIGN.md` D4. Treat every request as hostile, and add a `HostileInputTests` case for any new endpoint.
 - **Installing:** each app has a web app manifest (`manifest.webmanifest` at `/` and `sc/manifest.webmanifest` at `/sc/`), so Chrome offers "Install app" and it opens full screen. Nginx serves `.webmanifest` as `application/manifest+json`.
@@ -94,8 +95,9 @@ A working proof of concept with a real backend, built to show the Steering Commi
 - The sample members are fictional, with `@example.com` addresses. The earlier claude.ai artifact copy now shows only a "moved" notice pointing to the test site.
 
 ### Privacy rules the screens must follow (agreed with the Steering Committee draft)
-- **Visitors (public Join page):** no names at all. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. Name a city only if 3 or more members live there; otherwise use a region.
-- **Candidates (paid, awaiting the welcome call):** unnamed counts by interest only. Their 12 months start on approval, not payment.
+- **More at each step, never less** (`DESIGN.md` D13). Unnamed examples by city ("A member in Sun City West enjoys ...") are shown to everyone, from `/api/nearby`. Name a city only if 3 or more members live there. Never show a member's name next to a city.
+- **Visitors (public Join page):** no names at all. Up to five unnamed examples by city, plus a count for the wider area.
+- **Candidates (paid, awaiting the welcome call):** no names. The city examples (led by their interests), counts by interest and, once the drive-time map exists, drive times from their address. Their 12 months start on approval, not payment.
 - **Approved members:** name, picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city.
 - **Club card QR:** holds an opaque token only, never a name, number or address. Scanning another member's card shows what that member already shares; the scanner's notes are private to them.
 

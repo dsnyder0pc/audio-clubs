@@ -1,11 +1,13 @@
 """Fictional sample members for the proof of concept, dated relative to today
 so the statuses (current, due, grace, lapsed...) always look right.
 Every sample address ends in @example.com. Real people are never seeded."""
+import hashlib
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from club import geo
 from club.models import CheckIn, Person, WelcomeCall
 
 D = lambda n: timezone.localdate() + timedelta(days=n)
@@ -33,6 +35,56 @@ CANDIDATES = [
 ]
 
 
+# Made-up West Valley cities, so the public "members near you" examples have something to show.
+# Peoria, Sun City West and Glendale have 3 or more members, so they can be named; the rest can't.
+CITIES = {
+    "Robert Hennessey": "Peoria", "Gary Morales": "Sun City West", "Walt Brenner": "Glendale",
+    "Denise Rowan": "Glendale", "Frank Delgado": "Peoria", "Ray Lindqvist": "Sun City West",
+    "Arturo Villalobos": "Surprise", "Pat and Lynn Okafor": "Litchfield Park", "Linda Park": "Peoria",
+    "Hal Simmons": "Sun City West", "Marjorie Tate": "Glendale", "Doug Pruitt": "Surprise",
+    "Ed Kowalski": "Goodyear", "Steve Ng": "Peoria",
+    "Tom Reyes": "Avondale", "Sandra Liu": "Peoria", "Mike Brandt": "Glendale",
+}
+ZIPS = {"Peoria": "85383", "Sun City West": "85375", "Glendale": "85308", "Surprise": "85374",
+        "Litchfield Park": "85340", "Goodyear": "85395", "Avondale": "85323"}
+
+
+# Rough middles of those cities, so sample members get drive times without a lookup (their
+# street addresses are made up and wouldn't match).
+CENTERS = {"Peoria": (33.640, -112.260), "Sun City West": (33.665, -112.355), "Glendale": (33.640, -112.190),
+           "Surprise": (33.630, -112.375), "Litchfield Park": (33.495, -112.360), "Goodyear": (33.445, -112.390),
+           "Avondale": (33.440, -112.320)}
+# What some sample members chose to share with other members.
+SHARES = {
+    "Walt Brenner": {"email": True, "avail": True, "days": ["Weekends"], "times": ["Afternoons"], "busy": "Sunday mornings"},
+    "Gary Morales": {"email": True, "avail": True, "days": ["Weekdays"], "times": ["Afternoons"]},
+    "Denise Rowan": {"phone": True},
+    "Arturo Villalobos": {"email": True, "phone": True, "avail": True, "days": ["Weekdays"], "times": ["Evenings"]},
+    "Pat and Lynn Okafor": {"email": True},
+}
+
+
+def sample_point(name):
+    """A made-up point within a couple of miles of the member's city middle, the same every time."""
+    h = hashlib.sha256(name.encode()).digest()
+    lat, lon = CENTERS[CITIES[name]]
+    return lat + (h[0] / 255 - 0.5) * 0.04, lon + (h[1] / 255 - 0.5) * 0.04
+
+
+def place(p, name, i):
+    """Give a sample member a made-up address and map point, unless they already have one."""
+    p.addresses = p.addresses or sample_address(name, i)
+    if p.home_lat is None:
+        p.home_lat, p.home_lon = sample_point(name)
+        a = geo.arizona_address(p)
+        p.home_key = geo._key(a) if a else ""
+
+
+def sample_address(name, i):
+    city = CITIES[name]
+    return [{"line1": f"{1200 + i * 137} W Example Ave", "line2": "", "city": city, "state": "AZ", "zip": ZIPS[city]}]
+
+
 def email_for(name):
     words = name.lower().replace(" and ", " ").split()
     return f"{words[0]}.{words[-1]}@example.com"
@@ -43,8 +95,11 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         today = timezone.localdate()
-        for name, nick, days, since, interests, extra in SAMPLE:
+        for i, (name, nick, days, since, interests, extra) in enumerate(SAMPLE):
             p, _ = Person.objects.get_or_create(email=email_for(name), defaults={"name": name})
+            place(p, name, i)
+            if name in SHARES and not p.sharing:
+                p.sharing = {"email": False, "phone": False, "avail": False, "days": [], "times": [], "busy": "", **SHARES[name]}
             p.name, p.nickname, p.member_since, p.interests = name, nick, since, interests
             p.phone = extra.get("phone", "")
             p.lifetime = bool(extra.get("lifetime"))
@@ -53,8 +108,9 @@ class Command(BaseCommand):
                 p.term_end = D(days)
                 p.term_start = p.term_end.replace(year=p.term_end.year - 1)
             p.save()
-        for name, paid_days, interests, phone in CANDIDATES:
+        for i, (name, paid_days, interests, phone) in enumerate(CANDIDATES):
             p, _ = Person.objects.get_or_create(email=email_for(name), defaults={"name": name})
+            place(p, name, 20 + i)
             p.name, p.interests, p.phone, p.awaiting_welcome = name, interests, phone, True
             p.term_start = p.term_end = None
             p.paid_on = timezone.now() + timedelta(days=paid_days)

@@ -19,6 +19,8 @@
 #   /srv/azavclub/SITE/{app,venv,www,media}
 #   database azavclub_SITE, user azavclub_SITE@localhost
 #   systemd: azavclub-SITE.service, azavclub-backup-SITE.timer
+#   /srv/azavclub-map                 drive-time map, shared by every site (ops/build-map.sh);
+#                                     azavclub-osrm.service runs once it's there. MAP_DIR overrides.
 set -euo pipefail
 
 SITE='' DOMAIN='' EMAIL='' NOINDEX=1 CONFIGS_ONLY=''
@@ -85,6 +87,19 @@ configs() {
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
   systemctl daemon-reload
   systemctl enable --now -q azavclub-pending-$SITE.timer
+  # Drive times: one routing engine per server, once the map has been copied in (DESIGN.md D13).
+  local map=${MAP_DIR:-/srv/azavclub-map}
+  local image=ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e  # as ops/build-map.sh
+  if [[ -f $map/arizona.osrm.fileIndex ]]; then
+    local tmp_o; tmp_o=$(mktemp)
+    sed -e "s|@MAP_DIR@|$map|g" -e "s|@OSRM_IMAGE@|$image|g" "$HERE/templates/osrm.service" >"$tmp_o"
+    if [[ $(render "$tmp_o" /etc/systemd/system/azavclub-osrm.service 644 root:root) ]]; then
+      systemctl daemon-reload; systemctl enable -q azavclub-osrm; systemctl restart azavclub-osrm
+    fi
+    rm -f "$tmp_o"
+  else
+    echo "No drive-time map in $map yet: build it with ops/build-map.sh. Until then, drive times are estimates."
+  fi
   if [[ -f /etc/azavclub/backup-recipient.asc ]]; then
     systemctl enable --now -q azavclub-backup-$SITE.timer
   else
@@ -103,7 +118,7 @@ say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q nginx mariadb-server uwsgi uwsgi-plugin-python3 python3-venv python3-dev \
-  libmariadb-dev pkg-config build-essential certbot ufw unattended-upgrades rsync gnupg curl
+  libmariadb-dev pkg-config build-essential certbot ufw unattended-upgrades rsync gnupg curl podman
 
 say "Automatic security updates"
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'

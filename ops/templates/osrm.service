@@ -1,0 +1,21 @@
+# Drive times for "Members near you" (DESIGN.md D13): the OSRM routing engine with the Arizona
+# road map, in OSRM's official container. One engine serves every site on the server.
+# It uses the host's network but listens only on 127.0.0.1, so podman never touches the firewall.
+# --mmap reads the map from disk instead of holding it in memory. The map is built elsewhere by
+# ops/build-map.sh and copied to @MAP_DIR@. The image is pinned by digest; change both together.
+[Unit]
+Description=AZAVClub drive times (OSRM, Arizona map)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStartPre=-/usr/bin/podman rm -f azavclub-osrm
+ExecStart=/usr/bin/podman run --rm --name azavclub-osrm --network host --read-only --memory 400m \
+  -v @MAP_DIR@:/data:ro @OSRM_IMAGE@ \
+  osrm-routed --algorithm mld --mmap --ip 127.0.0.1 --port 5000 --max-table-size 2000 /data/arizona.osrm
+ExecStop=/usr/bin/podman stop -t 10 azavclub-osrm
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

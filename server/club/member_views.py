@@ -1,5 +1,6 @@
 """Members app: join, renew and pay, and my own profile."""
 import logging
+import random
 from decimal import Decimal
 import re
 from datetime import timedelta
@@ -10,10 +11,10 @@ from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import mail, paypal, rules
+from . import geo, mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, link_url, norm_email, person_json, signin_email
 from .models import Checkout, Payment, Person
-from .util import body, err, ok, sign_in, signed_in
+from .util import audit, body, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
 INTERESTS = {'DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming',
@@ -164,6 +165,7 @@ def complete(checkout, method, order_id="", capture_id=""):
                                paypal_order_id=order_id, paypal_capture_id=capture_id, term_end_after=p.term_end)
         c.completed, c.result_person = now, p
         c.save(update_fields=["completed", "result_person"])
+    geo.refresh_home(p)
     _receipt(c, p)
     return p, True
 
@@ -339,7 +341,130 @@ def profile_save(request):
         p.save()
     except IntegrityError:
         return err("Another member already uses that email address.", 409, field="email")
+    geo.refresh_home(p)
     return ok({"person": person_json(p)})
+
+
+APPROVED = ("current", "soon", "grace", "lifetime")
+
+
+def _city(p):
+    """A member's home city, tidied ("sun city  west" is "Sun City West"); "" if unknown."""
+    a = p.addresses[0] if isinstance(p.addresses, list) and p.addresses else None
+    city = a.get("city") if isinstance(a, dict) else None
+    return " ".join(city.split()).title() if isinstance(city, str) else ""
+
+
+@require_GET
+def nearby(request):
+    """Unnamed examples of what members enjoy, by city, for everyone: visitors, candidates and
+    members (DESIGN.md D13). Never a name, street or contact, and never a name joined to a city.
+    A city is named only where 3 or more approved members live. Signed-in people see more
+    examples, led by members who share their interests. The pick is the same all day, so the
+    page doesn't change on every visit."""
+    me = current_person(request)
+    members = [p for p in Person.objects.all() if rules.status(p) in APPROVED]
+    per_city = {}
+    for p in members:
+        per_city[_city(p)] = per_city.get(_city(p), 0) + 1
+    mine = set(me.interests) if me else set()
+    pool = [p for p in members if p != me and _city(p) and per_city[_city(p)] >= 3 and p.interests]
+    random.Random(rules.today().isoformat()).shuffle(pool)
+    # Members who share my interests first, then spread across cities (round-robin).
+    pool.sort(key=lambda p: not (mine & set(p.interests)))
+    by_city, order = {}, []
+    for p in pool:
+        by_city.setdefault(_city(p), []).append(p)
+    while any(by_city.values()):
+        for city in list(by_city):
+            if by_city[city]:
+                order.append(by_city[city].pop(0))
+    if mine:
+        order.sort(key=lambda p: not (mine & set(p.interests)))  # stable: keeps the spread
+    examples = []
+    for p in order[:8 if me else 5]:
+        picked = sorted(p.interests, key=lambda i: (i not in mine, p.interests.index(i)))[:2]
+        examples.append({"city": _city(p), "interests": picked})
+    out = {"examples": examples, "total": len(members), "region": settings.CLUB_REGION}
+    if me and rules.status(me) == "candidate":
+        out["drive"] = _drive_counts(me, members)
+    return ok(out)
+
+
+def _drive_times(me, people):
+    """[(person, rounded minutes)] for those within NEARBY_MINUTES of my Arizona home, nearest
+    first, and whether the times are straight-line estimates. None if I have no map point."""
+    if me.home_lat is None:
+        return None, False
+    there = [p for p in people if p.pk != me.pk and p.home_lat is not None]
+    mins, approx = geo.drive_minutes((me.home_lat, me.home_lon), [(p.home_lat, p.home_lon) for p in there])
+    near = sorted(((p, geo.rounded(m)) for p, m in zip(there, mins) if m is not None and m <= settings.NEARBY_MINUTES),
+                  key=lambda x: x[1])
+    return near, approx
+
+
+def _no_drive_reason(me):
+    return "no-address" if not geo.arizona_address(me) else "not-found"
+
+
+def _drive_counts(me, members):
+    """For a candidate: how many approved members within the drive limit share each interest.
+    Counts only; under 3 shows as "few"."""
+    near, approx = _drive_times(me, members)
+    if near is None:
+        return {"missing": _no_drive_reason(me)}
+    counts = {i: sum(1 for p, _ in near if i in p.interests) for i in me.interests}
+    return {"minutes": settings.NEARBY_MINUTES, "approx": approx, "total": len(near),
+            "counts": {k: (v if v >= 3 or v == 0 else "few") for k, v in counts.items()}}
+
+
+def _away_note(p):
+    """"Away until October" for a snowbird who is away now, from their second address's season."""
+    a = p.addresses[1] if isinstance(p.addresses, list) and len(p.addresses) > 1 else None
+    season = a.get("season") if isinstance(a, dict) else ""
+    month = rules.today().month
+    if season == "Summer Away" and 5 <= month <= 9:
+        return "Away until October"
+    if season == "Winter Away" and (month >= 10 or month <= 4):
+        return "Away until May"
+    return ""
+
+
+def _avail(p):
+    s = p.sharing if isinstance(p.sharing, dict) else {}
+    parts = [", ".join(s.get("days") or []), ", ".join(s.get("times") or []).lower()]
+    text = ", ".join(x for x in parts if x)
+    if s.get("busy"):
+        text += (". " if text else "") + f"Busy {s['busy']}"
+    return text
+
+
+@require_GET
+@signed_in
+def finder(request):
+    """Members near me, by name, for approved members only (A6, DESIGN.md D13): name, picked
+    interests, a drive time rounded up to 5 minutes, and only what each member chose to share.
+    Never a city or an address. Every look is recorded in the audit log."""
+    me = request.person
+    if rules.status(me) not in APPROVED:
+        return err("You'll see members' names after your welcome call.", 403)
+    members = [p for p in Person.objects.all() if rules.status(p) in APPROVED]
+    near, approx = _drive_times(me, members)
+    if near is None:
+        return ok({"missing": _no_drive_reason(me), "members": []})
+    out = []
+    for p, mins in near:
+        share = p.sharing if isinstance(p.sharing, dict) else {}
+        m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p)}
+        if share.get("email"):
+            m["email"] = p.email
+        if share.get("phone") and p.phone:
+            m["phone"] = p.phone
+        if share.get("avail") and _avail(p):
+            m["avail"] = _avail(p)
+        out.append(m)
+    audit(request, "members", "finder", detail=f"{len(out)} members within {settings.NEARBY_MINUTES} minutes")
+    return ok({"members": out, "minutes": settings.NEARBY_MINUTES, "approx": approx})
 
 
 @require_GET

@@ -1,0 +1,109 @@
+"""Drive times for "Members near you" (DESIGN.md D13).
+
+A member's Arizona address becomes map coordinates once, through OpenStreetMap's free Nominatim
+service (the US Census Bureau's geocoder refuses DigitalOcean servers), and the coordinates stay on our server: they are never sent to a browser, and only
+rounded drive times ever leave it. Drive times come from our own OSRM routing engine
+(ops/templates/osrm.service). If that is down, a straight-line estimate stands in, marked as
+approximate, so the screens still work.
+"""
+import hashlib
+import logging
+import math
+
+import requests
+from django.conf import settings
+
+log = logging.getLogger(__name__)
+CENSUS = "https://geocoding.geo.census.gov/geocoder/locations/address"
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+# Nominatim's usage policy asks for a name that identifies the app (no contact details sent).
+AGENT = "AZAVClub-members-app/1.0"
+
+
+def arizona_address(p):
+    """The member's Arizona home: the first address in Arizona (or with no state given)."""
+    for a in p.addresses if isinstance(p.addresses, list) else []:
+        if isinstance(a, dict) and str(a.get("state", "")).strip().upper() in ("AZ", "ARIZONA", "") \
+                and (a.get("line1") or a.get("zip")):
+            return a
+    return None
+
+
+def _key(a):
+    parts = [str(a.get(k, "")).strip().lower() for k in ("line1", "city", "state", "zip")]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+
+
+def lookup(a):
+    """(lat, lon) for an address, or None if it can't be matched to a house or at least its street.
+    A match only to the ZIP code or town is refused: in a big ZIP like 85383 its middle can be
+    18 minutes' drive from the house."""
+    if settings.GEOCODER == "nominatim":
+        r = requests.get(NOMINATIM, timeout=6, headers={"User-Agent": AGENT}, params={
+            "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
+            "postalcode": a.get("zip", ""), "countrycodes": "us", "format": "jsonv2", "limit": 1})
+        r.raise_for_status()
+        hits = r.json()
+        if not hits or int(hits[0].get("place_rank", 0)) < 26:  # 26 = a street, 30 = a house
+            return None
+        return float(hits[0]["lat"]), float(hits[0]["lon"])
+    r = requests.get(CENSUS, timeout=6, params={
+        "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
+        "zip": a.get("zip", ""), "benchmark": "Public_AR_Current", "format": "json"})
+    r.raise_for_status()
+    matches = r.json().get("result", {}).get("addressMatches") or []
+    if not matches:
+        return None
+    c = matches[0]["coordinates"]
+    return float(c["y"]), float(c["x"])
+
+
+def refresh_home(p, save=True):
+    """Look up the member's Arizona home again if it changed. Never raises: a failed lookup
+    leaves the member without a drive time until the next try (geocode_members)."""
+    if settings.GEOCODER == "off":
+        return
+    a = arizona_address(p)
+    key = _key(a) if a else ""
+    if key == p.home_key:  # same address as last time: matched, or known not to match
+        return
+    try:
+        found = lookup(a) if a else None
+    except Exception as e:  # network, timeout or a changed reply: try again later
+        log.warning("address lookup failed for person %s: %s", p.pk, e.__class__.__name__)
+        return
+    p.home_lat, p.home_lon = found if found else (None, None)
+    p.home_key = key
+    if save:
+        p.save(update_fields=["home_lat", "home_lon", "home_key"])
+
+
+def _straight_minutes(a, b):
+    """A rough drive time from the straight-line distance: roads wind about 1.35 times the
+    straight line, at about 50 km/h door to door across the Valley."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    km = 2 * 6371 * math.asin(math.sqrt(h))
+    return km * 1.35 / 50 * 60
+
+
+def drive_minutes(origin, dests):
+    """Minutes from origin to each of dests (lists of (lat, lon)), and whether they're estimates.
+    A destination OSRM can't reach comes back as None."""
+    if not dests:
+        return [], False
+    coords = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in [origin, *dests])
+    try:
+        r = requests.get(f"{settings.OSRM_URL}/table/v1/driving/{coords}", timeout=4,
+                         params={"sources": "0", "annotations": "duration"})
+        r.raise_for_status()
+        row = r.json()["durations"][0][1:]
+        return [None if s is None else s / 60 for s in row], False
+    except Exception as e:
+        log.warning("routing engine unavailable (%s); using straight-line estimates", e.__class__.__name__)
+        return [_straight_minutes(origin, d) for d in dests], True
+
+
+def rounded(minutes):
+    """Rounded up to the next 5 minutes, never less than 5: "Under 25 minutes away"."""
+    return max(5, math.ceil(minutes / 5) * 5)
