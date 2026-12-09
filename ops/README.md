@@ -1,6 +1,6 @@
 # Running and moving the servers
 
-Scripts and a runbook for setting up an AZAVClub server, backing it up, and moving a site from one server to another. The first move takes the proof of concept from a borrowed server to its own droplet. The second takes it to a DigitalOcean account the club owns. The same steps cover both, and later moves too.
+Scripts and a runbook for setting up an AZAVClub server, backing it up, and moving a site from one server to another. The plan (revised 2026-12-09) is one move, straight from the borrowed blog server to a droplet in the club's own DigitalOcean account, with no interim droplet in between. See "The plan" below. The same steps cover later moves too.
 
 The rule: **everything a server needs is either in this repo or in the backup bundle.** A new server is built from the scripts, then filled from a bundle. Nothing is copied by hand, so a move is something you can rehearse.
 
@@ -39,15 +39,31 @@ The proof of concept on the blog server predates this layout (`/srv/azavclub/app
 
 ## Decide before the first move
 
-- **The domain.** Fingerprint and face sign-ins are tied to the domain (the `RP_ID` setting). Moving to a new server under the **same** domain keeps them. Changing the domain ends them; everyone signs in by email once and sets them up again. That's tolerable for the proof of concept and not for real members, so settle production's `RP_ID` (`azavclub.com`, per CLAUDE.md) before anyone enrolls.
+- **The subdomain.** Until the April cutover, the apps run on a subdomain of azavclub.com (`DESIGN.md` D5), for example `members.azavclub.com`. Production and staging each need one (staging could be `staging.azavclub.com`). Not chosen yet.
+- **The domain and `RP_ID`.** Fingerprint and face sign-ins are tied to the `RP_ID` setting. Moving to a new server under the same domain keeps them; changing it ends them, and everyone signs in by email once and sets them up again. That's fine for testers and not for real members:
+  - **Production's `RP_ID` is `azavclub.com`,** not its subdomain (CLAUDE.md), so members' sign-ins survive the April move to azavclub.com itself. `provision.sh` writes `RP_ID=DOMAIN`, so change it before anyone uses production.
+  - **Staging keeps its own subdomain** as `RP_ID` (the default). If both used `azavclub.com`, a tester's phone would offer a staging sign-in on production, where it fails.
 - **A Reserved IP.** In DigitalOcean, assign a Reserved IP to the droplet and point DNS at that. A later droplet swap within the same account then needs no DNS change: move the Reserved IP instead. (Reserved IPs can't move between accounts, so the move to the club's account still changes DNS once.)
 - **Lower the DNS TTL** to 300 seconds a day before a cutover, so the switch takes minutes, not hours.
 
-## Move 1: from the blog server to a new droplet
+## The plan (revised 2026-12-09)
+
+An interim droplet in the owner's account was considered and dropped: a rehearsal on the club's droplet tests the scripts just as well, and staging lives there anyway. So:
+
+1. **The club creates its DigitalOcean team** (see "The club's droplet" below). This gates everything else; aim for about Dec 20 so production is ready by Dec 31.
+2. **One droplet in the club's account holds two sites:**
+   - **staging**: the proof of concept moved from the blog server with its data (fictional members, testers, the PayPal sandbox, `POC=1`), on its new azavclub.com subdomain. This is where development and SC trials happen from now on.
+   - **prod**: built fresh and empty. Real members join and renew there. It never receives the proof of concept's data.
+3. **The blog server's copy** forwards to staging for two weeks, then is retired.
+4. **April 2027:** the apps move from the subdomain to azavclub.com itself (`DESIGN.md` D5). That is a Nginx and DNS change on the same droplet, not a server move.
+
+## Moving a site: the steps
+
+These steps move any site from one server to another. Their first use is the proof of concept from the blog server to the club's droplet as `staging`, with the differences listed under "The club's droplet".
 
 ### 1. Create the droplet
 
-In DigitalOcean: Ubuntu 24.04 LTS, the size in CLAUDE.md, your SSH key, weekly backups on. Then, as root on the droplet, make your own admin login and close root and password logins:
+In DigitalOcean (for the move above, in the club's team): Ubuntu 24.04 LTS, the size in CLAUDE.md, your SSH key, weekly backups on. Then, as root on the droplet, make your own admin login and close root and password logins:
 
 ```sh
 adduser --disabled-password --gecos '' YOURNAME
@@ -68,12 +84,12 @@ Add a `Host` entry for it to `~/.ssh/config` on your computer.
 
 ### 2. Fill in the move's settings
 
-`ops/from-blog.local` already describes the blog server. Set `DST_HOST` to the new droplet's SSH name.
+`ops/from-blog.local` already describes the blog server. Copy it to a new file, such as `ops/to-club.local`, and set `DST_HOST` to the new droplet's SSH name. For the move to the club's droplet, also set `DST_SITE=staging`, `DOMAIN` to the staging subdomain, `DOMAIN_CHANGE=1` and `CERT_EMAIL`.
 
 ### 3. Set up the new server
 
 ```sh
-ops/migrate.sh ops/from-blog.local provision
+ops/migrate.sh ops/to-club.local provision
 ```
 
 It ends without a certificate, since DNS still points at the old server; the cutover copies the certificate over.
@@ -91,7 +107,7 @@ After the data moves, run `python manage.py geocode_members` once on the new ser
 ### 4. Rehearse
 
 ```sh
-ops/migrate.sh ops/from-blog.local rehearse
+ops/migrate.sh ops/to-club.local rehearse
 ```
 
 The old server keeps running. The new one gets the code, the pages and a full copy of the data and certificate, then `verify.sh` checks it through its IP address. Rehearse as often as you like. Each run replaces the copy.
@@ -103,7 +119,7 @@ The old server keeps running. The new one gets the code, the pages and a full co
 Pick a quiet time.
 
 ```sh
-ops/migrate.sh ops/from-blog.local cutover
+ops/migrate.sh ops/to-club.local cutover
 ```
 
 1. It deploys to the new server.
@@ -118,7 +134,7 @@ If anything fails, it stops with the old server still paused: fix it and run `cu
 Point the domain's A record at the new server's IP (or Reserved IP) wherever the domain's DNS is managed. Remove or update any AAAA record. Then:
 
 ```sh
-ops/migrate.sh ops/from-blog.local finish
+ops/migrate.sh ops/to-club.local finish
 ```
 
 It waits for DNS to point at the new server, confirms the certificate will renew there, and checks the site.
@@ -135,18 +151,28 @@ It waits for DNS to point at the new server, confirms the certificate will renew
 
 Before DNS changes, `ops/migrate.sh CONFIG rollback` starts the old server again and turns off its maintenance switch. After DNS changes, members may have made changes on the new server. Moving back is then a move like any other, with the two servers swapped in a new config file.
 
-## Move 2: to the club's own DigitalOcean account
+## The club's droplet: staging and production
 
-The steps are the same as Move 1. These things are different:
+The steps above, with these differences:
 
 1. **The account.** Create a DigitalOcean team the club owns, with its billing and at least two officers as owners. Add yourself as a member, not the owner.
-2. **The new server.** Build it in that account (steps 1 and 3 above), with a Reserved IP and weekly backups on. Then `rehearse`, `cutover` and `finish` with a new config file, such as `ops/to-club.local`, whose source is the first droplet.
-3. **DNS.** If the domain's DNS zone is hosted at DigitalOcean in your account, recreate it in the club's account. Then change the nameservers at the registrar (GoDaddy for azavclub.com) and allow up to a day for it to settle.
-4. **Accounts that should belong to the club.** The bundle carries over the email and PayPal settings unchanged. Before real members use the site:
-   - Make a Gmail token from the **club's** Google account (`server/tools/gmail_token.py`) and replace the four `GMAIL_` and `MAIL_` lines in `/etc/azavclub/SITE.env`.
-   - Use live PayPal credentials from the **club's** PayPal Business account, where the club has added you as a limited-role user.
-   - Restart the site after changing either (`sudo systemctl restart azavclub-SITE`).
-5. **Retire the first droplet** two weeks after the move: take a final snapshot, then destroy it.
+2. **The droplet.** Build it in that account (steps 1 and 3 above), with a Reserved IP and weekly backups on.
+3. **Staging's DNS first.** The staging subdomain is new, so nothing uses it yet. Add its A record at GoDaddy (where azavclub.com's DNS is) pointing at the Reserved IP **before** provisioning. Then `provision` gets a real certificate straight away, and a rehearsal can be tried on a phone, with no hosts-file trick. The certificate in the bundle is for the old domain and is ignored. The rest of azavclub.com stays on GoDaddy until April, so no nameserver change.
+4. **Moving the data.** `rehearse`, then `cutover` and `finish` with `ops/to-club.local`. With `DOMAIN_CHANGE=1`, the restore accepts the new domain. Fingerprint and face sign-ins made on the old domain stop working: testers sign in once by email code and set them up again. Staging keeps its subdomain as `RP_ID`.
+   - The restore keeps the new server's database login, `SITE_URL` and `RP_ID`, and takes every other setting from the bundle. Staging therefore keeps the test Gmail account, the PayPal sandbox and `POC=1`, which is what staging should have.
+   - In the PayPal developer dashboard, update the sandbox app's return and webhook addresses to the staging subdomain.
+5. **The old address.** For the two weeks before retirement, have the blog server's Nginx answer the old domain with a 301 to the staging subdomain, path for path (`return 301 https://STAGING$request_uri;`), instead of the maintenance message. Browsers keep the `#link:` part of a sign-in link across a 301, so links already emailed still work.
+6. **Production, built fresh.** On the same droplet, add the production subdomain's A record, then:
+   ```sh
+   sudo ops/provision.sh --site prod --domain PROD_DOMAIN --email ADMIN_EMAIL
+   ```
+   No restore: production starts empty. `provision.sh` leaves `POC` out for `prod`, so no test tools. Before anyone uses it, edit `/etc/azavclub/prod.env`:
+   - `RP_ID=azavclub.com`
+   - `MAIL_FROM="AZAVClub <azavclub@gmail.com>"`, `CLUB_EMAIL=azavclub@gmail.com` and a Gmail token made from the **club's** Google account (`server/tools/gmail_token.py`; the four `GMAIL_` and `MAIL_` lines)
+   - `PAYPAL_MODE=live` with live credentials from the **club's** PayPal Business account, where the club has added you as a limited-role user, and its return and webhook addresses set to the production subdomain
+   - `DUES` as the SC approves, and `NEXT_MEETING`
+   - Restart (`sudo systemctl restart azavclub-prod`), deploy with `migrate.sh`'s settings or `server/deploy.sh` and `deploy.sh` pointed at `prod`, then give the officers their roles with `manage.py grant_role`. Set up nightly backups and do a restore test (below) before the first real payment.
+7. **Retire the blog server's copy** two weeks after the move (below). Keep the apt packages installed for it.
 
 ## Backups
 
@@ -190,7 +216,7 @@ ssh SERVER 'sudo azavclub-backup --site SITE | sudo azavclub-restore --test --si
 
 ## Retiring the proof of concept on the blog server
 
-The proof of concept started on the owner's personal server ("blog"), which hosts other sites. After Move 1, take it off that server in one of two ways. Either way, **leave the apt packages installed**: nginx, uwsgi, uwsgi-plugin-python3, python3-venv, python3-dev, libmariadb-dev, pkg-config, build-essential. The owner uses them for other projects. Below, `OLD_DOMAIN` is the site's address on the blog server.
+The proof of concept started on the owner's personal server ("blog"), which hosts other sites. After the move to the club's droplet, take it off that server in one of two ways. Either way, **leave the apt packages installed**: nginx, uwsgi, uwsgi-plugin-python3, python3-venv, python3-dev, libmariadb-dev, pkg-config, build-essential. The owner uses them for other projects. Below, `OLD_DOMAIN` is the site's address on the blog server.
 
 ### Disable it (reversible)
 
