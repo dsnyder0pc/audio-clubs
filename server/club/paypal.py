@@ -73,7 +73,9 @@ def create_order(checkout_id, amount, description, return_url, cancel_url):
 
 
 def capture(order_id):
-    """Capture an approved order. Returns (capture_id, amount) or raises."""
+    """Capture an approved order. Returns (capture_id, amount, status) or raises.
+    status is COMPLETED, or PENDING while PayPal holds the money (a bank payment, an eCheck,
+    takes a few business days to clear). check_capture() follows a pending one up."""
     r = requests.post(f"{_base()}/v2/checkout/orders/{order_id}/capture", timeout=20,
                       headers={"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json",
                                "PayPal-Request-Id": f"cap-{order_id}"})
@@ -87,8 +89,22 @@ def capture(order_id):
     if data.get("status") != "COMPLETED":
         raise PayPalError(f"PayPal order status is {data.get('status')}")
     cap = data["purchase_units"][0]["payments"]["captures"][0]
-    if cap.get("status") != "COMPLETED":  # e.g. PENDING for an eCheck: not paid yet
+    if cap.get("status") not in ("COMPLETED", "PENDING"):
         raise PayPalError(f"PayPal capture status is {cap.get('status')}")
-    if cap["amount"].get("currency_code") != "USD":
-        return cap["id"], None
-    return cap["id"], cap["amount"]["value"]
+    return cap["id"], _usd(cap), cap["status"]
+
+
+def check_capture(capture_id):
+    """Where a captured payment stands now: (status, amount). status is COMPLETED, PENDING,
+    DECLINED, FAILED, REFUNDED, PARTIALLY_REFUNDED or REVERSED."""
+    r = requests.get(f"{_base()}/v2/payments/captures/{capture_id}", timeout=20,
+                     headers={"Authorization": f"Bearer {_access_token()}"})
+    if r.status_code != 200:
+        raise PayPalError(f"PayPal didn't find the payment ({r.status_code}): {r.text[:300]}")
+    cap = r.json()
+    return cap.get("status", ""), _usd(cap)
+
+
+def _usd(cap):
+    amount = cap.get("amount") or {}
+    return amount.get("value") if amount.get("currency_code") == "USD" else None

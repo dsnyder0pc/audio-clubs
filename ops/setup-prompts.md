@@ -38,6 +38,8 @@ PAYPAL_SECRET=...
 
 Then remove the old `PAYPAL_MODE=pretend` line and restart the site. To pay during a demo, use the sandbox **Personal** account's email and password at PayPal's sandbox checkout.
 
+Test payments on a computer. On a phone, the sandbox's login emails a 6-digit code to the test buyer, which nobody can read, and guessing locks the account. At checkout, pick the account's card, not its bank: a bank payment is held for days like a real eCheck (see `DESIGN.md` D8).
+
 ### 1b. Short test buyers for demos
 
 PayPal's ready-made test buyer has a long email and a random password, which nobody can type on a phone. This makes short ones. Use it in the same assistant session as step 1, with developer.paypal.com open.

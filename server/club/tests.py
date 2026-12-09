@@ -365,6 +365,163 @@ class MembersPathTests(Base):
         self.assertTrue(r["Location"].startswith("/members/#"), r["Location"])
 
 
+@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="sandbox", POC=True)
+class PendingPaymentTests(Base):
+    """A bank payment (eCheck) waits at PayPal for days. Nobody becomes a member on money that
+    hasn't cleared, nobody is told to pay again, and the membership finishes when it clears."""
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        self.mock = mock
+        patch = mock.patch("club.paypal.create_order", side_effect=lambda cid, *a: (f"ORD-{cid}", "https://paypal.test/x"))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def return_with(self, status, purpose="join", email="sally.test@example.org"):
+        from club.models import Checkout
+        if purpose == "join":
+            self.post("/api/join", {"name": "Sally Test", "email": email})
+        else:
+            self.post("/api/renew", {})
+        c = Checkout.objects.order_by("-created").first()
+        with self.mock.patch("club.paypal.capture", return_value=("CAP-1", str(c.amount), status)):
+            r = self.client.get(f"/api/pay/return?c={c.pk}&token={c.paypal_order_id}")
+        c.refresh_from_db()
+        return r, c
+
+    def clear(self, status, amount=None):
+        from club.member_views import check_pending
+        from club.models import Checkout
+        c = Checkout.waiting().first()
+        with self.mock.patch("club.paypal.check_capture", return_value=(status, amount or str(c.amount))):
+            return check_pending()
+
+    def test_pending_join_waits_then_finishes(self):
+        r, c = self.return_with("PENDING")
+        self.assertEqual(r["Location"], "/members/#join-pending")
+        self.assertFalse(Person.objects.filter(email="sally.test@example.org").exists())
+        self.assertEqual(c.paypal_capture_id, "CAP-1")
+        m, _, _ = last_mail()
+        self.assertEqual(m.subject, "Your AZAVClub payment is on its way")
+        self.assertIn("no need to pay again", m.body)
+        # Trying again is refused instead of taking a second payment.
+        r = self.post("/api/join", {"name": "Sally Test", "email": "sally.test@example.org"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("still processing", r.json()["error"])
+        self.assertEqual(self.clear("PENDING"), {"completed": 0, "failed": 0, "waiting": 1})
+        self.assertEqual(self.clear("COMPLETED"), {"completed": 1, "failed": 0, "waiting": 0})
+        sally = Person.objects.get(email="sally.test@example.org")
+        self.assertEqual(sally.paid_on, c.pending_since, "the year counts from the day she paid")
+        self.assertEqual(Payment.objects.get(person=sally).paypal_capture_id, "CAP-1")
+        m, code, token = last_mail()
+        self.assertEqual(m.subject, "Welcome to the Arizona Audio/Video Club")
+        self.assertTrue(code and token, "the welcome email is her way into the app")
+
+    def test_failed_bank_payment_tells_the_member(self):
+        self.return_with("PENDING")
+        self.assertEqual(self.clear("DECLINED")["failed"], 1)
+        m, _, _ = last_mail()
+        self.assertEqual(m.subject, "Your AZAVClub payment didn't go through")
+        self.assertFalse(Person.objects.filter(email="sally.test@example.org").exists())
+        self.assertEqual(self.clear_none(), 0)
+        self.assertEqual(self.post("/api/join", {"name": "Sally Test", "email": "sally.test@example.org"}).status_code, 200)
+
+    def clear_none(self):
+        from club.models import Checkout
+        return Checkout.waiting().count()
+
+    def test_cleared_join_for_someone_who_joined_meanwhile_is_another_year(self):
+        from datetime import date
+        self.return_with("PENDING")
+        sally = Person.objects.create(name="Sally Test", email="sally.test@example.org",
+                                      term_start=date(2026, 12, 9), term_end=date(2027, 12, 9), approved_on=date(2026, 12, 9))
+        self.clear("COMPLETED")
+        sally.refresh_from_db()
+        self.assertFalse(sally.awaiting_welcome, "an approved member stays approved")
+        self.assertEqual(sally.term_end, date(2028, 12, 9))
+
+    def test_cleared_amount_must_match(self):
+        self.return_with("PENDING")
+        self.assertEqual(self.clear("COMPLETED", amount="1.00")["waiting"], 1)
+        self.assertFalse(Person.objects.filter(email="sally.test@example.org").exists())
+
+    def test_return_twice_sends_one_email(self):
+        from club.models import OutboxEmail
+        r, c = self.return_with("PENDING")
+        before = OutboxEmail.objects.count()
+        r = self.client.get(f"/api/pay/return?c={c.pk}&token={c.paypal_order_id}")
+        self.assertEqual(r["Location"], "/members/#join-pending")
+        self.assertEqual(OutboxEmail.objects.count(), before)
+
+    def test_pending_renewal_shows_and_blocks_a_second_payment(self):
+        self.sign_in_as(self.bob)
+        end = self.bob.term_end
+        r, c = self.return_with("PENDING", purpose="renew")
+        self.assertEqual(r["Location"], "/members/#renew-pending")
+        self.assertEqual(self.client.get("/api/me").json()["pending"]["amount"], str(c.amount))
+        self.assertEqual(self.post("/api/renew", {}).status_code, 409)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.term_end, end)
+        self.clear("COMPLETED")
+        self.bob.refresh_from_db()
+        self.assertGreater(self.bob.term_end, end)
+        self.assertIsNone(self.client.get("/api/me").json()["pending"])
+
+    def test_treasurer_sees_pending_payments(self):
+        self.return_with("PENDING")
+        t = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=t, role="treasurer")
+        self.sign_in_as(t)
+        pending = self.client.get("/api/sc/payments").json()["pending"]
+        self.assertEqual([(x["name"], x["purpose"]) for x in pending], [("Sally Test", "join")])
+
+
+class LetterTests(TestCase):
+    def test_text_and_html_say_the_same_thing(self):
+        from club.mail import Letter
+        letter = Letter("Bob").p("Tom & <Jerry> say hi.").code("123456").button("Open the club app", "https://x.test/#link:a")
+        text, html = letter.text(), letter.html()
+        self.assertIn("Hello Bob,", text)
+        self.assertIn("Your sign-in code is 123456", text)
+        self.assertIn("Open the club app: https://x.test/#link:a", text)
+        self.assertIn("Tom &amp; &lt;Jerry&gt; say hi.", html, "text is escaped in the HTML")
+        self.assertNotIn("<Jerry>", html)
+        self.assertIn('href="https://x.test/#link:a"', html)
+        for dash in ("\u2014", "\u2013"):
+            self.assertNotIn(dash, text + html)
+
+    @override_settings(MAIL_BACKEND="gmail")
+    def test_gmail_gets_text_and_html(self):
+        import base64
+        import email
+        from unittest import mock
+        from club import mail
+        sent = {}
+        ok = mock.Mock(status_code=200)
+        with mock.patch.object(mail, "_gmail_access_token", return_value="t"), \
+                mock.patch("club.mail.requests.post", side_effect=lambda *a, **k: sent.update(k) or ok):
+            mail.send("bob@example.com", "Hi", mail.Letter("Bob").p("Hello there."))
+        msg = email.message_from_bytes(base64.urlsafe_b64decode(sent["json"]["raw"]))
+        self.assertEqual(msg.get_content_type(), "multipart/alternative")
+        self.assertEqual([p.get_content_type() for p in msg.get_payload()], ["text/plain", "text/html"])
+
+
+class WelcomeCodeTests(Base):
+    """The code in a welcome email works on its own, typed on the Sign in screen ("I already have a code")."""
+    def test_welcome_code_signs_in(self):
+        self.post("/api/join", {"name": "Wendy Welcome", "email": "wendy.welcome@example.org"})
+        from club.models import Checkout
+        c = Checkout.objects.order_by("-created").first()
+        self.post(f"/api/pay/pretend/{c.pk}")
+        m, code, _ = last_mail()
+        self.assertEqual(m.subject, "Welcome to the Arizona Audio/Video Club")
+        self.assertIn("I already have a code", m.body)
+        self.client.post("/api/auth/signout")
+        r = self.post("/api/auth/code", {"email": "wendy.welcome@example.org", "code": code})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(self.client.get("/api/me").json()["signed_in"])
+
+
 class CheckMyselfInTests(Base):
     """Any SC member can check themselves in, even without the door role."""
     def test_sc_member_checks_self_in_once(self):

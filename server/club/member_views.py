@@ -91,6 +91,8 @@ def join(request):
         return err("Please enter a valid email address.", field="email")
     if Person.objects.filter(email=data["email"]).exists():
         return err("That email address is already on file. Sign in to renew instead.", 409, field="email", exists=True)
+    if Checkout.waiting().filter(purpose="join", join_data__email=data["email"]).exists():
+        return err(PENDING_AGAIN, 409, field="email")
     if not request.session.session_key:
         request.session.save()
     c = Checkout(purpose="join", join_data=data, amount=rules.dues(), auto_renew=bool(body(request).get("auto_renew")))
@@ -105,6 +107,8 @@ def renew(request):
         return err("Lifetime members pay no dues.")
     if p.awaiting_welcome:
         return err("Your dues are already paid. Your year starts after your welcome call.")
+    if Checkout.waiting().filter(person=p).exists():
+        return err(PENDING_AGAIN, 409)
     c = Checkout(purpose="renew", person=p, amount=rules.dues(), auto_renew=bool(body(request).get("auto_renew")))
     return _start(request, c, "AZAVClub membership renewal, one year")
 
@@ -112,19 +116,25 @@ def renew(request):
 # ---------- Finishing a payment ----------
 
 def complete(checkout, method, order_id="", capture_id=""):
-    """Turn a paid checkout into a membership. Safe to call twice."""
+    """Turn a paid checkout into a membership. Safe to call twice. A bank payment that
+    waited at PayPal counts from the day the member paid, not the day it cleared."""
     with transaction.atomic():
         c = Checkout.objects.select_for_update().get(pk=checkout.pk)
         if c.completed:
             return c.result_person, False
-        now = timezone.now()
+        now = c.pending_since or timezone.now()
         if c.purpose == "join":
             d = c.join_data
             p = Person.objects.filter(email=d["email"]).first()
-            if not p:  # (if the same address joined meanwhile, the payment goes to that record)
+            if p:
+                # The same address joined another way meanwhile (say, cash at the door while a bank
+                # payment cleared). This payment is another year for that record, not a second join,
+                # which would undo a welcome-call approval.
+                rules.apply_renewal(p, now)
+            else:
                 p = Person.objects.create(name=d["name"], nickname=d["nickname"], email=d["email"], phone=d["phone"],
                                           addresses=d["addresses"], interests=d["interests"], auto_renew=c.auto_renew)
-            rules.apply_join_payment(p, now)
+                rules.apply_join_payment(p, now)
         else:
             p = c.person
             rules.apply_renewal(p, now)
@@ -138,6 +148,10 @@ def complete(checkout, method, order_id="", capture_id=""):
     return p, True
 
 
+PENDING_AGAIN = ("PayPal is still processing an earlier payment from you. Bank payments take a few business days. "
+                 "We'll email you when it clears, so there's no need to pay again.")
+
+
 def _receipt(c, p):
     try:
         if c.purpose == "join":
@@ -146,18 +160,70 @@ def _receipt(c, p):
             next_step = ("Within a week, a member of the Steering Committee will call you or meet you for coffee. "
                          "Your 12 months start that day." if p.awaiting_welcome else
                          f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
-            mail.send(p.email, "Welcome to the Arizona Audio/Video Club", (
-                f"Hello {p.first},\n\nThank you for joining. We received your dues of ${c.amount}.\n\n{next_step}\n\n"
-                f"To open the club app on another phone or computer, use this code: {code}\n"
-                f"or tap this link: {link_url(token)}\n(They work once, for 7 days.)\n\n"
-                "Arizona Audio/Video Club\n"))
+            mail.send(p.email, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
+                      .p(f"Thank you for joining. We received your dues of ${c.amount}.").p(next_step)
+                      .p("To open the club app on another phone or computer, tap the button. Or, on the app's "
+                         "Sign in screen, tap \"I already have a code\" and type this code.")
+                      .code(code).button("Open the club app", link_url(token))
+                      .small("The code and the button work once, for 7 days."))
         else:
-            mail.send(p.email, "Your AZAVClub renewal", (
-                f"Hello {p.first},\n\nThank you for renewing. We received ${c.amount}.\n"
-                f"You're a member through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.\n\n"
-                "Arizona Audio/Video Club\n"))
+            mail.send(p.email, "Your AZAVClub renewal", mail.Letter(p.first)
+                      .p(f"Thank you for renewing. We received ${c.amount}.")
+                      .p(f"You're a member through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
+                      .button("Open the club app", settings.MEMBERS_URL))
     except mail.MailError:
         pass  # the payment stands; the SC app shows failed mail in the outbox
+
+
+def _pending_email(c):
+    what = "welcome email, with a code to open the club app" if c.purpose == "join" else "receipt"
+    try:
+        mail.send(c.email, "Your AZAVClub payment is on its way", mail.Letter(c.first)
+                  .p(f"Thank you for {'joining' if c.purpose == 'join' else 'renewing'}. PayPal is still processing "
+                     f"your payment of ${c.amount}. Bank payments usually take 3 to 5 business days to clear.")
+                  .p(f"When it clears, we'll send your {what}. There's no need to pay again."))
+    except mail.MailError:
+        pass
+
+
+def _failed_email(c):
+    url = f"{settings.MEMBERS_URL}#{'join' if c.purpose == 'join' else 'renew'}"
+    try:
+        mail.send(c.email, "Your AZAVClub payment didn't go through", mail.Letter(c.first)
+                  .p(f"PayPal let us know that your payment of ${c.amount} didn't go through, so nothing was charged "
+                     f"and your membership {'has not started' if c.purpose == 'join' else 'was not renewed'}.")
+                  .p("You can try again with a card or your PayPal balance, or pay by cash or check at any meeting.")
+                  .button("Try again", url))
+    except mail.MailError:
+        pass
+
+
+def check_pending():
+    """Follow up payments PayPal is holding: finish the ones that cleared, and tell people
+    about the ones that failed. Run a few times a day (check_pending_payments)."""
+    done = {"completed": 0, "failed": 0, "waiting": 0}
+    for c in Checkout.waiting():
+        try:
+            status, amount = paypal.check_capture(c.paypal_capture_id)
+        except paypal.PayPalError as e:
+            log.error("pending check failed for %s: %s", c.pk, e)
+            done["waiting"] += 1
+            continue
+        if status == "COMPLETED":
+            if amount is None or Decimal(str(amount)) != c.amount:
+                log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, amount)
+                done["waiting"] += 1
+                continue
+            complete(c, "paypal", c.paypal_order_id, c.paypal_capture_id)
+            done["completed"] += 1
+        elif status == "PENDING":
+            done["waiting"] += 1
+        else:
+            Checkout.objects.filter(pk=c.pk, failed__isnull=True).update(failed=timezone.now())
+            log.warning("pending payment %s ended %s", c.pk, status)
+            _failed_email(c)
+            done["failed"] += 1
+    return done
 
 
 def _finish_redirect(request, c, p, fresh):
@@ -167,14 +233,20 @@ def _finish_redirect(request, c, p, fresh):
     return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{'join-done' if c.purpose == 'join' else 'renew-done'}")
 
 
+def _pending_redirect(c):
+    return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{'join' if c.purpose == 'join' else 'renew'}-pending")
+
+
 @require_GET
 def pay_return(request):
     c = Checkout.objects.filter(pk=request.GET.get("c", "")).first()
     if not c or not c.paypal_order_id or request.GET.get("token") not in (None, c.paypal_order_id):
         return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
+    if c.pending_since and not c.completed:
+        return _pending_redirect(c)
     if not c.completed:
         try:
-            capture_id, _amount = paypal.capture(c.paypal_order_id)
+            capture_id, _amount, status = paypal.capture(c.paypal_order_id)
         except paypal.PayPalError as e:
             log.error("capture failed for %s: %s", c.pk, e)
             return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
@@ -182,6 +254,13 @@ def pay_return(request):
             # PayPal took a different amount from the order we created. Don't grant anything; look into it.
             log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, _amount)
             return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
+        if status == "PENDING":
+            # A bank payment: PayPal has it, but it won't clear for days. Don't grant anything yet.
+            updated = Checkout.objects.filter(pk=c.pk, pending_since__isnull=True).update(
+                pending_since=timezone.now(), paypal_capture_id=capture_id)
+            if updated:
+                _pending_email(c)
+            return _pending_redirect(c)
         p, fresh = complete(c, "paypal", c.paypal_order_id, capture_id)
     else:
         p, fresh = c.result_person, False

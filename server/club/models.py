@@ -111,6 +111,26 @@ class Checkout(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     completed = models.DateTimeField(null=True, blank=True)
     result_person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # A bank payment (eCheck) waits at PayPal for a few business days. Until it clears,
+    # the checkout is pending; check_pending_payments finishes it or marks it failed.
+    paypal_capture_id = models.CharField(max_length=40, blank=True)
+    pending_since = models.DateTimeField(null=True, blank=True)
+    failed = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def email(self):
+        return self.join_data["email"] if self.purpose == "join" else self.person.email
+
+    @property
+    def first(self):
+        if self.purpose != "join":
+            return self.person.first
+        return (self.join_data.get("nickname") or self.join_data["name"].split()[0]).strip()
+
+    @classmethod
+    def waiting(cls):
+        """Payments PayPal is still holding."""
+        return cls.objects.filter(pending_since__isnull=False, completed__isnull=True, failed__isnull=True)
 
 
 class SignIn(models.Model):

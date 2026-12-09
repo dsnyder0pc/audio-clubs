@@ -78,10 +78,13 @@ configs() {
   local svc; svc=$(render app.service /etc/systemd/system/azavclub-$SITE.service 644 root:root)
   render backup.service /etc/systemd/system/azavclub-backup-$SITE.service 644 root:root >/dev/null
   render backup.timer /etc/systemd/system/azavclub-backup-$SITE.timer 644 root:root >/dev/null
+  render pending.service /etc/systemd/system/azavclub-pending-$SITE.service 644 root:root >/dev/null
+  render pending.timer /etc/systemd/system/azavclub-pending-$SITE.timer 644 root:root >/dev/null
   ln -sfn "$site" /etc/nginx/sites-enabled/azavclub-$SITE
   install -m 755 "$HERE/backup.sh" /usr/local/sbin/azavclub-backup
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
   systemctl daemon-reload
+  systemctl enable --now -q azavclub-pending-$SITE.timer
   if [[ -f /etc/azavclub/backup-recipient.asc ]]; then
     systemctl enable --now -q azavclub-backup-$SITE.timer
   else

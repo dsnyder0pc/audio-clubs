@@ -13,7 +13,7 @@ The rule: **everything a server needs is either in this repo or in the backup bu
 | `restore.sh` | the server | Loads a bundle into a site and checks every table and the audit log against the bundle's fingerprint. `--test` does a restore test into a throwaway database instead. Installed as `azavclub-restore`. |
 | `migrate.sh` | your computer | Runs a move in steps: `provision`, `rehearse`, `cutover`, `finish`, `rollback`. |
 | `verify.sh` | your computer | Checks a site from outside: certificate, pages, API, redirects, headers. `--ip` checks a new server before DNS points at it. |
-| `templates/` | | Nginx, uWSGI, systemd, MariaDB and backup timer files, with `@SITE@`-style placeholders. |
+| `templates/` | | Nginx, uWSGI, systemd, MariaDB, backup timer and pending-payment timer files, with `@SITE@`-style placeholders. |
 | `migrate.local.example` | | The settings `migrate.sh` reads. Copy it to `ops/NAME.local` (git ignores `*.local`). |
 
 The backend's own deploy script is `server/deploy.sh`; the pages deploy with `deploy.sh` at the top of the repo. `migrate.sh` calls both.
@@ -28,7 +28,7 @@ One server can hold several sites (for example `staging` and `prod`). For a site
 | uWSGI | `/etc/azavclub/SITE.uwsgi.ini`, socket `/run/azavclub-SITE/uwsgi.sock` |
 | Code, Python, pages, uploads | `/srv/azavclub/SITE/app`, `venv`, `www`, `media` |
 | Database | `azavclub_SITE`, user `azavclub_SITE@localhost` |
-| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer` |
+| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run) |
 | Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
 | Maintenance switch | `/var/lib/azavclub/SITE.maintenance`: while it exists, the API answers "moving to a new server, try again in a few minutes" |
 | Nightly backups | `/var/backups/azavclub/` (encrypted, last 14 kept) |

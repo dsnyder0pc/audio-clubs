@@ -4,7 +4,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `members/index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
+- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `members/index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. A code that arrived without asking (the welcome email, an officer's email) is typed in through **I already have a code**, which doesn't send a new code and so doesn't cancel the one in hand. One email's code and link are a single pass: using either uses both. Allowing up to three uses, for members signing in on a laptop, tablet and phone, was considered and turned down (dsnyder, 2026-12-08): people with several devices can ask for a new code on each, and a single use means a forwarded or screenshotted email can't be reused. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
 - **Decision (dsnyder, 2026-12-05):** sign-in stays passwordless. Every sign-in email contains both:
   1. a **6-digit code** that the member types into the app they're already using. This is the main path.
   2. a **link** as a shortcut, tap-to-confirm as described in `CLAUDE.md` ("Sign-in design").
@@ -95,3 +95,28 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Officers watch the audit log.** A Settings card shows the four officers "Role changes" (who gave or ended which role for whom, and when) and the full log. Reading it is itself logged. The officers today are John, Paul and David; if one of them sees something odd there, they deal with it. That is the safeguard, rather than requiring two officers to approve.
 - **Why:** roles open other people's records, so handing them out belongs with the elected officers. Four people means someone is always available at a meeting or during the January handover.
 - **Where it applies:** `CAN["roles"]` and `OFFICERS` in `server/club/util.py`; `roles`, `role_grant` and `role_end` in `server/club/sc_views.py` (`/api/sc/roles`, `/api/sc/role/grant`, `/api/sc/role/end`); the Roles card in `sc/index.html`; `RoleAssignmentTests`. The Vice President role was added for this (migration `0002`) and sees every SC screen, like the President.
+
+## D8. Bank payments wait at PayPal; a payment that clears late is another year
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept, except refunds.
+- **Decision:** a payment from a bank account through PayPal (an eCheck) is held for 3 to 5 business days. Until it clears, nobody becomes a member or renews on it.
+  - The member sees "Your payment is on its way" and gets an email saying so. Joining or renewing again is refused with the same explanation, so nobody pays twice by accident.
+  - `check_pending_payments` runs four times a day in Arizona daytime. When a payment clears it finishes the join or renewal, dated the day the member paid, and sends the usual welcome email or receipt. If the bank refuses it, the member gets an email saying nothing was charged, with a "Try again" button.
+  - The SC Payments tab lists payments still waiting at PayPal.
+  - If the member paid again some other way meanwhile (cash at the door, say), the late payment counts as one more year on their record. It never re-runs joining, which would undo a welcome-call approval.
+- **Planned:** a refund for that second payment, for a member who didn't want the extra year. Only the Treasurer would start it (one officer with the duty, so there is no confusion), from the SC Payments tab (PayPal's refund API for PayPal payments, cash or check back by hand), take the year off and log it. The extra year is the default until then. One case gets no extra year today: a candidate still waiting for the welcome call, whose year hasn't started (`rules.apply_renewal` changes nothing for them). That payment is recorded but grants nothing, so it needs the refund, or a second year added at approval.
+- **Why:** telling someone "Nothing was charged, please try again" while PayPal holds their money invites a second payment, and nothing would ever have finished the first.
+- **Where it applies:** `Checkout.pending_since`, `paypal_capture_id` and `failed`; `pay_return`, `check_pending` and `complete` in `server/club/member_views.py`; `paypal.capture` and `paypal.check_capture`; `ops/templates/pending.service` and `pending.timer`; `PendingPaymentTests`.
+
+## D9. App health: real user monitoring, built in (planned)
+
+- **Status:** proposed to John, not built. To work on the week of 2026-12-07.
+- **Idea:** see where members get stuck or the apps fail, without a third-party service such as Sentry. The apps send small reports to a beacon endpoint, kept in one table.
+  - **Errors:** script errors and failed API calls, with the screen and the browser.
+  - **Funnels:** how far people get through joining, renewing, signing in and the door, and where they stop.
+  - **Struggle signals:** repeated taps on the same thing, the same form error again and again, long stalls on one step, PayPal cancels, the camera refused at the door, and the frame taller than the window (the tablet cut-off).
+  - **Server checks, nightly:** sign-in links nobody used, and payments started but never finished.
+- **Where people see it:** an "App health" screen in the SC app for the Webmaster role, and a short daily email digest. Reports are kept 90 days.
+- **Suggested order:** (1) errors, failed API calls and the server checks; (2) funnels and the health screen; (3) struggle signals and the digest.
+- **Open question:** whether a report is tied to the signed-in member (so an officer can call Bob when he's stuck) or stays anonymous. Tying it needs the SC's agreement and a line on the privacy page; until then, anonymous.
+- **Rules:** the beacon is a new endpoint, so D4 applies in full: size and rate limits, no free text from the page stored as markup, and a `HostileInputTests` case. It must never slow or break the page it reports on.

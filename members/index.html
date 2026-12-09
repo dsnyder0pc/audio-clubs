@@ -945,6 +945,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <button class="btn btn-secondary" type="button" data-goto="card">See my club card</button>
           </div>
         </div>
+
+        <!-- A bank payment that PayPal is still holding -->
+        <div class="stack-lg" data-step="5" hidden>
+          <div class="stack">
+            <img class="hero-logo" src="../assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+            <h1>Thank you. Your payment is on its way.</h1>
+          </div>
+          <div class="card stack">
+            <p>PayPal is still processing your payment. Payments from a bank account usually take 3 to 5 business days to clear.</p>
+            <p>When it clears, we'll send your welcome email. It has a code that opens the club app on any phone or computer.</p>
+            <p><b>There's no need to pay again.</b> We've also sent you an email saying your payment is on its way.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1544,7 +1557,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const goStep = n => {
     step = n;
     $$('#view-join [data-step]').forEach(s => s.hidden = Number(s.dataset.step) !== n);
-    $('#join-progress').hidden = n === 4;
+    $('#join-progress').hidden = n >= 4;
     $('#step-label').textContent = `Step ${Math.min(n, 3)} of 3`;
     $('#step-name').textContent = stepNames[n];
     $$('#join-progress .progress-track span').forEach((s, i) => { s.classList.toggle('on', i < n); s.classList.toggle('current', i === n - 1); });
@@ -1636,6 +1649,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- Membership status: the same answer on Renew and My Profile ---------- */
   const renderStatus = () => {
     if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
+    if (SITE.pending) return renderPendingStatus();
     $('#renew-pay').hidden = false;
     const s = statusOf(), end = membership.end, d = daysFrom(end);
     const graceEnd = addDays(end, GRACE_DAYS);
@@ -1675,6 +1689,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       }[s];
     $('[data-status-cta]').hidden = membership.renewed || s === 'current';
   };
+  const renderPendingStatus = () => {
+    // A renewal paid from a bank account: PayPal holds it for a few days. Don't ask for another.
+    const end = membership.end;
+    const line = `Thank you for renewing. PayPal is still processing your payment of $${Number(SITE.pending.amount).toFixed(2)} from ${fmtLong(isoDate(SITE.pending.since))}. Bank payments usually take 3 to 5 business days. We'll email you when it clears. There's no need to pay again.`;
+    $$('[data-status-badge]').forEach(el => el.innerHTML = '<span class="badge wait"><span class="led"></span>Payment on its way</span>');
+    $('[data-status-date]').textContent = end ? fmtLong(end) : 'None';
+    $('[data-status-when]').textContent = '';
+    $('[data-status-note]').hidden = true;
+    $('#renew-pay').hidden = true;
+    $('#renew-done').hidden = false;
+    $('#renew-done').innerHTML = `<svg aria-hidden="true"><use href="#i-info"/></svg><span>${esc(line)}</span>`;
+    $('[data-status-line]').textContent = line;
+    $('[data-status-cta]').hidden = true;
+  };
   const renderSpecialStatus = () => {
     const k = membership.kind;
     const [badgeKind, badgeText, line] = {
@@ -1683,8 +1711,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       none: ['due', 'Not a member yet', 'Your dues aren\'t paid yet. You can pay on the Join tab.']
     }[k];
     $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${badgeText}</span>`);
-    $('[data-status-date]').textContent = membership.end ? fmtLong(membership.end) : 'None';
-    $('[data-status-when]').textContent = '';
+    // A candidate's year starts at the welcome call, and a lifetime member never renews: say so, not "None".
+    $('[data-status-date]').textContent = { lifetime: 'Never needed', candidate: 'Set at your welcome call' }[k]
+      || (membership.end ? fmtLong(membership.end) : 'Not a member yet');
+    $('[data-status-when]').textContent = k === 'candidate' ? 'Your 12 months start that day' : '';
     $('[data-status-note]').hidden = true;
     $('#renew-pay').hidden = true;
     $('#renew-done').hidden = false;
@@ -2153,7 +2183,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     btn.disabled = true;
     try {
       const r = ctx === 'join' ? await api('join', joinData()) : await api('renew', { auto_renew: autoState.renew });
-      if (r.redirect) { location.href = r.redirect; return; }  // to PayPal; it comes back to /api/pay/return
+      if (r.redirect) {  // to PayPal; it comes back to /api/pay/return
+        if (ctx === 'join') saveDraft();
+        location.href = r.redirect; return;
+      }
       openPP(ctx, r.checkout);
     } catch (e) {
       if (ctx === 'join' && e.data && e.data.exists) {
@@ -2162,6 +2195,30 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       } else if (e.status === 401) { auth.after = ctx; showTab('signin', true); }
       else toast(e.message);
     } finally { btn.disabled = false; }
+  };
+  /* A join form survives the trip to PayPal: if the member comes back without paying, it's filled in again.
+     Kept only in this browser tab (sessionStorage), for two hours, and cleared once they've paid. */
+  const DRAFT = 'azav-join-draft';
+  const saveDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), d: joinData() })); } catch (e) {} };
+  const clearDraft = () => { try { sessionStorage.removeItem(DRAFT); } catch (e) {} };
+  const restoreDraft = () => {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(DRAFT) || 'null'); } catch (e) {}
+    if (!saved || Date.now() - saved.at > 2 * 3600e3) { clearDraft(); return false; }
+    const d = saved.d, [home, away] = d.addresses || [];
+    const put = (id, v) => { $(id).value = v || ''; };
+    put('#j-name', d.name); put('#j-nick', d.nickname); put('#j-email', d.email); put('#j-phone', d.phone);
+    if (home) { put('#j-a1', home.line1); put('#j-a2', home.line2); put('#j-city', home.city); put('#j-state', home.state); put('#j-zip', home.zip); }
+    if (away) {
+      setSwitch($('#j-snow'), true);
+      const seg = $(`[data-season-group="j"] [data-season="${CSS.escape(away.season || '')}"]`);
+      if (seg) seg.click();
+      put('#j-b1', away.line1); put('#j-b2', away.line2); put('#j-bcity', away.city); put('#j-bstate', away.state); put('#j-bzip', away.zip);
+    }
+    pillSel.join = new Set(d.interests || []);
+    renderPills('join');
+    setSwitch($('[data-autorenew="join"]'), d.auto_renew !== false);
+    return true;
   };
   const paid = async ctx => {
     await refreshMe();
@@ -2215,6 +2272,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     dec: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer,
     enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   };
+  // Say "phone" on a phone, "tablet" on a tablet and "computer" on a computer, and "tap" only where people tap.
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  const DEVICE = !TOUCH ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+  const TAP = TOUCH ? 'Tap' : 'Click';
   const PK_KEY = 'azav-passkey';  // which of my passkeys lives on this phone
   const hasPasskeyHere = () => {
     let id = null; try { id = localStorage.getItem(PK_KEY); } catch (e) {}
@@ -2226,8 +2287,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const passkeyError = e => e && e.name === 'NotAllowedError'
     ? 'That was cancelled. You can try again, or use an emailed code.'
-    : e && e.name === 'InvalidStateError' ? 'This phone already has fingerprint or face sign-in for the club.'
-    : (e && e.message) || "Fingerprint or face sign-in didn't work on this phone.";
+    : e && e.name === 'InvalidStateError' ? `This ${DEVICE} already has fingerprint or face sign-in for the club.`
+    : (e && e.message) || `Fingerprint or face sign-in didn't work on this ${DEVICE}.`;
   const setUpPasskey = async then => {
     try {
       const o = await api('passkey/register/options', {});
@@ -2289,20 +2350,23 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#signin-bio').hidden = !canPasskey;
 
   /* ---------- Email: a 6-digit code (the main way in) and a link ---------- */
-  let sentTo = null;
-  const renderEmailCard = (to = sentTo, error = '') => {
-    sentTo = to;
+  let sentTo = null, haveCode = false;  // haveCode: typing a code from an email already received (welcome, officer)
+  const renderEmailCard = (to = sentTo, error = '', have = false) => {
+    sentTo = to; haveCode = have;
     const el = $('#email-link-card');
     if (!to) {
       el.innerHTML = `
         <div class="section-title"><h3>Email me a sign-in code</h3><p class="muted">For a new phone, or if fingerprint or face isn't set up yet.</p></div>
         <div class="field"><label for="si-email">Email address</label><input class="input" id="si-email" type="email" inputmode="email" autocomplete="email" value="${esc((ME && ME.email) || '')}"></div>
         <p class="error" id="si-email-err" ${error ? '' : 'hidden'}>${esc(error || 'Please enter the email address the club has for you.')}</p>
-        <button class="btn btn-primary" type="button" data-si="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a code</button>`;
+        <button class="btn btn-primary" type="button" data-si="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a code</button>
+        <button class="btn btn-secondary" type="button" data-si="have">I already have a code</button>
+        <p class="muted">Your welcome email, and any email from a club officer, has a code in it. Enter your email address above, then tap <b>I already have a code</b>.</p>`;
     } else {
       el.innerHTML = `
-        <div class="section-title"><h3>Check your email</h3></div>
-        <p>We sent a 6-digit code to <b class="num">${esc(to)}</b>. Type it here. It works once, for 30 minutes.</p>
+        <div class="section-title"><h3>${have ? 'Type your code' : 'Check your email'}</h3></div>
+        <p>${have ? `Type the 6-digit code from the club's email to <b class="num">${esc(to)}</b>.`
+                  : `We sent a 6-digit code to <b class="num">${esc(to)}</b>. Type it here. It works once, for 30 minutes.`}</p>
         <div class="field"><label for="si-code">Sign-in code</label><input class="input num" id="si-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" style="font-size:26px;letter-spacing:.2em" aria-describedby="si-code-err"></div>
         <p class="error" id="si-code-err" ${error ? '' : 'hidden'}>${esc(error)}</p>
         <div class="btn-row">
@@ -2311,7 +2375,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <p class="muted">The email also has a link. Tapping it works too, but on an iPhone it may open Safari instead of the club app, so the code is easier.</p>
         <p class="muted">Can't find it? Look in your spam or junk folder. It comes from the Arizona Audio/Video Club.</p>
         <div class="btn-row">
-          <button class="btn btn-secondary" type="button" data-si="again">Send a new code</button>
+          <button class="btn btn-secondary" type="button" data-si="again">${have ? 'Email me a new code' : 'Send a new code'}</button>
           <button class="btn btn-secondary" type="button" data-si="other">Use a different email</button>
         </div>`;
     }
@@ -2328,11 +2392,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#email-link-card').addEventListener('click', async e => {
     const act = e.target.closest('[data-si]')?.dataset.si;
     if (!act) return;
-    if (act === 'send') {
+    if (act === 'send' || act === 'have') {
       const v = $('#si-email').value.trim();
       const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
       $('#si-email').setAttribute('aria-invalid', String(!ok)); $('#si-email-err').hidden = ok;
       if (!ok) { $('#si-email').focus(); return; }
+      if (act === 'have') { renderEmailCard(v, '', true); $('#si-code').focus(); return; }
       e.target.closest('button').disabled = true;
       await sendCode(v);
     }
@@ -2347,7 +2412,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       }
       await afterSignIn(r.next);
     }
-    if (act === 'again') { await sendCode(sentTo); toast('Sent. Use the newest code. The earlier one no longer works.'); }
+    if (act === 'again') { await sendCode(sentTo); toast(haveCode ? 'Sent. Use the code in the new email.' : 'Sent. Use the newest code. The earlier one no longer works.'); }
     if (act === 'other') { renderEmailCard(null); $('#si-email').select(); }
   });
   $('#email-link-card').addEventListener('keydown', e => {
@@ -2375,7 +2440,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       const until = new Date(r.expires);
       $('#link-why').textContent = r.kind === 'officer'
         ? `${r.issued_by} sent you this link so you can ${r.purpose === 'renew' ? 'renew your membership' : 'sign in to the club app'}.`
-        : 'Tap the button below to finish signing in on this phone.';
+        : `${TAP} the button below to finish signing in on this ${DEVICE}.`;
       $('#link-expiry').textContent = `This link works once, until ${until.toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. If you're not ${r.first}, simply close this page.`;
     } catch (e) {
       $('#link-title').textContent = 'This link has stopped working';
@@ -2411,10 +2476,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     el.innerHTML = `
       <div class="section-title"><h3>Signing in</h3><p class="muted">You never need a password for the club.</p></div>
       <div class="kv"><div class="row"><span class="k">Fingerprint or face sign-in</span>
-        <span class="v">${here ? '<span class="badge ok"><span class="led"></span>On for this phone</span>' : '<span class="badge muted"><span class="led"></span>Not set up on this phone</span>'}</span></div>
+        <span class="v">${here ? `<span class="badge ok"><span class="led"></span>On for this ${DEVICE}</span>` : `<span class="badge muted"><span class="led"></span>Not set up on this ${DEVICE}</span>`}</span></div>
         ${others ? `<div class="row"><span class="k">Other phones and computers</span><span class="v">${others === 1 ? 'One more is set up' : `${others} more are set up`}</span></div>` : ''}</div>
       <div class="btn-row">
-        ${here ? '<button class="btn btn-secondary" type="button" data-sec="off">Turn off on this phone</button>'
+        ${here ? `<button class="btn btn-secondary" type="button" data-sec="off">Turn off on this ${DEVICE}</button>`
           : canPasskey ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
         <button class="btn btn-secondary" type="button" data-sec="out">Sign out</button>
       </div>`;
@@ -2445,6 +2510,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (h.startsWith('link:')) return openLink(h.slice(5));
     if (h === 'link' && !linkToken) return showTab(auth.signedIn ? 'profile' : 'signin');
     if ((h === 'join-done' || h === 'renew-done') && !auth.signedIn) {
+      clearDraft();
       // Paid, but in a different browser or app from the one that started (PayPal can switch).
       // The payment is safe on the server; signing in here takes the code from the email.
       $('#si-paid-text').textContent = h === 'join-done'
@@ -2455,10 +2521,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       auth.after = h === 'join-done' ? 'card' : 'renew';
       return showTab('signin', true);
     }
-    if (h === 'join-done') { history.replaceState(null, '', '#join'); showTab('join'); return showJoinDone(); }
+    if (h === 'join-done') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join'); return showJoinDone(); }
     if (h === 'renew-done') { history.replaceState(null, '', '#renew'); return paid('renew'); }
-    if (h === 'join-cancelled') { history.replaceState(null, '', '#join'); showTab('join'); goStep(3); return toast('Payment cancelled. Nothing was charged.'); }
-    if (h === 'pay-problem') { history.replaceState(null, '', '#join'); showTab(auth.signedIn ? 'renew' : 'join'); return toast("PayPal didn't finish the payment. Nothing was charged. Please try again."); }
+    if (h === 'join-cancelled') {
+      history.replaceState(null, '', '#join'); showTab('join'); goStep(3);
+      return toast(restoreDraft() ? 'Payment cancelled. Nothing was charged. Your details are still here.' : 'Payment cancelled. Nothing was charged.');
+    }
+    if (h === 'pay-problem') {
+      history.replaceState(null, '', '#join');
+      if (auth.signedIn) showTab('renew');
+      else { showTab('join'); goStep(3); restoreDraft(); }
+      return toast("PayPal didn't finish the payment. Please try again, or ask any club officer for help.");
+    }
+    if (h === 'join-pending') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join'); return goStep(5); }
+    if (h === 'renew-pending') { history.replaceState(null, '', '#renew'); return showTab(auth.signedIn ? 'renew' : 'signin'); }
     showTab(h || (auth.signedIn ? 'card' : 'join'));
   };
   const boot = async () => {

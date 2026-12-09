@@ -1,0 +1,12 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub pending PayPal payments, site "@SITE@"
+
+[Timer]
+# Arizona daytime, so emails about cleared payments arrive at a sensible hour.
+OnCalendar=*-*-* 08,11,14,17:05 America/Phoenix
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

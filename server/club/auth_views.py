@@ -71,15 +71,14 @@ def signin_email(person, token, code, kind="self", issued_by=None, purpose=""):
     else:
         lead = "You asked to sign in to the AZAVClub app."
         life = f"They work once, for {settings.SELF_LINK_MINUTES} minutes."
-    body_text = (
-        f"Hello {person.first},\n\n{lead}\n\n"
-        f"Your sign-in code is {code}\n\n"
-        f"Type the code into the app where you asked for it. Or tap this link to sign in on this phone or computer:\n"
-        f"{link_url(token)}\n\n"
-        f"{life} If you didn't expect this email, you can ignore it. Nobody can sign in without the code or link.\n\n"
-        f"Arizona Audio/Video Club\n"
-    )
-    mail.send(person.email, f"{code} is your AZAVClub sign-in code", body_text)
+    letter = (mail.Letter(person.first).p(lead).code(code)
+              .p("Type the code into the app where you asked for it. Or tap the button to sign in on this phone or computer."
+                 if kind != "officer" else
+                 "Tap the button to sign in on this phone or computer. Or, on the club app's Sign in screen, "
+                 "tap \"I already have a code\" and type the code.")
+              .button("Sign in to the club app", link_url(token))
+              .small(f"{life} If you didn't expect this email, you can ignore it. Nobody can sign in without the code or link."))
+    mail.send(person.email, f"{code} is your AZAVClub sign-in code", letter)
 
 
 def fmt_date(d):
@@ -98,13 +97,20 @@ def person_json(p):
     }
 
 
+def _pending(p):
+    """A renewal PayPal is still holding (a bank payment), so the app doesn't ask for another."""
+    from .models import Checkout
+    c = Checkout.waiting().filter(person=p).first() if p else None
+    return {"amount": str(c.amount), "since": timezone.localtime(c.pending_since).date().isoformat()} if c else None
+
+
 @require_GET
 @ensure_csrf_cookie
 def me(request):
     p = current_person(request)
     from . import paypal
     return ok({
-        "signed_in": bool(p), "person": person_json(p) if p else None,
+        "signed_in": bool(p), "person": person_json(p) if p else None, "pending": _pending(p),
         "today": rules.today().isoformat(), "dues": str(rules.dues()), "a6": rules.a6_on(),
         "grace_days": settings.GRACE_DAYS, "soon_days": settings.SOON_DAYS,
         "paypal": paypal.mode(), "mail": settings.MAIL_BACKEND, "poc": settings.POC,
@@ -140,12 +146,12 @@ def email_request(request):
             if unknown_today > settings.UNKNOWN_EMAILS_PER_DAY:
                 log.warning("not sending a 'not on file' email: %s today", unknown_today)
                 return ok({"sent_to": email, "minutes": settings.SELF_LINK_MINUTES})
-            mail.send(email, "Signing in to AZAVClub", (
-                "Hello,\n\nSomeone asked to sign in to the AZAVClub app with this email address, "
-                "but the club doesn't have it on file.\n\n"
-                f"If it was you, the club may have a different address for you. Any officer can help at a meeting. "
-                f"To join the club, visit {settings.MEMBERS_URL}#join\n\n"
-                "If it wasn't you, you can ignore this email.\n\nArizona Audio/Video Club\n"))
+            mail.send(email, "Signing in to AZAVClub", mail.Letter()
+                      .p("Someone asked to sign in to the AZAVClub app with this email address, "
+                         "but the club doesn't have it on file.")
+                      .p("If it was you, the club may have a different address for you. Any officer can help at a meeting.")
+                      .button("Join the club", f"{settings.MEMBERS_URL}#join")
+                      .small("If it wasn't you, you can ignore this email."))
     except mail.MailError:
         return err("We couldn't send the email just now. Please try again in a few minutes, or ask an officer.", 503)
     # Same answer either way, so this screen can't be used to find out who's a member.

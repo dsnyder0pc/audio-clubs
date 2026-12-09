@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import _clean_addresses
-from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
+from .models import AuditEntry, Checkout, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
@@ -209,10 +209,12 @@ def _welcome_email(p):
         nxt = ("Within a week, a member of the Steering Committee will call you. Your 12 months start that day."
                if p.awaiting_welcome else f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
         from .auth_views import link_url
-        mail.send(p.email, "Welcome to the Arizona Audio/Video Club", (
-            f"Hello {p.first},\n\nThank you for joining {rules.day_part()}.\n\n{nxt}\n\n"
-            f"The club app shows your club card for the door. To open it on your phone, use this code: {code}\n"
-            f"or tap this link: {link_url(token)}\n(They work once, for 7 days.)\n\nArizona Audio/Video Club\n"))
+        mail.send(p.email, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
+                  .p(f"Thank you for joining {rules.day_part()}.").p(nxt)
+                  .p("The club app shows your club card for the door. To open it on your phone, tap the button. "
+                     "Or, on the app's Sign in screen, tap \"I already have a code\" and type this code.")
+                  .code(code).button("Open the club app", link_url(token))
+                  .small("The code and the button work once, for 7 days."))
     except mail.MailError:
         pass
 
@@ -226,10 +228,15 @@ def payments(request):
     start = timezone.make_aware(datetime.combine(day, time.min))
     rows = (Payment.objects.filter(paid_at__gte=start, paid_at__lt=start + timedelta(days=1))
             .select_related("person", "recorded_by").order_by("-paid_at"))
+    pending = Checkout.waiting().select_related("person").order_by("pending_since")
     audit(request, "sc", "payments-list", detail=day.isoformat())
     return ok({"payments": [{"name": x.person.name, "purpose": x.purpose, "method": x.method, "amount": str(x.amount),
                              "check_number": x.check_number, "at": clock(x.paid_at),
-                             "by": x.recorded_by.name if x.recorded_by else "PayPal"} for x in rows]})
+                             "by": x.recorded_by.name if x.recorded_by else "PayPal"} for x in rows],
+               # Bank payments PayPal is still holding. They finish by themselves when they clear.
+               "pending": [{"name": c.join_data["name"] if c.purpose == "join" else c.person.name, "purpose": c.purpose,
+                            "amount": str(c.amount), "since": timezone.localtime(c.pending_since).date().isoformat()}
+                           for c in pending]})
 
 
 # ---------- Welcome calls ----------
@@ -277,9 +284,10 @@ def approve(request):
         p.save()
     audit(request, "sc", "approve", p)
     try:
-        mail.send(p.email, "You're a full member of the Arizona Audio/Video Club", (
-            f"Hello {p.first},\n\nWelcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.\n\n"
-            f"You can now see other members' names in the club app: {settings.MEMBERS_URL}\n\nArizona Audio/Video Club\n"))
+        mail.send(p.email, "You're a full member of the Arizona Audio/Video Club", mail.Letter(p.first)
+                  .p(f"Welcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
+                  .p("You can now see other members' names in the club app.")
+                  .button("Open the club app", settings.MEMBERS_URL))
     except mail.MailError:
         pass
     return ok({"person": brief(p)})

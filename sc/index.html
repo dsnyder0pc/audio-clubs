@@ -901,6 +901,11 @@ body.signed-out .tabbar { display: none; }
           <h3><span data-daypart-own>Tonight's</span> payments</h3>
           <ul class="rows" id="payment-list"></ul>
         </div>
+        <div class="card stack" id="pending-card" hidden>
+          <h3>Waiting at PayPal</h3>
+          <p class="help">Bank payments take a few business days to clear. Each one finishes by itself when it does, and the member gets an email.</p>
+          <ul class="rows" id="pending-list"></ul>
+        </div>
       </div>
     </section>
 
@@ -1883,6 +1888,9 @@ body.signed-out .tabbar { display: none; }
     $('#payment-list').innerHTML = list.length
       ? list.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joined' : 'Renewed'}, ${esc(how(x))}, ${money(x.amount)}. ${x.by === 'PayPal' ? 'Paid in the Members app.' : `Taken by ${esc(x.by)}.`}</span></div><span class="when">${esc(x.at)}</span></li>`).join('')
       : '<li class="row-static empty">Nothing yet today.</li>';
+    const pending = r.pending || [];
+    $('#pending-card').hidden = !pending.length;
+    $('#pending-list').innerHTML = pending.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joining' : 'Renewing'}, ${money(x.amount)} by bank payment through PayPal.</span></div><span class="when num">Since ${esc(fmtShort(x.since))}</span></li>`).join('');
   };
   wireSearch($('#pay-search'), $('#pay-results'), p => {
     const s = p.membership.status;
