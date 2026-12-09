@@ -272,6 +272,20 @@ class NearbyTests(Base):
         for k in ("email", "phone", "line1", "zip", "name"):
             self.assertNotIn(f'"{k}"', text)
 
+    def test_one_common_interest_per_example_without_repeats(self):
+        members = [p for p in Person.objects.all() if rules.status(p) in ("current", "soon", "grace", "lifetime")]
+        count = lambda i: sum(i in p.interests for p in members)
+        for signed_in in (False, True):
+            if signed_in:
+                self.sign_in_as(self.bob)
+            ex = self.client.get("/api/nearby").json()["examples"]
+            self.assertTrue(ex)
+            for e in ex:
+                self.assertEqual(len(e["interests"]), 1)
+                self.assertGreaterEqual(count(e["interests"][0]), 3, e)
+            pairs = [(e["city"], e["interests"][0]) for e in ex]
+            self.assertEqual(len(pairs), len(set(pairs)))
+
     def test_a_city_with_fewer_than_three_members_is_never_named(self):
         cities = {e["city"] for e in self.client.get("/api/nearby").json()["examples"]}
         self.assertTrue(cities <= {"Peoria", "Sun City West", "Glendale"}, cities)

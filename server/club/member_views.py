@@ -359,6 +359,7 @@ def _city(p):
 def nearby(request):
     """Unnamed examples of what members enjoy, by city, for everyone: visitors, candidates and
     members (DESIGN.md D13). Never a name, street or contact, and never a name joined to a city.
+    Each example names one interest that 3 or more members share.
     A city is named only where 3 or more approved members live. Signed-in people see more
     examples, led by members who share their interests. The pick is the same all day, so the
     page doesn't change on every visit."""
@@ -381,10 +382,22 @@ def nearby(request):
                 order.append(by_city[city].pop(0))
     if mine:
         order.sort(key=lambda p: not (mine & set(p.interests)))  # stable: keeps the spread
-    examples = []
-    for p in order[:8 if me else 5]:
-        picked = sorted(p.interests, key=lambda i: (i not in mine, p.interests.index(i)))[:2]
-        examples.append({"city": _city(p), "interests": picked})
+    # One interest per example, and only one that 3 or more members share, so an example can't be
+    # matched to a named member by a rare interest or an unusual mix (D13). No repeats.
+    common = {}
+    for p in members:
+        for i in p.interests:
+            common[i] = common.get(i, 0) + 1
+    examples, seen = [], set()
+    for p in order:
+        choices = [i for i in p.interests if common.get(i, 0) >= 3]
+        choices.sort(key=lambda i: (i not in mine, p.interests.index(i)))
+        pick = next((i for i in choices if (_city(p), i) not in seen), None)
+        if pick:
+            seen.add((_city(p), pick))
+            examples.append({"city": _city(p), "interests": [pick]})
+        if len(examples) == (8 if me else 5):
+            break
     out = {"examples": examples, "total": len(members), "region": settings.CLUB_REGION}
     if me and rules.status(me) == "candidate":
         out["drive"] = _drive_counts(me, members)
