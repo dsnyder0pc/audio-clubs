@@ -617,7 +617,7 @@ def _when(dt):
 def _issue_json(n):
     out = {"month": f"{n.month:%Y-%m}", "name": newsletter.month_name(n.month), "url": newsletter.url(n),
            "file_name": n.original_name, "uploaded": _when(n.uploaded_at),
-           "sending": not n.sent_at and n.send_at <= timezone.now(),
+           "sending": newsletter.sending(n), "problem": n.problem,
            "uploaded_by": n.uploaded_by.name if n.uploaded_by else "", "send_at": _when(n.send_at),
            "sent": _when(n.sent_at) if n.sent_at else None}
     if n.sent_at:
@@ -628,12 +628,12 @@ def _issue_json(n):
 @require_GET
 @needs("newsletter")
 def newsletter_state(request):
-    open_months = newsletter.months_open()
+    open_months, this = newsletter.months_open(), newsletter.first_of(rules.today())
     waiting = {n.month: n for n in Newsletter.objects.filter(sent_at__isnull=True)}
     sent = Newsletter.objects.filter(sent_at__isnull=False).order_by("-month")[:12]
     return ok({
         "open": [{"month": f"{m:%Y-%m}", "name": newsletter.month_name(m),
-                  "scheduled": _when(newsletter.send_time(m)), "late": newsletter.is_late(m),
+                  "scheduled": _when(newsletter.send_time(m)), "late": newsletter.is_late(m), "early": m > this,
                   "issue": _issue_json(waiting[m]) if m in waiting else None} for m in open_months],
         "sent": [_issue_json(n) for n in sent],
         "recipients": len(newsletter.recipients()),
@@ -652,7 +652,12 @@ def _open_month(raw):
 @needs("newsletter")
 def newsletter_upload(request):
     """The editor uploads a month's PDF (multipart: month, file). It replaces an unsent copy."""
-    month = _open_month(str(request.POST.get("month", "")))
+    raw = str(request.POST.get("month", ""))
+    month = _open_month(raw)
+    fix = None if month else Newsletter.objects.filter(sent_at__isnull=False).filter(
+        month=_month_or_none(raw)).first()
+    if fix:
+        month = fix.month  # a corrected copy of a sent issue, at the same link
     if not month:
         return err("Please pick this month's or next month's issue.")
     f = request.FILES.get("file")
@@ -666,8 +671,16 @@ def newsletter_upload(request):
         return err("That file isn't a PDF. Please choose the newsletter's PDF file.")
     replaced = Newsletter.objects.filter(month=month).exists()
     n = newsletter.store(f, month, request.person)
-    audit(request, "sc", "newsletter-upload", detail=f"{month:%Y-%m}{' (replaced)' if replaced else ''}")
+    how = " (replaced after sending)" if fix else " (replaced)" if replaced else ""
+    audit(request, "sc", "newsletter-upload", detail=f"{month:%Y-%m}{how}")
     return ok({"issue": _issue_json(n)})
+
+
+def _month_or_none(raw):
+    try:
+        return date.fromisoformat(f"{raw}-01") if re.fullmatch(r"\d{4}-\d{2}", raw) else None
+    except ValueError:
+        return None
 
 
 def _waiting(data):
@@ -711,6 +724,9 @@ def newsletter_remove(request):
     n = _waiting(body(request))
     if not n:
         return err("There's no waiting issue for that month.")
+    if newsletter.sending(n):
+        return err("It's already going out to members, so it can't be removed. You can still replace the PDF "
+                   "with a corrected copy, at the same link.", 409)
     audit(request, "sc", "newsletter-remove", detail=f"{n.month:%Y-%m}")
     newsletter.remove(n)
     return ok()

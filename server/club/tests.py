@@ -1395,15 +1395,16 @@ class NewsletterTests(Base):
             self.assertTrue((Path(self.media) / "newsletters" / n.file).exists())
             self.assertRegex(n.file, r"^2027-01-[\w-]{12}\.pdf$", "the link can't be guessed before it's sent")
             old = n.file
-            self.upload("2027-01")  # a corrected copy replaces it, and the old link dies
+            self.upload("2027-01", self.PDF + b"v2")  # a corrected copy replaces it at the same link
             n.refresh_from_db()
-            self.assertNotEqual(n.file, old)
-            self.assertFalse((Path(self.media) / "newsletters" / old).exists())
+            self.assertEqual(n.file, old)
+            self.assertTrue((Path(self.media) / "newsletters" / old).read_bytes().endswith(b"v2"))
         with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 2, 16, 15)), \
                 mock.patch("club.rules.today", return_value=date(2027, 2, 16)):
             r = self.upload("2027-02")
             self.assertIn("February 17 at 9:00 am", r.json()["issue"]["send_at"])
-            self.assertEqual(self.upload("2027-01").status_code, 400, "January's turn has passed")
+            self.assertEqual(self.upload("2026-12").status_code, 400, "December was never uploaded, and its month is over")
+            self.assertEqual(self.upload("2027-01").status_code, 200, "January, uploaded but not yet sent, can be replaced")
         self.assertEqual(newsletter.send_time(date(2027, 3, 1), self.at(2027, 3, 14, 8)), self.at(2027, 3, 14, 9))
 
     def test_bad_files_and_access(self):
@@ -1529,7 +1530,9 @@ class NewsletterTests(Base):
             self.assertTrue(self.client.get("/api/sc/newsletter").json()["open"][0]["issue"]["sending"])
         with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 2, 16)), \
                 mock.patch("club.rules.today", return_value=date(2027, 2, 16)):
-            o = self.client.get("/api/sc/newsletter").json()["open"][0]
+            opened = self.client.get("/api/sc/newsletter").json()["open"]
+            self.assertEqual(opened[0]["month"], "2027-01", "January, still waiting to go, stays first")
+            o = opened[1]
             self.assertEqual((o["month"], o["late"]), ("2027-02", True))
             self.assertIn("February 17 at 9:00 am", o["scheduled"])
         n = Newsletter.objects.get()
@@ -1572,6 +1575,84 @@ class NewsletterTests(Base):
         self.assertIn("/sc/#newsletter", missed)
         self.assertNotIn(":00 am am", missed)
 
+    def test_replace_keeps_the_link_even_after_sending(self):
+        """Owner, 2026-12-09: Jim can upload a fix when members report errors; the emailed link
+        stays the same and opens the corrected copy."""
+        from unittest import mock
+        from club import newsletter
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            link = self.upload("2027-01").json()["issue"]["url"]
+            self.assertEqual(self.upload("2027-01", self.PDF + b"v2").json()["issue"]["url"], link)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 9)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            newsletter.tick()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 20)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 20)):
+            r = self.upload("2027-01", self.PDF + b"v3", name="AZAV Jan 2027 fixed.pdf")
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()["issue"]["url"], link)
+        n = Newsletter.objects.get()
+        self.assertTrue((Path(self.media) / "newsletters" / n.file).read_bytes().endswith(b"v3"))
+        self.assertEqual(n.original_name, "AZAV Jan 2027 fixed.pdf")
+        self.assertEqual(len(list((Path(self.media) / "newsletters").iterdir())), 1, "no stray copies")
+        sends = n.sends.count()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 20, 10)):
+            self.assertEqual(newsletter.tick(), [], "a fix isn't emailed again")
+        self.assertEqual(n.sends.count(), sends)
+        self.assertTrue(AuditEntry.objects.filter(action="newsletter-upload", detail__contains="after sending").exists())
+
+    def test_last_months_waiting_issue_stays_visible(self):
+        """Uploaded late on Dec 31, it goes out Jan 1 at 9; on Jan 1 at 8 it must still be on the screen."""
+        from unittest import mock
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2026, 12, 31, 23)), \
+                mock.patch("club.rules.today", return_value=date(2026, 12, 31)):
+            self.upload("2026-12")
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 1, 8)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 1)):
+            r = self.client.get("/api/sc/newsletter").json()
+            self.assertEqual(r["open"][0]["month"], "2026-12")
+            self.assertTrue(r["open"][0]["issue"])
+            self.assertEqual(self.upload("2026-12").status_code, 200, "can still be replaced")
+            self.assertEqual(self.post("/api/sc/newsletter/remove", {"month": "2026-12"}).status_code, 200)
+            self.assertEqual(self.upload("2026-12").status_code, 400, "a month that's over can't be started late")
+
+    def test_club_email_down_retries_instead_of_marking_sent(self):
+        from unittest import mock
+        from club import newsletter
+        n = Newsletter.objects.create(month=date(2027, 1, 1), file="2027-01-x.pdf", send_at=self.at(2027, 1, 14, 9))
+        down = mail.MailError("Gmail refused the message (401)")
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 9)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            with mock.patch("club.mail.send", side_effect=down):
+                self.assertEqual(newsletter.tick(), [])
+            n.refresh_from_db()
+            self.assertIsNone(n.sent_at, "not sent while the club's email is down")
+            self.assertTrue(n.problem)
+            self.assertEqual(newsletter.counts(n)["failed"], 0, "no one is written off")
+            self.sign_in_as(self.editor)
+            issue_json = self.client.get("/api/sc/newsletter").json()["open"][0]["issue"]
+            self.assertTrue(issue_json["problem"])
+            OutboxEmail.objects.all().delete()
+            self.assertEqual([x.pk for x in newsletter.tick()], [n.pk], "the next run sends it")
+        n.refresh_from_db()
+        self.assertEqual((newsletter.counts(n)["failed"], n.problem), (0, ""))
+        self.assertGreater(newsletter.counts(n)["sent"], 3)
+
+    def test_remove_is_refused_once_sending_has_begun(self):
+        from unittest import mock
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            self.upload("2027-01")
+            self.post("/api/sc/newsletter/send-now", {"month": "2027-01"})
+            r = self.post("/api/sc/newsletter/remove", {"month": "2027-01"})
+            self.assertEqual(r.status_code, 409)
+            self.assertIn("replace", r.json()["error"])
+        self.assertTrue(Newsletter.objects.exists())
+
     def test_send_now_test_copy_and_remove(self):
         from unittest import mock
         self.sign_in_as(self.editor)
@@ -1581,10 +1662,12 @@ class NewsletterTests(Base):
             OutboxEmail.objects.all().delete()
             r = self.post("/api/sc/newsletter/test", {"month": "2027-01"})
             self.assertEqual(list(OutboxEmail.objects.values_list("to", flat=True)), [self.editor.email])
-            self.post("/api/sc/newsletter/send-now", {"month": "2027-01"})
-            self.assertEqual(Newsletter.objects.get().send_at, self.at(2027, 1, 5))
             f = Newsletter.objects.get().file
             self.assertEqual(self.post("/api/sc/newsletter/remove", {"month": "2027-01"}).status_code, 200)
+            self.upload("2027-01")
+            self.post("/api/sc/newsletter/send-now", {"month": "2027-01"})
+            self.assertEqual(Newsletter.objects.get().send_at, self.at(2027, 1, 5))
+            Newsletter.objects.all().delete()
             self.assertFalse(Newsletter.objects.exists())
             self.assertFalse((Path(self.media) / "newsletters" / f).exists())
         self.assertTrue(AuditEntry.objects.filter(action="newsletter-upload").exists())

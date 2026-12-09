@@ -60,7 +60,11 @@ def months_open(today=None):
     this = first_of(today or rules.today())
     sent = set(Newsletter.objects.filter(month__in=[this, next_month(this)], sent_at__isnull=False)
                .values_list("month", flat=True))
-    return [m for m in (this, next_month(this)) if m not in sent]
+    # An issue still waiting from an earlier month (uploaded late on the 31st, say) stays on the
+    # editor's screen until it goes; a month that's over can't be started late.
+    earlier = list(Newsletter.objects.filter(month__lt=this, sent_at__isnull=True).order_by("month")
+                   .values_list("month", flat=True))
+    return earlier + [m for m in (this, next_month(this)) if m not in sent]
 
 
 def folder():
@@ -92,26 +96,40 @@ def clean_name(name):
     return "".join(c for c in base if c.isprintable()).strip()[:120]
 
 
-def store(upload, month, person):
-    """Save an uploaded PDF as the month's issue, replacing an unsent one (its old link stops
-    working). The caller checked the month is open and the file is a PDF."""
+def _write(upload, name):
+    """Write the file under a temporary name, then swap it in, so anyone opening the link at that
+    moment gets the old copy or the new one, never half of one."""
     folder().mkdir(parents=True, exist_ok=True)
-    name = f"{month:%Y-%m}-{secrets.token_urlsafe(9)}.pdf"
-    path = folder() / name
-    with open(path, "wb") as f:
+    tmp = folder() / f".{name}.{secrets.token_hex(4)}.part"
+    with open(tmp, "wb") as f:
         for chunk in upload.chunks():
             f.write(chunk)
-    os.chmod(path, 0o640)  # Nginx reads it through the folder's group
-    old = Newsletter.objects.filter(month=month).first()
-    if old:
-        _remove_file(old)
-        old.file, old.size, old.uploaded_by, old.uploaded_at = name, upload.size, person, timezone.now()
-        old.original_name = clean_name(upload.name)
-        old.send_at = send_time(month)
-        old.save()
-        return old
-    return Newsletter.objects.create(month=month, file=name, size=upload.size, uploaded_by=person,
-                                     original_name=clean_name(upload.name), send_at=send_time(month))
+    os.chmod(tmp, 0o640)  # Nginx reads it through the folder's group
+    os.replace(tmp, folder() / name)
+
+
+def store(upload, month, person):
+    """Save an uploaded PDF as the month's issue. A replacement, before or after sending, keeps
+    the same link (owner, 2026-12-09), so a corrected copy reaches everyone who opens the email.
+    The caller checked the month may be uploaded and the file is a PDF."""
+    n = Newsletter.objects.filter(month=month).first()
+    if not n:
+        try:
+            n = Newsletter.objects.create(month=month, file=f"{month:%Y-%m}-{secrets.token_urlsafe(9)}.pdf",
+                                          send_at=send_time(month))
+        except IntegrityError:  # the same month uploaded twice at once
+            n = Newsletter.objects.get(month=month)
+    _write(upload, n.file)
+    n.size, n.uploaded_by, n.uploaded_at = upload.size, person, timezone.now()
+    n.original_name = clean_name(upload.name)
+    if not n.sent_at and n.send_at > timezone.now():
+        n.send_at = send_time(month)
+    n.save()
+    return n
+
+
+def sending(n, now=None):
+    return not n.sent_at and n.send_at <= (now or timezone.now())
 
 
 def _remove_file(n):
@@ -144,9 +162,16 @@ def subject(n):
     return f"The AZAVClub newsletter for {month_name(n.month)}"
 
 
+# This many failures in a row means the club's email itself is down (Gmail accepts mail to
+# addresses that don't exist; those bounce later to the club's inbox), not bad addresses.
+OUTAGE = 3
+
+
 def send_issue(n):
-    """Email the issue to every recipient who hasn't had it. Safe to run again after an interruption."""
+    """Email the issue to every recipient who hasn't had it. Safe to run again after an
+    interruption. If the club's email is down, stop, record why, and leave it for the next run."""
     done = set(n.sends.values_list("person_id", flat=True))
+    streak, delivered = [], False
     for p in recipients():
         if p.pk in done:
             continue
@@ -160,13 +185,28 @@ def send_issue(n):
             except mail.MailError as e:
                 log.warning("newsletter to person %s failed: %s", p.pk, e)
                 result = "failed"
+        if result == "failed":
+            streak.append(p)
+            if len(streak) >= OUTAGE and not delivered or len(streak) >= OUTAGE * 2:
+                n.problem = "The club's email isn't working. The app tries again every 15 minutes."
+                n.save(update_fields=["problem"])
+                log.warning("newsletter %s paused: the club's email looks down", n.month)
+                return False
+            continue  # written down below if the next copies go through
+        delivered = True
+        for q in streak:  # isolated failures between deliveries: those addresses, not the service
+            NewsletterSend.objects.get_or_create(newsletter=n, person=q, defaults={"result": "failed"})
+        streak = []
         try:
             NewsletterSend.objects.create(newsletter=n, person=p, result=result)
         except IntegrityError:  # another run got there first
             pass
-    n.sent_at = timezone.now()
-    n.save(update_fields=["sent_at"])
+    for q in streak:
+        NewsletterSend.objects.get_or_create(newsletter=n, person=q, defaults={"result": "failed"})
+    n.sent_at, n.problem = timezone.now(), ""
+    n.save(update_fields=["sent_at", "problem"])
     _report_failures(n)
+    return True
 
 
 def _report_failures(n):
@@ -178,9 +218,9 @@ def _report_failures(n):
     names = "; ".join(f"{p.name} ({p.email})" for p in failed)
     _tell(_people_with(sorted(OFFICERS)), f"The {MONTHS[n.month.month - 1]} newsletter didn't reach {len(failed)} "
           f"{'member' if len(failed) == 1 else 'members'}",
-          [f"The {month_name(n.month)} newsletter couldn't be delivered to: {names}.",
-           "Their email addresses may be wrong. You can correct them on the Members tab of the Steering Committee app, "
-           "and send them the newsletter's link yourself:",
+          [f"The club's email didn't accept the {month_name(n.month)} newsletter for: {names}.",
+           "Check their email addresses on the Members tab of the Steering Committee app, and send them the "
+           "newsletter's link yourself:",
            url(n)],
           ("Open the Steering Committee app", sc_link("members")))
 
@@ -281,6 +321,6 @@ def tick(now=None):
     remind(now)
     sent = []
     for n in due(now):
-        send_issue(n)
-        sent.append(n)
+        if send_issue(n):
+            sent.append(n)
     return sent

@@ -235,6 +235,7 @@ class Newsletter(models.Model):
     uploaded_at = models.DateTimeField(default=timezone.now)
     send_at = models.DateTimeField()
     sent_at = models.DateTimeField(null=True, blank=True)  # when the last email went out
+    problem = models.CharField(max_length=200, blank=True)  # why a due send is waiting, such as the club's email being down
 
 
 class NewsletterSend(models.Model):
