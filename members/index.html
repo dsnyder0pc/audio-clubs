@@ -1786,7 +1786,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="row"><span class="k">Nickname</span><span class="v">${esc(c.nickname) || '<span class="muted">None</span>'}</span></div>
           <div class="row"><span class="k">Email address</span><span class="v num">${esc(c.email)}</span></div>
           <div class="row"><span class="k">Phone number</span><span class="v num">${esc(c.phone)}</span></div>
-        </div>`;
+        </div>${pendingEmailBox()}`;
     } else {
       el.innerHTML = `
         <div class="card-head"><h3>Edit contact info</h3></div>
@@ -1804,6 +1804,21 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }
   };
 
+  // A new email address waits for the code we sent to it (DESIGN.md D14), right here on the card.
+  const pendingEmailBox = () => {
+    const to = ME && ME.email_pending;
+    if (!to) return '';
+    return `
+      <div class="stack" style="margin-top:16px" data-email-pending>
+        <div class="notice"><svg aria-hidden="true"><use href="#i-mail"/></svg><span>To finish changing your email address, type the 6-digit code we sent to <b>${esc(to)}</b>. Until then, the club keeps using ${esc(ME.email)}.</span></div>
+        ${field('pc-code', 'Code from the email', '', 'inputmode="numeric" autocomplete="one-time-code" maxlength="7"')}
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" data-act="email-confirm">Use my new address</button>
+          <button class="btn btn-secondary" type="button" data-act="email-resend">Send the code again</button>
+          <button class="btn btn-secondary" type="button" data-act="email-cancel">Keep my old address</button>
+        </div>
+      </div>`;
+  };
   const addrText = a => `${esc(a.line1)}${a.line2 ? ', ' + esc(a.line2) : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}`;
   const seasonOptions = (sel) => [
     ['Summer Away', 'Winter AZ / Summer Away', 'Here October to April, away May to September'],
@@ -1868,9 +1883,27 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (grp) wireSeason(grp, s => { grp.dataset.picked = s; });
   };
 
-  $('#contact-card').addEventListener('click', e => {
+  $('#contact-card').addEventListener('click', async e => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
+    if (act === 'email-confirm' || act === 'email-resend' || act === 'email-cancel') {
+      const b = e.target.closest('button');
+      b.disabled = true;
+      try {
+        const to = ME.email_pending;
+        const r = act === 'email-confirm' ? await api('profile/email/confirm', { code: $('#pc-code').value })
+          : act === 'email-cancel' ? await api('profile/email/cancel', {})
+          : await api('profile', { email: to });
+        ME = r.person;
+        profile.contact.email = ME.email;
+        renderContact();
+        toast(act === 'email-confirm' ? `Done. The club will use ${ME.email} for you from now on.`
+          : act === 'email-cancel' ? `Kept ${ME.email}. The code we sent won't work now.`
+          : `We sent a new code to ${to}.`);
+        if (act === 'email-resend') $('#pc-code')?.focus();
+      } catch (err) { toast(err.message); b.disabled = false; }
+      return;
+    }
     if (act === 'edit-contact') editing.contact = true;
     if (act === 'cancel-contact') editing.contact = false;
     if (act === 'done-contact') {
@@ -2455,6 +2488,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         interests: [...pillSel.profile], system_note: note.value,
         sharing: { email: isOn('#s-email'), phone: isOn('#s-phone'), avail: isOn('#s-avail'), days: [...pillSel.days], times: [...pillSel.times], busy: $('#av-busy').value.trim() }
       });
+      const askedNew = r.person.email_pending && r.person.email_pending !== (ME && ME.email_pending);
       ME = r.person;
       dirty = false;
       if (!editing.contact) profile.contact = { name: ME.name, nickname: ME.nickname, email: ME.email, phone: ME.phone };
@@ -2465,6 +2499,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       renderSharePreview(); renderStatus();
       $('#p-note-save').hidden = !noteChanged();
       if (say === 'address') say = ME.home === 'not-found' ? 'Saved, but we couldn\'t find this address on the map. Please check it.' : 'Address saved.';
+      if (askedNew) { say = `Saved. Check ${ME.email_pending} for a 6-digit code to finish changing your email address.`; requestAnimationFrame(() => $('#pc-code')?.focus()); }
       if (say) toast(say);
     } catch (e) {
       // Reopen a card whose details the server refused, with what the member typed still in it.

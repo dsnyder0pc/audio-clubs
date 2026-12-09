@@ -142,7 +142,10 @@ class SignIn(models.Model):
     link, both single use. Only hashes are stored."""
     email = models.EmailField()
     person = models.ForeignKey(Person, null=True, blank=True, on_delete=models.CASCADE)
-    kind = models.CharField(max_length=10, choices=[("self", "Asked for it"), ("officer", "Sent by an officer")])
+    # "email": a code that confirms a member's new email address (DESIGN.md D14). It never signs
+    # anyone in: code_signin and the link screens accept only "self" and "officer".
+    kind = models.CharField(max_length=10, choices=[("self", "Asked for it"), ("officer", "Sent by an officer"),
+                                                    ("email", "Confirms a new email address")])
     purpose = models.CharField(max_length=20, blank=True)  # where to land: renew, profile, sc...
     token_hash = models.CharField(max_length=64, unique=True)
     code_hash = models.CharField(max_length=64, blank=True)

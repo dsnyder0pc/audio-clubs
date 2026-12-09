@@ -12,9 +12,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from . import geo, mail, paypal, rules
-from .auth_views import EMAIL_RE, issue, link_url, norm_email, person_json, signin_email
-from .models import Checkout, Payment, Person
-from .util import audit, body, current_person, err, ok, sign_in, signed_in
+from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
+from .models import Checkout, Payment, Person, SignIn
+from .util import audit, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
 INTERESTS = {'DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming',
@@ -342,6 +342,15 @@ def profile_save(request):
         return err("Please enter your full name.", field="name")
     if not EMAIL_RE.match(clean["email"]):
         return err("Please enter a valid email address.", field="email")
+    # A new email address takes effect only once the member types the code we send to it
+    # (DESIGN.md D14): a typo would otherwise send every sign-in code to nowhere.
+    new_email = clean.pop("email")
+    if new_email != p.email:
+        if Person.objects.filter(email=new_email).exclude(pk=p.pk).exists():
+            return err("Another member already uses that email address.", 409, field="email")
+        recent = SignIn.objects.filter(person=p, kind="email", created__gte=timezone.now() - timedelta(minutes=15)).count()
+        if recent >= settings.EMAIL_REQUESTS_PER_15_MIN:
+            return err("We've sent several codes in the last few minutes. Please use the newest one, or try again in 15 minutes.", 429, field="email")
     for k, v in clean.items():
         setattr(p, k, v)
     p.system_note = str(data.get("system_note", p.system_note))[:280]
@@ -353,7 +362,65 @@ def profile_save(request):
     except IntegrityError:
         return err("Another member already uses that email address.", 409, field="email")
     geo.refresh_home(p)
+    if new_email != p.email:
+        SignIn.objects.filter(person=p, kind="email", used_at__isnull=True).update(replaced=True)  # only the newest counts
+        _, code = issue(p, new_email, "email", ip=client_ip(request), life=timedelta(minutes=settings.SELF_LINK_MINUTES))
+        try:
+            mail.send(new_email, f"{code} confirms your new AZAVClub email address", mail.Letter(p.first)
+                      .p("You asked the club to use this email address for you from now on. Type this code "
+                         "on the Profile tab of the club app to make the change.")
+                      .code(code)
+                      .small(f"It works once, for {settings.SELF_LINK_MINUTES} minutes. Until then the club keeps using "
+                             f"your old address. If you didn't ask for this, you can ignore this email."))
+        except mail.MailError:
+            return err("We couldn't send the email just now. Your other changes are saved; please try the email again in a few minutes.", 503, field="email")
     return ok({"person": person_json(p)})
+
+
+@require_POST
+@signed_in
+def email_confirm(request):
+    """Switch to the new email address once the member types the code we sent to it."""
+    p = request.person
+    code = re.sub(r"\D", "", str(body(request).get("code", "")))
+    if len(code) != 6:
+        return err("The code has 6 digits.")
+    with transaction.atomic():
+        s = (SignIn.objects.select_for_update().filter(person=p, kind="email", used_at__isnull=True, replaced=False,
+                                                       expires__gt=timezone.now()).order_by("-created").first())
+        if not s:
+            return err("That code has expired. Change your email address again to get a new one.", 400, expired=True)
+        if s.attempts >= settings.CODE_ATTEMPTS:
+            return err("Too many tries with that code. Change your email address again to get a new one.", 400, expired=True)
+        s.attempts += 1
+        if not code_matches(s, code):
+            s.save(update_fields=["attempts"])
+            return err("That code doesn't match. Check the newest email and try again.", 400)
+        if Person.objects.filter(email=s.email).exclude(pk=p.pk).exists():
+            s.replaced = True
+            s.save(update_fields=["attempts", "replaced"])
+            return err("Another member already uses that email address.", 409)
+        old = p.email
+        s.used_at = timezone.now()
+        s.save(update_fields=["attempts", "used_at"])
+        p.email = s.email
+        p.save(update_fields=["email"])
+    audit(request, "members", "email-changed", subject=p, detail="own email address, confirmed by code")
+    try:
+        mail.send(old, "Your AZAVClub email address was changed", mail.Letter(p.first)
+                  .p(f"The club will use {p.email} for you from now on, including for sign-in codes.")
+                  .p("If you didn't make this change, please tell any club officer."))
+    except mail.MailError:
+        pass
+    return ok({"person": person_json(p)})
+
+
+@require_POST
+@signed_in
+def email_cancel(request):
+    """Keep the old address: the code sent to the new one stops working."""
+    SignIn.objects.filter(person=request.person, kind="email", used_at__isnull=True).update(replaced=True)
+    return ok({"person": person_json(request.person)})
 
 
 APPROVED = ("current", "soon", "grace", "lifetime")

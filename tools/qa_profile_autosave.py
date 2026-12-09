@@ -106,6 +106,32 @@ with sync_playwright() as p:
     check("an incomplete address isn't saved", me()["addresses"][0]["line1"] == "100 N Leaving Tab Rd")
     check("and the member is told", "isn't saved yet" in toast(), toast())
 
+    # K. A new email address waits for the code sent to it (DESIGN.md D14).
+    def outbox_code(to):
+        out = subprocess.run([sys.executable, "manage.py", "shell", "-c",
+                              f"from club.models import OutboxEmail; print(OutboxEmail.objects.filter(to='{to}').order_by('-id').first().body)"],
+                             cwd=SERVER, capture_output=True, text=True, check=True).stdout
+        return re.search(r"\b(\d{6})\b", out).group(1)
+    profile()
+    pg.click('#contact-card [data-act="edit-contact"]')
+    pg.fill("#pc-email", "bob.new@example.org")
+    pg.click('#contact-card [data-act="done-contact"]'); pg.wait_for_timeout(900)
+    check("a new email isn't used until confirmed", me()["email"] == "robert.hennessey@example.com" and me()["email_pending"] == "bob.new@example.org")
+    check("the card asks for the code", pg.is_visible("#pc-code") and "bob.new@example.org" in pg.inner_text("[data-email-pending]"), toast())
+    pg.fill("#pc-code", "000000"); pg.click('#contact-card [data-act="email-confirm"]'); pg.wait_for_timeout(600)
+    check("a wrong code says so and changes nothing", "doesn't match" in toast() and me()["email"] == "robert.hennessey@example.com", toast())
+    pg.fill("#pc-code", outbox_code("bob.new@example.org")); pg.click('#contact-card [data-act="email-confirm"]'); pg.wait_for_timeout(800)
+    check("the right code switches the address", me()["email"] == "bob.new@example.org" and pg.locator("[data-email-pending]").count() == 0, toast())
+    pg.click('#contact-card [data-act="edit-contact"]')
+    pg.fill("#pc-email", "robert.hennessey@example.com")
+    pg.click('#contact-card [data-act="done-contact"]'); pg.wait_for_timeout(900)
+    pg.click('#contact-card [data-act="email-cancel"]'); pg.wait_for_timeout(600)
+    check("Keep my old address cancels the change", me()["email"] == "bob.new@example.org" and not me()["email_pending"], toast())
+    pg.click('#contact-card [data-act="edit-contact"]')
+    pg.fill("#pc-email", "robert.hennessey@example.com")
+    pg.click('#contact-card [data-act="done-contact"]'); pg.wait_for_timeout(900)
+    pg.fill("#pc-code", outbox_code("robert.hennessey@example.com")); pg.click('#contact-card [data-act="email-confirm"]'); pg.wait_for_timeout(800)
+
     # J. Switching away from the app saves a pending change.
     profile(); n = len(posts)
     pills.nth(7).click()

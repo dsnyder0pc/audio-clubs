@@ -5,7 +5,7 @@ import re
 from datetime import timedelta
 
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from club import rules
@@ -439,12 +439,69 @@ class DriveTimeTests(Base):
         self.assertEqual([geo.rounded(m) for m in (0, 1, 5, 5.1, 22, 29.9)], [5, 5, 5, 10, 25, 30])
 
 
+class EmailChangeTests(Base):
+    """A new email address takes effect only after the member types the code sent to it
+    (DESIGN.md D14). A typo on Profile used to send every later sign-in code to nowhere (2026-12-09)."""
+
+    def change(self, new):
+        self.sign_in_as(self.bob)
+        r = self.post("/api/profile", {"email": new, "phone": "(623) 555-0000"})
+        m = OutboxEmail.objects.order_by("-id").first()
+        code = re.search(r"\b(\d{6})\b", m.body)
+        return r, m, code.group(1) if code else None
+
+    def test_a_new_address_waits_for_its_code(self):
+        r, m, code = self.change("Bob.Typo@Exmaple.com")
+        self.assertEqual(r.status_code, 200)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.email, "robert.hennessey@example.com", "not switched yet")
+        self.assertEqual(self.bob.phone, "(623) 555-0000", "the other changes are saved straight away")
+        self.assertEqual(r.json()["person"]["email_pending"], "bob.typo@exmaple.com")
+        self.assertEqual(m.to, "bob.typo@exmaple.com")
+        self.assertIn("confirms your new", m.subject)
+
+    def test_the_right_code_switches_and_tells_the_old_address(self):
+        _, _, code = self.change("bob.new@example.org")
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertEqual(self.post("/api/profile/email/confirm", {"code": wrong}).status_code, 400)
+        before = AuditEntry.objects.filter(action="email-changed").count()
+        r = self.post("/api/profile/email/confirm", {"code": code})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["person"]["email"], "bob.new@example.org")
+        self.assertIsNone(r.json()["person"]["email_pending"])
+        notice = OutboxEmail.objects.order_by("-id").first()
+        self.assertEqual(notice.to, "robert.hennessey@example.com")
+        self.assertIn("was changed", notice.subject)
+        self.assertEqual(AuditEntry.objects.filter(action="email-changed").count(), before + 1)
+        self.assertEqual(self.post("/api/profile/email/confirm", {"code": code}).status_code, 400, "works once")
+
+    def test_the_code_never_signs_anyone_in(self):
+        """Whoever owns a mistyped address gets the code; it must not open Bob's account."""
+        _, _, code = self.change("stranger@example.org")
+        stranger = Client()
+        r = stranger.post("/api/auth/code", json.dumps({"email": "stranger@example.org", "code": code}), content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIsNone(stranger.get("/api/me").json().get("person"))
+
+    def test_an_address_another_member_uses_is_refused(self):
+        r, _, _ = self.change("gary.morales@example.com")
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()["field"], "email")
+
+    def test_keeping_the_old_address_cancels_the_code(self):
+        _, _, code = self.change("bob.new@example.org")
+        self.assertIsNone(self.post("/api/profile/email/cancel", {}).json()["person"]["email_pending"])
+        self.assertEqual(self.post("/api/profile/email/confirm", {"code": code}).status_code, 400)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.email, "robert.hennessey@example.com")
+
+
 class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
-             "profile", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
+             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",

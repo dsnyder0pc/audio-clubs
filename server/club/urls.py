@@ -24,6 +24,8 @@ urlpatterns = [
     path("pay/cancel", m.pay_cancel),
     path("pay/pretend/<str:checkout_id>", m.pay_pretend),
     path("profile", m.profile_save),
+    path("profile/email/confirm", m.email_confirm),
+    path("profile/email/cancel", m.email_cancel),
     path("interest-counts", m.interest_counts),
     path("nearby", m.nearby),
     path("finder", m.finder),

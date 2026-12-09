@@ -41,6 +41,20 @@ def norm_email(s):
     return s.strip().lower()[:254] if isinstance(s, str) else ""
 
 
+SIGN_IN_KINDS = ("self", "officer")  # never "email": that code only confirms a new address
+
+
+def code_matches(signin, code):
+    return hmac.compare_digest(signin.code_hash, _code_hash(signin.token_hash, code))
+
+
+def pending_email(p):
+    """The new address a member asked to change to and hasn't confirmed yet, if any."""
+    s = SignIn.objects.filter(person=p, kind="email", used_at__isnull=True, replaced=False,
+                              expires__gt=timezone.now()).order_by("-created").first()
+    return s.email if s else None
+
+
 def _code_hash(signin_token_hash, code):
     return hmac.new(settings.SECRET_KEY.encode(), f"{signin_token_hash}:{code}".encode(), "sha256").hexdigest()
 
@@ -92,6 +106,7 @@ def person_json(p):
         "sharing": p.sharing, "newsletter": p.newsletter, "auto_renew": p.auto_renew,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
         "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
+        "email_pending": pending_email(p),
         "passkeys": [{"id": k.pk, "credential": k.credential_id_b64, "device": k.device,
                       "created": k.created.date().isoformat()} for k in p.passkeys.all()],
     }
@@ -168,7 +183,7 @@ def code_signin(request):
     if len(code) != 6:
         return err("The code has 6 digits.")
     with transaction.atomic():
-        s = (SignIn.objects.select_for_update().filter(email=email, used_at__isnull=True, replaced=False,
+        s = (SignIn.objects.select_for_update().filter(email=email, kind__in=SIGN_IN_KINDS, used_at__isnull=True, replaced=False,
                                                        expires__gt=timezone.now(), person__isnull=False)
              .order_by("-created").first())
         if not s:
@@ -192,7 +207,7 @@ def code_signin(request):
 
 
 def _link(token):
-    return SignIn.objects.select_related("person", "issued_by").filter(token_hash=SignIn.hash(token or "")).first()
+    return SignIn.objects.select_related("person", "issued_by").filter(token_hash=SignIn.hash(token or ""), kind__in=SIGN_IN_KINDS).first()
 
 
 @require_GET
@@ -214,7 +229,7 @@ def link_peek(request, token):
 @require_POST
 def link_confirm(request, token):
     with transaction.atomic():
-        s = SignIn.objects.select_for_update().filter(token_hash=SignIn.hash(token or "")).first()
+        s = SignIn.objects.select_for_update().filter(token_hash=SignIn.hash(token or ""), kind__in=SIGN_IN_KINDS).first()
         if not s or not s.person or not s.usable():
             return err("This link no longer works. Ask for a new one.", 410)
         s.used_at = timezone.now()
