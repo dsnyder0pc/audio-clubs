@@ -1489,7 +1489,7 @@ class NewsletterTests(Base):
         run(11, 15)
         self.assertEqual(len(run(11, 16)), 1, "once a day")
         got = run(12)[1:]
-        self.assertIn((self.editor.email, "Reminder: the January newsletter"), got)
+        self.assertIn((self.editor.email, "Another reminder: the January newsletter"), got)
         self.assertIn((self.officer.email, "The January newsletter isn't uploaded yet"), got)
         got = run(14)[3:]
         self.assertEqual({s for _, s in got}, {"The January newsletter didn't go out today"})
@@ -1510,6 +1510,67 @@ class NewsletterTests(Base):
                 mock.patch("club.rules.today", return_value=date(2026, 12, 12)):
             newsletter.tick()
         self.assertFalse(OutboxEmail.objects.exists(), "none for months before NEWSLETTER_START")
+
+    def test_review_fixes(self):
+        """The ux-review of 2026-12-09: file name, sending and late states, emails with a next step."""
+        from unittest import mock
+        from club import newsletter
+        self.assertEqual([newsletter.hour_text(h) for h in (9, 12, 14, 0)], ["9:00 am", "12:00 pm", "2:00 pm", "12:00 am"])
+        self.assertEqual(newsletter.clean_name("C:\\Users\\jim\\AZAV Dec 2026.pdf"), "AZAV Dec 2026.pdf")
+        self.assertEqual(newsletter.clean_name("../../x\x00.pdf"), "x.pdf")
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            r = self.client.get("/api/sc/newsletter").json()
+            self.assertEqual([(o["month"], o["late"]) for o in r["open"]], [("2027-01", False), ("2027-02", False)])
+            r = self.upload("2027-01", name="AZAV Jan 2027.pdf").json()["issue"]
+            self.assertEqual((r["file_name"], r["sending"]), ("AZAV Jan 2027.pdf", False))
+            self.post("/api/sc/newsletter/send-now", {"month": "2027-01"})
+            self.assertTrue(self.client.get("/api/sc/newsletter").json()["open"][0]["issue"]["sending"])
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 2, 16)), \
+                mock.patch("club.rules.today", return_value=date(2027, 2, 16)):
+            o = self.client.get("/api/sc/newsletter").json()["open"][0]
+            self.assertEqual((o["month"], o["late"]), ("2027-02", True))
+            self.assertIn("February 17 at 9:00 am", o["scheduled"])
+        n = Newsletter.objects.get()
+        with override_settings(NEXT_MEETING="Our next meeting is on Tuesday, January 27."):
+            text = newsletter.letter(n, self.bob).text()
+        self.assertIn("Open the newsletter", text)
+        self.assertIn("Tuesday, January 27", text)
+        OutboxEmail.objects.all().delete()
+        n.send_at, n.sent_at = self.at(2027, 1, 14, 9), None
+        n.save()
+        real = mail.send
+        def bounce(to, subj, body):
+            if to == self.bob.email:
+                raise mail.MailError("refused")
+            return real(to, subj, body)
+        with mock.patch("club.mail.send", side_effect=bounce), \
+                mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 9)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            newsletter.tick()
+        note = OutboxEmail.objects.get(to=self.officer.email, subject__contains="didn't reach 1 member")
+        self.assertIn(self.bob.name, note.body)
+        self.assertIn(self.bob.email, note.body)
+        self.assertFalse(OutboxEmail.objects.filter(to=self.editor.email, subject__contains="didn't reach").exists(),
+                         "names go to officers, not the editor")
+
+    def test_officer_and_late_emails_say_what_to_do(self):
+        from unittest import mock
+        from club import newsletter
+        OutboxEmail.objects.all().delete()
+        for d in (11, 12, 14):
+            with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, d, 9)), \
+                    mock.patch("club.rules.today", return_value=date(2027, 1, d)):
+                newsletter.tick()
+        officer = OutboxEmail.objects.get(to=self.officer.email, subject="The January newsletter isn't uploaded yet").body
+        self.assertIn("Settings tab", officer)
+        self.assertIn("/sc/#settings", officer)
+        second = OutboxEmail.objects.get(to=self.editor.email, subject__startswith="Another reminder").body
+        self.assertIn("officers are getting a note", second)
+        missed = OutboxEmail.objects.get(to=self.editor.email, subject="The January newsletter didn't go out today").body
+        self.assertIn("/sc/#newsletter", missed)
+        self.assertNotIn(":00 am am", missed)
 
     def test_send_now_test_copy_and_remove(self):
         from unittest import mock

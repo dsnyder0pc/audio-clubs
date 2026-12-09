@@ -230,6 +230,7 @@ class Newsletter(models.Model):
     month = models.DateField(unique=True)  # the first of the issue's month
     file = models.CharField(max_length=80)  # under MEDIA_ROOT/newsletters/; the name holds a random part
     size = models.PositiveIntegerField(default=0)
+    original_name = models.CharField(max_length=120, blank=True)  # as on the editor's computer, to check
     uploaded_by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
     uploaded_at = models.DateTimeField(default=timezone.now)
     send_at = models.DateTimeField()

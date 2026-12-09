@@ -465,6 +465,7 @@ legend { padding: 0; }
 .dues-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; margin-top: 6px; border-top: 1px solid var(--line-strong); }
 .dues-total .amt { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+.file-name { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .notice {
   display: flex; gap: 12px; align-items: flex-start;
   padding: 14px 16px; border-radius: 14px;
@@ -732,6 +733,7 @@ body.signed-out .tabbar { display: none; }
     <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></symbol>
     <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.5 19c.5-3 2.8-4.6 5.5-4.6s5 1.6 5.5 4.6M14 14.6c.8-.3 1.6-.4 2.5-.4 2.3 0 4.2 1.4 4.6 4"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
     <symbol id="i-knob" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 12l3.5-3.5"/><path d="M12 2v1.5M21.5 12H20M2.5 12H4M5.3 5.3l1 1M18.7 5.3l-1 1"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 7l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
@@ -933,6 +935,14 @@ body.signed-out .tabbar { display: none; }
       </div>
     </section>
 
+    <!-- More: the tabs that don't fit in the bar, for someone with more than five (several roles at once) -->
+    <section class="view" id="view-more" aria-labelledby="more-title" hidden>
+      <div class="stack-lg">
+        <h1 id="more-title">More</h1>
+        <div class="card"><ul class="rows" id="more-list"></ul></div>
+      </div>
+    </section>
+
     <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
       <div class="stack-lg">
         <h1 id="settings-title">Settings</h1>
@@ -1021,6 +1031,7 @@ body.signed-out .tabbar { display: none; }
     <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
     <button class="tab" type="button" data-tab="payments"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Payments</button>
     <button class="tab" type="button" data-tab="newsletter"><svg aria-hidden="true"><use href="#i-mail"/></svg>Newsletter</button>
+    <button class="tab" type="button" data-tab="more" hidden><svg aria-hidden="true"><use href="#i-more"/></svg>More</button>
     <button class="tab" type="button" data-tab="settings"><svg aria-hidden="true"><use href="#i-knob"/></svg>Settings</button>
   </nav>
 </div>
@@ -1350,14 +1361,19 @@ body.signed-out .tabbar { display: none; }
     const mine = TABS.filter(t => t === 'settings' || ME.can[t]);
     return mine.filter(t => ROLE_PREVIEW[preview].includes(t));
   };
+  // At most five tabs fit at 360px with readable labels. Past five, the first four stay and a More
+  // tab lists the rest. Needing it usually means one person holds too many roles.
+  const TAB_NAMES = { door: 'Door', welcome: 'Welcome', members: 'Members', payments: 'Payments', newsletter: 'Newsletter', settings: 'Settings' };
+  const barTabs = () => { const a = allowedTabs(); return a.length > 5 ? { bar: [...a.slice(0, 4), 'more'], extra: a.slice(4) } : { bar: a, extra: [] }; };
   const showTab = (name, focus) => {
     if (!ME) return showSignIn();
-    const allowed = allowedTabs();
-    if (!allowed.includes(name)) name = allowed[0];
+    const allowed = allowedTabs(), { extra } = barTabs();
+    if (!allowed.includes(name) && !(name === 'more' && extra.length)) name = allowed[0];
     if (name !== 'door') stopScan();
     current = name;
     $$('.view').forEach(v => v.hidden = v.id !== 'view-' + name);
-    $$('.tab').forEach(t => t.dataset.tab === name ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+    const lit = extra.includes(name) ? 'more' : name;
+    $$('.tab').forEach(t => t.dataset.tab === lit ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
     render();
     toTop();
@@ -1365,12 +1381,14 @@ body.signed-out .tabbar { display: none; }
     wake();
   };
   const applyRoles = () => {
-    const allowed = allowedTabs();
-    $$('.tab').forEach(t => t.hidden = !allowed.includes(t.dataset.tab));
-    $('.tabbar').style.setProperty('--tabs', allowed.length);
+    const { bar, extra } = barTabs();
+    $$('.tab').forEach(t => t.hidden = !bar.includes(t.dataset.tab));
+    $('.tabbar').style.setProperty('--tabs', bar.length);
+    $('#more-list').innerHTML = extra.map(t => `<li><button class="row-btn" type="button" data-goto="${t}"><div class="who"><b>${TAB_NAMES[t]}</b></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`).join('');
     $$('#role-choice [data-role]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.role === preview)));
   };
   $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab, true)));
+  $('#more-list').addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) showTab(b.dataset.goto, true); });
   window.addEventListener('hashchange', () => ME && showTab(location.hash.slice(1)));
   $('#role-choice').addEventListener('change', () => {
     preview = picked($('#role-choice')).dataset.role;
@@ -2127,7 +2145,8 @@ body.signed-out .tabbar { display: none; }
     if (!i) return `
       <div class="card stack" data-nl="${o.month}">
         <h2 style="font-size:24px">${esc(o.name)} issue</h2>
-        <p>${main ? `Upload it by ${esc(o.scheduled)}, and it goes to ${NL.recipients} members then.` : `Ready early? Upload it now, and it goes to members on ${esc(o.scheduled)}.`}</p>
+        ${o.late ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>This issue is late. Upload it now, and it goes to ${NL.recipients} members on ${esc(o.scheduled)}.</span></div>`
+          : `<p>${main ? `Upload it by ${esc(o.scheduled)}, and it goes to ${NL.recipients} members then.` : `Ready early? Upload it now, and it goes to members on ${esc(o.scheduled)}.`}</p>`}
         <p class="error" role="alert" hidden></p>
         <button class="btn ${main ? 'btn-primary' : 'btn-secondary'}" type="button" data-nl-act="pick">Choose the PDF</button>
       </div>`;
@@ -2135,8 +2154,8 @@ body.signed-out .tabbar { display: none; }
     return `
       <div class="card stack" data-nl="${o.month}">
         <h2 style="font-size:24px">${esc(o.name)} issue</h2>
-        <div class="notice on" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Goes to ${NL.recipients} members on ${esc(i.send_at)}.</span></div>
-        <p class="muted">Uploaded ${esc(i.uploaded)}${i.uploaded_by ? ` by ${esc(i.uploaded_by)}` : ''}. ${i.size_mb < 1 ? 'Under 1 MB' : `<span class="num">${i.size_mb}</span> MB`}.</p>
+        <div class="notice on" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><span>${i.sending ? `Going out to ${NL.recipients} members within 15 minutes.` : `Goes to ${NL.recipients} members on ${esc(i.send_at)}.`}</span></div>
+        <p class="muted">${i.file_name ? `<b class="file-name">${esc(i.file_name)}</b>, uploaded` : 'Uploaded'} ${esc(i.uploaded)}${i.uploaded_by ? ` by ${esc(i.uploaded_by)}` : ''}.</p>
         <a class="btn btn-secondary" href="${esc(i.url)}" target="_blank" rel="noopener">Open the PDF</a>
         <p class="error" role="alert" hidden></p>
         ${ask === 'send' ? `
@@ -2148,17 +2167,19 @@ body.signed-out .tabbar { display: none; }
         : `
           <button class="btn btn-secondary" type="button" data-nl-act="test"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a test copy</button>
           <button class="btn btn-secondary" type="button" data-nl-act="pick">Replace the PDF</button>
-          <button class="btn btn-secondary" type="button" data-nl-act="send">Send it now</button>
+          ${i.sending ? '' : '<button class="btn btn-secondary" type="button" data-nl-act="send">Send it now</button>'}
           <button class="btn btn-danger" type="button" data-nl-act="remove">Remove it</button>`}
       </div>`;
   };
   const renderNewsletter = async () => {
     try { NL = await api('sc/newsletter'); } catch (e) { return fail(e); }
     $('#nl-test-site').hidden = !NL.test_site;
-    $('#nl-open').innerHTML = NL.open.map((o, k) => nlIssueCard(o, k === 0)).join('');
+    // Next month's card waits until this month's issue is in, so a PDF can't land in the wrong month.
+    const shown = NL.open.filter((o, k) => k === 0 || NL.open[0].issue);
+    $('#nl-open').innerHTML = shown.map((o, k) => nlIssueCard(o, k === 0)).join('');
     $('#nl-past-card').hidden = !NL.sent.length;
     $('#nl-past').innerHTML = NL.sent.map(i => {
-      const c = i.counts || {}, extra = [c.held ? `${c.held} held on the test site` : '', c.failed ? `${c.failed} couldn't be delivered` : ''].filter(Boolean).join(', ');
+      const c = i.counts || {}, extra = [c.held ? `${c.held} held on the test site` : '', c.failed ? `${c.failed} couldn't be delivered, and the officers have the names` : ''].filter(Boolean).join(', ');
       return `<li class="row-static"><div class="who"><b><a class="plain" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a></b><span>Sent ${esc(i.sent)} to ${c.sent || 0} ${c.sent === 1 ? 'member' : 'members'}${extra ? `. ${esc(extra)}` : ''}.</span></div></li>`;
     }).join('');
   };

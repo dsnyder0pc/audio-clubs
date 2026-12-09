@@ -616,7 +616,8 @@ def _when(dt):
 
 def _issue_json(n):
     out = {"month": f"{n.month:%Y-%m}", "name": newsletter.month_name(n.month), "url": newsletter.url(n),
-           "size_mb": round(n.size / 1048576, 1), "uploaded": _when(n.uploaded_at),
+           "file_name": n.original_name, "uploaded": _when(n.uploaded_at),
+           "sending": not n.sent_at and n.send_at <= timezone.now(),
            "uploaded_by": n.uploaded_by.name if n.uploaded_by else "", "send_at": _when(n.send_at),
            "sent": _when(n.sent_at) if n.sent_at else None}
     if n.sent_at:
@@ -632,7 +633,7 @@ def newsletter_state(request):
     sent = Newsletter.objects.filter(sent_at__isnull=False).order_by("-month")[:12]
     return ok({
         "open": [{"month": f"{m:%Y-%m}", "name": newsletter.month_name(m),
-                  "scheduled": _when(newsletter.send_time(m)),
+                  "scheduled": _when(newsletter.send_time(m)), "late": newsletter.is_late(m),
                   "issue": _issue_json(waiting[m]) if m in waiting else None} for m in open_months],
         "sent": [_issue_json(n) for n in sent],
         "recipients": len(newsletter.recipients()),
