@@ -82,11 +82,14 @@ configs() {
   render backup.timer /etc/systemd/system/azavclub-backup-$SITE.timer 644 root:root >/dev/null
   render pending.service /etc/systemd/system/azavclub-pending-$SITE.service 644 root:root >/dev/null
   render pending.timer /etc/systemd/system/azavclub-pending-$SITE.timer 644 root:root >/dev/null
+  render newsletter.service /etc/systemd/system/azavclub-newsletter-$SITE.service 644 root:root >/dev/null
+  render newsletter.timer /etc/systemd/system/azavclub-newsletter-$SITE.timer 644 root:root >/dev/null
   ln -sfn "$site" /etc/nginx/sites-enabled/azavclub-$SITE
   install -m 755 "$HERE/backup.sh" /usr/local/sbin/azavclub-backup
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
   systemctl daemon-reload
   systemctl enable --now -q azavclub-pending-$SITE.timer
+  systemctl enable --now -q azavclub-newsletter-$SITE.timer
   # Drive times: one routing engine per server, once the map has been copied in (DESIGN.md D13).
   local map=${MAP_DIR:-/srv/azavclub-map}
   local image=ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e  # as ops/build-map.sh
@@ -157,6 +160,7 @@ DB_NAME=$DB
 DB_USER=$DB
 DB_PASSWORD=$dbpass
 SITE_URL=https://$DOMAIN
+MEDIA_ROOT=$MEDIA
 RP_ID=$DOMAIN
 MAIL_BACKEND=outbox
 MAIL_FROM="AZAVClub <noreply@$DOMAIN>"
@@ -166,6 +170,9 @@ DUES=35.00
 # CLUB_EMAIL=
 # One sentence about the next meeting for the Join page. Empty shows nothing.
 # NEXT_MEETING="Our next meeting is the general meeting on Tuesday, January 27."
+# The first month the newsletter editor and officers are reminded about a missing issue. Production
+# only: leave it unset on staging, so the real editor isn't nagged from two sites.
+# NEWSLETTER_START=2027-01
 EOF
   [[ $SITE == prod ]] || echo "POC=1" >>"$ENVF"
   chown root:azavclub "$ENVF"; chmod 640 "$ENVF"
@@ -184,7 +191,9 @@ echo "Database $DB ready."
 say "Folders"
 install -d -m 755 -o root -g azavclub /srv/azavclub "$BASE" "$APP"
 install -d -m 755 -o "${DEPLOY_USER:-root}" -g "${DEPLOY_USER:-root}" "$WWW"
-install -d -m 750 -o azavclub -g azavclub "$MEDIA"
+# Nginx (www-data) passes through media/ and reads only the newsletter PDFs, by their group.
+install -d -m 751 -o azavclub -g azavclub "$MEDIA"
+install -d -m 2750 -o azavclub -g www-data "$MEDIA/newsletters"
 install -d -m 755 /var/www/letsencrypt /var/lib/azavclub
 install -d -m 700 -o root -g root /var/backups/azavclub
 

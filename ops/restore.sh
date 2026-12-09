@@ -142,6 +142,9 @@ fi
 if [[ -d $work/media ]]; then
   rsync -a --delete "$work/media/" "/srv/azavclub/$SITE/media/"
   chown -R azavclub:azavclub "/srv/azavclub/$SITE/media"
+  if [[ -d /srv/azavclub/$SITE/media/newsletters ]]; then  # Nginx reads these by their group
+    chgrp -R www-data "/srv/azavclub/$SITE/media/newsletters"; chmod 2750 "/srv/azavclub/$SITE/media/newsletters"
+  fi
 fi
 
 manage "$ENVF" azavclub migrate --noinput >/dev/null

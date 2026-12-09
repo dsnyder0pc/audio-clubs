@@ -98,6 +98,19 @@ NEARBY_MINUTES = int(env("NEARBY_MINUTES", "30"))
 # Census Bureau, which refuses DigitalOcean servers) or off (tests).
 GEOCODER = env("GEOCODER", "nominatim")
 
+# Uploaded files (newsletter PDFs). On a server: /srv/azavclub/SITE/media, which Nginx serves at
+# /newsletters/ (ops/templates/nginx-https.conf).
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
+# The newsletter (DESIGN.md D16): sent on this day of the month at this hour, Arizona time. The
+# editor is reminded on the REMIND days if nothing is uploaded yet; officers on the last of them.
+NEWSLETTER_DAY = int(env("NEWSLETTER_DAY", "14"))
+NEWSLETTER_HOUR = int(env("NEWSLETTER_HOUR", "9"))
+NEWSLETTER_REMIND_DAYS = [int(d) for d in env("NEWSLETTER_REMIND_DAYS", "11,12").split(",") if d.strip()]
+NEWSLETTER_MAX_MB = 20
+# The first month ("2027-01") the editor and officers are reminded about a missing issue. Unset: no
+# reminders, so a test or staging site never nags the real editor.
+NEWSLETTER_START = env("NEWSLETTER_START", "")
+
 # Sign-in
 SELF_LINK_MINUTES = 30
 OFFICER_LINK_DAYS = 7

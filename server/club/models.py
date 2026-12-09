@@ -224,6 +224,29 @@ class OutboxEmail(models.Model):
     error = models.TextField(blank=True)
 
 
+class Newsletter(models.Model):
+    """One monthly issue: a PDF the newsletter editor uploads, emailed as a link to paid-up members
+    on a schedule (club/newsletter.py, DESIGN.md D16)."""
+    month = models.DateField(unique=True)  # the first of the issue's month
+    file = models.CharField(max_length=80)  # under MEDIA_ROOT/newsletters/; the name holds a random part
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
+    uploaded_at = models.DateTimeField(default=timezone.now)
+    send_at = models.DateTimeField()
+    sent_at = models.DateTimeField(null=True, blank=True)  # when the last email went out
+
+
+class NewsletterSend(models.Model):
+    """One member's copy of one issue, so a send interrupted part-way never emails anyone twice."""
+    newsletter = models.ForeignKey(Newsletter, on_delete=models.CASCADE, related_name="sends")
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="+")
+    at = models.DateTimeField(default=timezone.now)
+    result = models.CharField(max_length=10)  # sent, held (test site) or failed
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["newsletter", "person"], name="one_copy_per_member")]
+
+
 class AuditEntry(models.Model):
     """Append-only, hash-chained log of every view of member information.
     In production the app's database user gets INSERT and SELECT only."""

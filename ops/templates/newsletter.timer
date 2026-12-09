@@ -1,0 +1,11 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub newsletter reminders and sends, site "@SITE@"
+
+[Timer]
+# Every 15 minutes: an issue due at 9:00 goes out by 9:15, and "Send it now" within 15 minutes.
+OnCalendar=*:00/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -4,15 +4,16 @@ import io
 import json
 import re
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from club import rules
+from club import mail, rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, Setting, SignIn
+from club.models import AuditEntry, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn
 
 
 def last_mail():
@@ -516,11 +517,11 @@ class HostileInputTests(Base):
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
-             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point"]
+             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -1351,3 +1352,178 @@ class TestSiteMailTests(Base):
     def test_production_sends_to_anyone(self):
         from club import mail
         self.assertTrue(mail.allowed("anyone@example.net"))
+
+
+@override_settings(NEWSLETTER_DAY=14, NEWSLETTER_HOUR=9, NEWSLETTER_REMIND_DAYS=[11, 12], NEWSLETTER_START="2027-01")
+class NewsletterTests(Base):
+    """The editor uploads the month's PDF; members get a link on the 14th at 9 (DESIGN.md D16)."""
+    PDF = b"%PDF-1.4\n% a tiny test file\n%%EOF\n"
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        self.media = tempfile.mkdtemp()
+        self.enterContext(override_settings(MEDIA_ROOT=Path(self.media)))
+        self.editor = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.editor, role="editor", start=date(2026, 1, 1))
+        self.officer = Person.objects.get(email="hal.simmons@example.com")
+        Role.objects.create(person=self.officer, role="treasurer", start=date(2026, 1, 1))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.media, ignore_errors=True)
+
+    def at(self, y, m, d, h=10, mi=0):
+        from zoneinfo import ZoneInfo
+        return datetime(y, m, d, h, mi, tzinfo=ZoneInfo("America/Phoenix"))
+
+    def upload(self, month, data=None, name="news.pdf"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        f = SimpleUploadedFile(name, self.PDF if data is None else data, content_type="application/pdf")
+        return self.client.post("/api/sc/newsletter/upload", {"month": month, "file": f})
+
+    def test_upload_schedules_the_14th_at_9_and_a_late_one_for_next_morning(self):
+        from unittest import mock
+        from club import newsletter
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            r = self.upload("2027-01")
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertIn("January 14 at 9:00 am", r.json()["issue"]["send_at"])
+            n = Newsletter.objects.get()
+            self.assertTrue((Path(self.media) / "newsletters" / n.file).exists())
+            self.assertRegex(n.file, r"^2027-01-[\w-]{12}\.pdf$", "the link can't be guessed before it's sent")
+            old = n.file
+            self.upload("2027-01")  # a corrected copy replaces it, and the old link dies
+            n.refresh_from_db()
+            self.assertNotEqual(n.file, old)
+            self.assertFalse((Path(self.media) / "newsletters" / old).exists())
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 2, 16, 15)), \
+                mock.patch("club.rules.today", return_value=date(2027, 2, 16)):
+            r = self.upload("2027-02")
+            self.assertIn("February 17 at 9:00 am", r.json()["issue"]["send_at"])
+            self.assertEqual(self.upload("2027-01").status_code, 400, "January's turn has passed")
+        self.assertEqual(newsletter.send_time(date(2027, 3, 1), self.at(2027, 3, 14, 8)), self.at(2027, 3, 14, 9))
+
+    def test_bad_files_and_access(self):
+        from unittest import mock
+        with mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            self.sign_in_as(self.officer)
+            self.assertEqual(self.upload("2027-01").status_code, 403, "only the newsletter editor")
+            self.assertEqual(self.client.get("/api/sc/newsletter").status_code, 403)
+            self.client.post("/api/auth/signout")
+            self.sign_in_as(self.editor)
+            self.assertEqual(self.upload("2027-01", b"<html>not a pdf").status_code, 400)
+            self.assertEqual(self.upload("2027-05").status_code, 400, "only this month or next")
+            self.assertEqual(self.upload("../../etc").status_code, 400)
+            with override_settings(NEWSLETTER_MAX_MB=0):
+                self.assertEqual(self.upload("2027-01").status_code, 400)
+            self.assertEqual(Newsletter.objects.count(), 0)
+
+    def test_paid_up_members_get_a_link_once_even_if_the_send_is_interrupted(self):
+        from unittest import mock
+        from club import newsletter
+        self.sign_in_as(self.editor)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 5)):
+            self.upload("2027-01")
+        n = Newsletter.objects.get()
+        want = {p.email for p in Person.objects.all() if rules.status(p, date(2027, 1, 14)) in newsletter.RECIPIENTS}
+        self.assertTrue(want)
+        lapsed = [p for p in Person.objects.all() if rules.status(p, date(2027, 1, 14)) == "lapsed"]
+        self.assertTrue(lapsed)
+        OutboxEmail.objects.all().delete()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 8, 45)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            self.assertEqual(newsletter.tick(), [], "not before 9")
+        real_send, calls = mail.send, []
+        def flaky(to, subj, body):  # Gmail stops answering part-way through
+            calls.append(to)
+            if len(calls) == 3:
+                raise KeyboardInterrupt
+            return real_send(to, subj, body)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 9)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            with mock.patch("club.mail.send", side_effect=flaky), self.assertRaises(KeyboardInterrupt):
+                newsletter.tick()
+            self.assertEqual([x.pk for x in newsletter.tick()], [n.pk])
+            self.assertEqual(newsletter.tick(), [], "sent once")
+        got = list(OutboxEmail.objects.filter(subject__contains="January 2027").values_list("to", flat=True))
+        self.assertEqual(sorted(got), sorted(want), "each paid-up member exactly once, no lapsed members")
+        m = OutboxEmail.objects.filter(subject__contains="January 2027").first()
+        self.assertIn(f"/newsletters/{n.file}", m.body)
+        self.assertNotIn("unsubscribe", m.body.lower(), "no opt-out for members")
+        n.refresh_from_db()
+        self.assertIsNotNone(n.sent_at)
+        with mock.patch("club.rules.today", return_value=date(2027, 1, 20)):
+            r = self.client.get("/api/sc/newsletter").json()
+        self.assertEqual(r["sent"][0]["counts"]["sent"], len(want))
+        self.assertEqual([o["month"] for o in r["open"]], ["2027-02"], "January is done")
+
+    def test_test_site_holds_members_copies(self):
+        from unittest import mock
+        from club import newsletter
+        n = Newsletter.objects.create(month=date(2027, 1, 1), file="2027-01-x.pdf", send_at=self.at(2027, 1, 14, 9))
+        with override_settings(MAIL_ONLY_TO=[self.bob.email]), \
+                mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 14, 9, 15)), \
+                mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
+            newsletter.tick()
+        c = newsletter.counts(n)
+        self.assertEqual(c["sent"], 1)
+        self.assertGreater(c["held"], 3)
+        self.assertFalse(OutboxEmail.objects.filter(status="held").exclude(body="").exists(), "held mail keeps no body")
+
+    def test_reminders_to_the_editor_then_the_officers(self):
+        from unittest import mock
+        from club import newsletter
+        def run(d, h=9):
+            with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, d, h)), \
+                    mock.patch("club.rules.today", return_value=date(2027, 1, d)):
+                newsletter.tick()
+            return list(OutboxEmail.objects.order_by("id").values_list("to", "subject"))
+        OutboxEmail.objects.all().delete()
+        self.assertEqual(run(10), [])
+        self.assertEqual(run(11, 8), [], "not before 9")
+        self.assertEqual(run(11), [(self.editor.email, "Reminder: the January newsletter")])
+        run(11, 15)
+        self.assertEqual(len(run(11, 16)), 1, "once a day")
+        got = run(12)[1:]
+        self.assertIn((self.editor.email, "Reminder: the January newsletter"), got)
+        self.assertIn((self.officer.email, "The January newsletter isn't uploaded yet"), got)
+        got = run(14)[3:]
+        self.assertEqual({s for _, s in got}, {"The January newsletter didn't go out today"})
+        self.assertEqual({t for t, _ in got}, {self.editor.email, self.officer.email})
+        OutboxEmail.objects.all().delete()
+        Newsletter.objects.create(month=date(2027, 2, 1), file="2027-02-x.pdf", send_at=self.at(2027, 2, 14, 9))
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 2, 11, 9)), \
+                mock.patch("club.rules.today", return_value=date(2027, 2, 11)):
+            newsletter.tick()
+        self.assertFalse(OutboxEmail.objects.exists(), "no reminder once it's uploaded")
+        Newsletter.objects.all().delete()  # nothing waiting to be sent, so any email would be a reminder
+        with override_settings(NEWSLETTER_START=""):
+            with mock.patch("django.utils.timezone.now", return_value=self.at(2027, 3, 12, 9)), \
+                    mock.patch("club.rules.today", return_value=date(2027, 3, 12)):
+                newsletter.tick()
+        self.assertFalse(OutboxEmail.objects.exists(), "no reminders on a site without NEWSLETTER_START")
+        with mock.patch("django.utils.timezone.now", return_value=self.at(2026, 12, 12, 9)), \
+                mock.patch("club.rules.today", return_value=date(2026, 12, 12)):
+            newsletter.tick()
+        self.assertFalse(OutboxEmail.objects.exists(), "none for months before NEWSLETTER_START")
+
+    def test_send_now_test_copy_and_remove(self):
+        from unittest import mock
+        self.sign_in_as(self.editor)
+        with mock.patch("club.rules.today", return_value=date(2027, 1, 5)), \
+                mock.patch("django.utils.timezone.now", return_value=self.at(2027, 1, 5)):
+            self.upload("2027-01")
+            OutboxEmail.objects.all().delete()
+            r = self.post("/api/sc/newsletter/test", {"month": "2027-01"})
+            self.assertEqual(list(OutboxEmail.objects.values_list("to", flat=True)), [self.editor.email])
+            self.post("/api/sc/newsletter/send-now", {"month": "2027-01"})
+            self.assertEqual(Newsletter.objects.get().send_at, self.at(2027, 1, 5))
+            f = Newsletter.objects.get().file
+            self.assertEqual(self.post("/api/sc/newsletter/remove", {"month": "2027-01"}).status_code, 200)
+            self.assertFalse(Newsletter.objects.exists())
+            self.assertFalse((Path(self.media) / "newsletters" / f).exists())
+        self.assertTrue(AuditEntry.objects.filter(action="newsletter-upload").exists())

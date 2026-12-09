@@ -916,6 +916,23 @@ body.signed-out .tabbar { display: none; }
     </section>
 
     <!-- ===================== SETTINGS ===================== -->
+    <!-- ===================== NEWSLETTER (the newsletter editor only, DESIGN.md D16) ===================== -->
+    <section class="view" id="view-newsletter" aria-labelledby="newsletter-title" hidden>
+      <div class="stack-lg">
+        <div class="stack">
+          <h1 id="newsletter-title">Newsletter</h1>
+          <p style="color:var(--text-2)" id="nl-intro">Upload each month's newsletter as a PDF. Every paid-up member gets an email with a link to it.</p>
+        </div>
+        <div class="notice" id="nl-test-site" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>This is the test site. Only the testers get the email; every other member's copy is held and never sent.</span></div>
+        <div class="stack-lg" id="nl-open"></div>
+        <div class="card stack" id="nl-past-card" hidden>
+          <h2 style="font-size:24px">Sent</h2>
+          <ul class="rows" id="nl-past"></ul>
+        </div>
+        <input type="file" id="nl-file" accept="application/pdf,.pdf" hidden>
+      </div>
+    </section>
+
     <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
       <div class="stack-lg">
         <h1 id="settings-title">Settings</h1>
@@ -1003,6 +1020,7 @@ body.signed-out .tabbar { display: none; }
     <button class="tab" type="button" data-tab="welcome"><svg aria-hidden="true"><use href="#i-join"/></svg>Welcome</button>
     <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
     <button class="tab" type="button" data-tab="payments"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Payments</button>
+    <button class="tab" type="button" data-tab="newsletter"><svg aria-hidden="true"><use href="#i-mail"/></svg>Newsletter</button>
     <button class="tab" type="button" data-tab="settings"><svg aria-hidden="true"><use href="#i-knob"/></svg>Settings</button>
   </nav>
 </div>
@@ -1321,7 +1339,7 @@ body.signed-out .tabbar { display: none; }
   };
 
   /* ---------- Tabs and roles ---------- */
-  const TABS = ['door', 'welcome', 'members', 'payments', 'settings'];
+  const TABS = ['door', 'welcome', 'members', 'payments', 'newsletter', 'settings'];
   const ROLE_PREVIEW = {
     greeter: ['door', 'settings'], caller: ['welcome', 'settings'],
     treasurer: ['door', 'members', 'payments', 'settings'], all: TABS
@@ -2099,7 +2117,90 @@ body.signed-out .tabbar { display: none; }
     if (current === 'welcome') renderQueue();
     if (current === 'members') { renderMembers(); renderMapChecks(); }
     if (current === 'payments') renderPayments();
+    if (current === 'newsletter') renderNewsletter();
   }
+
+  /* ---------- Newsletter: the editor uploads the month's PDF (DESIGN.md D16) ---------- */
+  let NL = null, nlMonth = '', nlAsk = '';
+  const nlIssueCard = (o, main) => {
+    const i = o.issue;
+    if (!i) return `
+      <div class="card stack" data-nl="${o.month}">
+        <h2 style="font-size:24px">${esc(o.name)} issue</h2>
+        <p>${main ? `Upload it by ${esc(o.scheduled)}, and it goes to ${NL.recipients} members then.` : `Ready early? Upload it now, and it goes to members on ${esc(o.scheduled)}.`}</p>
+        <p class="error" role="alert" hidden></p>
+        <button class="btn ${main ? 'btn-primary' : 'btn-secondary'}" type="button" data-nl-act="pick">Choose the PDF</button>
+      </div>`;
+    const ask = nlAsk && nlMonth === o.month ? nlAsk : '';
+    return `
+      <div class="card stack" data-nl="${o.month}">
+        <h2 style="font-size:24px">${esc(o.name)} issue</h2>
+        <div class="notice on" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Goes to ${NL.recipients} members on ${esc(i.send_at)}.</span></div>
+        <p class="muted">Uploaded ${esc(i.uploaded)}${i.uploaded_by ? ` by ${esc(i.uploaded_by)}` : ''}. ${i.size_mb < 1 ? 'Under 1 MB' : `<span class="num">${i.size_mb}</span> MB`}.</p>
+        <a class="btn btn-secondary" href="${esc(i.url)}" target="_blank" rel="noopener">Open the PDF</a>
+        <p class="error" role="alert" hidden></p>
+        ${ask === 'send' ? `
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Send the ${esc(o.name)} newsletter to ${NL.recipients} members now? It goes out within 15 minutes and can't be taken back.</span></div>
+          <div class="btn-row"><button class="btn btn-primary" type="button" data-nl-act="send-yes">Yes, send it now</button><button class="btn btn-secondary" type="button" data-nl-act="no">Cancel</button></div>`
+        : ask === 'remove' ? `
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this PDF? Nothing goes to members until you upload another.</span></div>
+          <div class="btn-row"><button class="btn btn-danger" type="button" data-nl-act="remove-yes">Yes, remove it</button><button class="btn btn-secondary" type="button" data-nl-act="no">Keep it</button></div>`
+        : `
+          <button class="btn btn-secondary" type="button" data-nl-act="test"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a test copy</button>
+          <button class="btn btn-secondary" type="button" data-nl-act="pick">Replace the PDF</button>
+          <button class="btn btn-secondary" type="button" data-nl-act="send">Send it now</button>
+          <button class="btn btn-danger" type="button" data-nl-act="remove">Remove it</button>`}
+      </div>`;
+  };
+  const renderNewsletter = async () => {
+    try { NL = await api('sc/newsletter'); } catch (e) { return fail(e); }
+    $('#nl-test-site').hidden = !NL.test_site;
+    $('#nl-open').innerHTML = NL.open.map((o, k) => nlIssueCard(o, k === 0)).join('');
+    $('#nl-past-card').hidden = !NL.sent.length;
+    $('#nl-past').innerHTML = NL.sent.map(i => {
+      const c = i.counts || {}, extra = [c.held ? `${c.held} held on the test site` : '', c.failed ? `${c.failed} couldn't be delivered` : ''].filter(Boolean).join(', ');
+      return `<li class="row-static"><div class="who"><b><a class="plain" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a></b><span>Sent ${esc(i.sent)} to ${c.sent || 0} ${c.sent === 1 ? 'member' : 'members'}${extra ? `. ${esc(extra)}` : ''}.</span></div></li>`;
+    }).join('');
+  };
+  const nlError = (month, msg) => { const e = $(`[data-nl="${month}"] .error`); if (e) { e.textContent = msg; e.hidden = !msg; } };
+  $('#nl-open').addEventListener('click', async e => {
+    const b = e.target.closest('[data-nl-act]');
+    if (!b) return;
+    const month = b.closest('[data-nl]').dataset.nl, act = b.dataset.nlAct;
+    nlError(month, '');
+    if (act === 'pick') { nlMonth = month; $('#nl-file').value = ''; $('#nl-file').click(); return; }
+    if (act === 'send' || act === 'remove') { nlMonth = month; nlAsk = act; return renderNewsletter(); }
+    if (act === 'no') { nlAsk = ''; return renderNewsletter(); }
+    b.disabled = true;
+    try {
+      if (act === 'test') { const r = await api('sc/newsletter/test', { month }); toast(`A test copy is on its way to ${r.to}.`); }
+      if (act === 'send-yes') { await api('sc/newsletter/send-now', { month }); toast('It goes to members within 15 minutes.'); }
+      if (act === 'remove-yes') { await api('sc/newsletter/remove', { month }); toast('Removed.'); }
+      nlAsk = '';
+      if (act !== 'test') renderNewsletter();
+    } catch (err) { nlError(month, err.message); }
+    finally { b.disabled = false; }
+  });
+  $('#nl-file').addEventListener('change', async () => {
+    const f = $('#nl-file').files[0], month = nlMonth;
+    if (!f) return;
+    const card = $(`[data-nl="${month}"]`), pick = card && card.querySelector('[data-nl-act="pick"]');
+    if (pick) { pick.disabled = true; pick.textContent = 'Uploading, please wait'; }
+    const fd = new FormData();
+    fd.append('month', month); fd.append('file', f);
+    try {
+      const r = await fetch('/api/sc/newsletter/upload', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrfToken() }, body: fd });
+      let j = {};
+      try { j = await r.json(); } catch (e) {}
+      if (r.status === 413) throw new Error('That file is too large. Please save a smaller PDF.');
+      if (!r.ok) throw new Error(j.error || 'The upload didn\'t work. Please try again.');
+      toast(`Uploaded. It goes to members on ${j.issue.send_at}.`);
+      await renderNewsletter();
+    } catch (err) {
+      await renderNewsletter();
+      nlError(month, err.message === 'Failed to fetch' ? "We couldn't reach the club's server. Check the connection and try again." : err.message);
+    }
+  });
 
   /* ---------- Roles: club officers only (DESIGN.md D7) ---------- */
   const ROLE_WHAT = {
@@ -2111,7 +2212,7 @@ body.signed-out .tabbar { display: none; }
     secretary: 'Door, welcome calls, members and sign-in links. Gives and ends roles.',
     greeter: 'Door check-in: names and status only',
     welcome_caller: 'Welcome calls only',
-    editor: 'Door check-in. Uploads to the newsletter archive when that is built.',
+    editor: 'Door check-in, and uploads the monthly newsletter, which the app emails to members.',
   };
   let roleFor = null, rolePick = '';
   const loadRoles = async () => {

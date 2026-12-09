@@ -39,3 +39,4 @@ ops/*.local
 *.xlsm
 *.xls
 *.csv
+server/media/

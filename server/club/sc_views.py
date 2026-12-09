@@ -9,10 +9,10 @@ from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, paypal, rules
+from . import geo, mail, newsletter, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import _clean_addresses
-from .models import AuditEntry, Checkout, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
+from .models import AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
@@ -605,3 +605,111 @@ def set_pretend_pay(request):
 def sample_cards(request):
     rows = Person.objects.filter(email__endswith="@example.com").order_by("name")
     return ok({"cards": [{"name": p.name, "status": rules.status(p), "url": f"{settings.SITE_URL}/c/{p.card_token}"} for p in rows]})
+
+
+# ---------- Newsletter (DESIGN.md D16) ----------
+
+def _when(dt):
+    t = timezone.localtime(dt)
+    return f"{t:%A, %B} {t.day} at {clock(dt).lower()}"
+
+
+def _issue_json(n):
+    out = {"month": f"{n.month:%Y-%m}", "name": newsletter.month_name(n.month), "url": newsletter.url(n),
+           "size_mb": round(n.size / 1048576, 1), "uploaded": _when(n.uploaded_at),
+           "uploaded_by": n.uploaded_by.name if n.uploaded_by else "", "send_at": _when(n.send_at),
+           "sent": _when(n.sent_at) if n.sent_at else None}
+    if n.sent_at:
+        out["counts"] = newsletter.counts(n)
+    return out
+
+
+@require_GET
+@needs("newsletter")
+def newsletter_state(request):
+    open_months = newsletter.months_open()
+    waiting = {n.month: n for n in Newsletter.objects.filter(sent_at__isnull=True)}
+    sent = Newsletter.objects.filter(sent_at__isnull=False).order_by("-month")[:12]
+    return ok({
+        "open": [{"month": f"{m:%Y-%m}", "name": newsletter.month_name(m),
+                  "scheduled": _when(newsletter.send_time(m)),
+                  "issue": _issue_json(waiting[m]) if m in waiting else None} for m in open_months],
+        "sent": [_issue_json(n) for n in sent],
+        "recipients": len(newsletter.recipients()),
+        "test_site": bool(settings.MAIL_ONLY_TO),
+    })
+
+
+def _open_month(raw):
+    for m in newsletter.months_open():
+        if raw == f"{m:%Y-%m}":
+            return m
+    return None
+
+
+@require_POST
+@needs("newsletter")
+def newsletter_upload(request):
+    """The editor uploads a month's PDF (multipart: month, file). It replaces an unsent copy."""
+    month = _open_month(str(request.POST.get("month", "")))
+    if not month:
+        return err("Please pick this month's or next month's issue.")
+    f = request.FILES.get("file")
+    if not f:
+        return err("Please choose the newsletter's PDF file.")
+    if f.size > settings.NEWSLETTER_MAX_MB * 1048576:
+        return err(f"That file is larger than {settings.NEWSLETTER_MAX_MB} MB. Please save a smaller PDF.")
+    head = f.read(5)
+    f.seek(0)
+    if not newsletter.is_pdf(head):
+        return err("That file isn't a PDF. Please choose the newsletter's PDF file.")
+    replaced = Newsletter.objects.filter(month=month).exists()
+    n = newsletter.store(f, month, request.person)
+    audit(request, "sc", "newsletter-upload", detail=f"{month:%Y-%m}{' (replaced)' if replaced else ''}")
+    return ok({"issue": _issue_json(n)})
+
+
+def _waiting(data):
+    m = _open_month(str(data.get("month", "")))
+    return Newsletter.objects.filter(month=m, sent_at__isnull=True).first() if m else None
+
+
+@require_POST
+@needs("newsletter")
+def newsletter_test(request):
+    """Email the waiting issue to the editor alone, to check it before members get it."""
+    n = _waiting(body(request))
+    if not n:
+        return err("There's no waiting issue for that month.")
+    me = request.person
+    if not mail.allowed(me.email):
+        return err("This test site emails only its testers.", 409)
+    try:
+        mail.send(me.email, "Test: " + newsletter.subject(n), newsletter.letter(n, me))
+    except mail.MailError:
+        return err("The club's email isn't working right now. Please try again later.", 502)
+    return ok({"to": me.email})
+
+
+@require_POST
+@needs("newsletter")
+def newsletter_send_now(request):
+    """Send a waiting issue at the next run of the timer (within 15 minutes), instead of on schedule."""
+    n = _waiting(body(request))
+    if not n:
+        return err("There's no waiting issue for that month.")
+    n.send_at = timezone.now()
+    n.save(update_fields=["send_at"])
+    audit(request, "sc", "newsletter-send-now", detail=f"{n.month:%Y-%m}")
+    return ok({"issue": _issue_json(n)})
+
+
+@require_POST
+@needs("newsletter")
+def newsletter_remove(request):
+    n = _waiting(body(request))
+    if not n:
+        return err("There's no waiting issue for that month.")
+    audit(request, "sc", "newsletter-remove", detail=f"{n.month:%Y-%m}")
+    newsletter.remove(n)
+    return ok()
