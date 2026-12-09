@@ -319,6 +319,18 @@ class DriveTimeTests(Base):
             self.assertTrue(v == "few" or v == 0 or v >= 3, v)
         self.assertEqual(self.client.get("/api/finder").status_code, 403)
 
+    def test_one_nearby_member_is_never_told_apart_from_two(self):
+        """"1 member lives near you" beside "a few share Home Cinema" singled that member out (2026-12-09)."""
+        tom = Person.objects.get(email="tom.reyes@example.com")
+        near = Person.objects.get(email="gary.morales@example.com")
+        Person.objects.exclude(pk__in=[tom.pk, near.pk]).update(home_lat=None, home_lon=None)
+        Person.objects.filter(pk=near.pk).update(home_lat=tom.home_lat, home_lon=tom.home_lon)
+        self.sign_in_as(tom)
+        d = self.client.get("/api/nearby").json()["drive"]
+        self.assertEqual(d["total"], "few")
+        for v in d["counts"].values():
+            self.assertIn(v, ("few", 0))
+
     def test_visitors_and_members_get_no_counts_block(self):
         self.assertNotIn("drive", self.client.get("/api/nearby").json())
 

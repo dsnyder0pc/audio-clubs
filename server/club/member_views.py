@@ -435,13 +435,15 @@ def _no_drive_reason(me):
 
 def _drive_counts(me, members):
     """For a candidate: how many approved members within the drive limit share each interest.
-    Counts only; under 3 shows as "few"."""
+    Counts only; 1 or 2 shows as "few", the total too, so the total can't single out
+    the member behind an interest's count."""
     near, approx = _drive_times(me, members)
     if near is None:
         return {"missing": _no_drive_reason(me)}
     counts = {i: sum(1 for p, _ in near if i in p.interests) for i in me.interests}
-    return {"minutes": settings.NEARBY_MINUTES, "approx": approx, "total": len(near),
-            "counts": {k: (v if v >= 3 or v == 0 else "few") for k, v in counts.items()}}
+    few = lambda v: v if v >= 3 or v == 0 else "few"
+    return {"minutes": settings.NEARBY_MINUTES, "approx": approx, "total": few(len(near)),
+            "counts": {k: few(v) for k, v in counts.items()}}
 
 
 def _away_note(p):

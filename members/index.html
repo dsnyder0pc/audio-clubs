@@ -1615,7 +1615,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     list.hidden = picked.length === 0;
     list.innerHTML = picked.map(n => {
       const c = NEARBY_BY_INTEREST[n] || 0;
-      const label = c === 'few' || c < 3 ? 'A few members' : `${c} members`;
+      const label = !c ? 'None yet' : c === 'few' || c < 3 ? '1 or 2 members' : `${c} members`;
       return `<li><span>${esc(n)}</span><span class="n">${label}</span></li>`;
     }).join('');
     $('[data-counts-foot]').innerHTML = `The club has <span class="num">${NEARBY_TOTAL}</span> members. You'll see who they are after your welcome call.`;
@@ -2006,12 +2006,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-mf-counts-lead]').hidden = !!d.missing;
     $('[data-mf-counts]').innerHTML = d.missing ? '' : mine.map(n => {
       const c = (d.counts || {})[n] || 0;
-      const label = c === 0 ? 'None yet' : c === 'few' ? 'A few members' : `${c} members`;
+      // 1 or 2 is never told apart, here or in the total below, so no one member can be singled out.
+      const label = c === 0 ? 'None yet' : c === 'few' ? '1 or 2 members' : `${c} members`;
       return `<li><span>${esc(n)}</span><span class="n">${label}</span></li>`;
     }).join('');
     $('[data-mf-counts-foot]').innerHTML = d.missing ? 'Once we can find your address, you\'ll see here how many members nearby share your interests.'
       : (mine.length ? '' : 'Pick your interests on the Profile tab to see counts here. ')
-        + `<span class="num">${d.total || 0}</span> ${d.total === 1 ? 'member lives' : 'members live'} within about ${d.minutes || 30} minutes of you.`;
+        + (d.total === 'few' ? '1 or 2 members live' : !d.total ? 'No members live yet' : `<span class="num">${d.total}</span> members live`)
+        + ` within about ${d.minutes || 30} minutes of you.`;
   };
   $('#mf-az').addEventListener('switch', renderFinder);
 
