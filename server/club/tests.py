@@ -1671,3 +1671,22 @@ class NewsletterTests(Base):
             self.assertFalse(Newsletter.objects.exists())
             self.assertFalse((Path(self.media) / "newsletters" / f).exists())
         self.assertTrue(AuditEntry.objects.filter(action="newsletter-upload").exists())
+
+
+class OwnWelcomeCallTests(Base):
+    """No one logs their own welcome call or approves themselves (DESIGN.md D7; ux-review 2026-12-09)."""
+
+    def test_a_welcome_caller_cannot_approve_themselves(self):
+        me = Person.objects.filter(awaiting_welcome=True).first()
+        Role.objects.create(person=me, role="welcome_caller")
+        calls = me.calls.count()
+        self.sign_in_as(me)
+        row = next(c for c in self.client.get("/api/sc/candidates").json()["candidates"] if c["id"] == me.pk)
+        self.assertTrue(row["self"])
+        self.assertEqual(self.post("/api/sc/call", {"person_id": me.pk, "outcome": "Talked with them"}).status_code, 403)
+        self.assertEqual(self.post("/api/sc/approve", {"person_id": me.pk}).status_code, 403)
+        me.refresh_from_db()
+        self.assertTrue(me.awaiting_welcome)
+        self.assertEqual(me.calls.count(), calls)
+        other = Person.objects.filter(awaiting_welcome=True).exclude(pk=me.pk).first()
+        self.assertEqual(self.post("/api/sc/approve", {"person_id": other.pk}).status_code, 200)

@@ -791,7 +791,7 @@ body.signed-out .tabbar { display: none; }
           <h1 id="door-title">Door check-in</h1>
           <p class="status-line" id="door-count" aria-live="polite"></p>
           <!-- Checking myself in is once a night; the door's real work (scan, search) comes first. -->
-          <p class="status-line" id="self-line" hidden><span id="self-line-text"></span> <button class="text-btn" type="button" data-self-checkin id="self-line-btn">Check myself in</button></p>
+          <div class="stack" id="self-line" hidden style="gap:8px"><p class="status-line" id="self-line-text"></p><button class="btn btn-secondary" type="button" data-self-checkin id="self-line-btn">Check myself in</button></div>
         </div>
 
         <section class="card result" id="result" hidden aria-live="polite"></section>
@@ -953,7 +953,6 @@ body.signed-out .tabbar { display: none; }
             <div class="row"><span class="k">Name</span><span class="v" id="me-name"></span></div>
             <div class="row"><span class="k">Roles</span><span class="v" id="me-roles"></span></div>
             <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
-            <div class="row"><span class="k">At the meeting</span><span class="v" id="self-state">Not checked in yet</span></div>
           </div>
           <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
         </div>
@@ -965,7 +964,6 @@ body.signed-out .tabbar { display: none; }
 
         <div class="card stack" id="roles-card" hidden>
           <div class="section-title"><h3>Roles</h3><p class="muted">Club officers give and end roles. No one can change their own roles, so another officer has to.</p></div>
-          <ul class="rows" id="role-holders"></ul>
           <div class="field" id="role-find">
             <label for="role-search">Give someone a role</label>
             <input class="input" id="role-search" type="search" autocomplete="off" placeholder="First or last name">
@@ -977,6 +975,9 @@ body.signed-out .tabbar { display: none; }
             <button class="btn btn-primary" type="button" id="role-give-btn" disabled>Give this role</button>
             <button class="btn btn-secondary" type="button" id="role-cancel">Cancel</button>
           </div>
+          <h4 class="muted" style="margin:8px 0 0;font-weight:600">Who has a role now</h4>
+          <ul class="rows" id="role-holders"></ul>
+          <p class="muted">To end a role, open the person and tap End role.</p>
         </div>
 
         <div class="card stack" id="audit-card" hidden>
@@ -1134,6 +1135,8 @@ body.signed-out .tabbar { display: none; }
         <button class="btn btn-primary" type="button" id="call-ok" disabled>Save</button>
         <button class="btn btn-secondary" type="button" data-close>Cancel</button>
       </div>
+      <!-- The exception path, kept out of the way: the welcome call is the point of A6 (ux-review 2026-12-09). -->
+      <p class="help">Already welcomed them in person? <button class="text-btn" type="button" id="call-skip">Approve without a call</button></p>
     </div>
   </div>
 </div>
@@ -1552,7 +1555,6 @@ body.signed-out .tabbar { display: none; }
     $('#self-line').hidden = !ME;
     $('#self-line-text').textContent = done ? `You checked in at ${ME.checked_in_at}.` : 'Working the door? Check yourself in too.';
     $('#self-line-btn').hidden = done;
-    $('#self-state').textContent = done ? `Checked in at ${ME.checked_in_at}` : 'Not checked in yet. Check yourself in on the Door tab.';
   };
   $$('[data-self-checkin]').forEach(b => b.addEventListener('click', async () => {
     try {
@@ -1821,7 +1823,11 @@ body.signed-out .tabbar { display: none; }
     const addrLine = a => [a.line1, a.line2, [a.city, [a.state, a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
 
     const view = () => {
-      const rows = [['Status', esc(statusLine(m))], ['Member since', esc(p.since || 'New')]];
+      // The badge above says the status; this row gives the date it turns on (ux-review 2026-12-09).
+      const when = { current: ['Member through', fmtLong(m.term_end)], soon: ['Renewal date', fmtLong(m.term_end)],
+        grace: ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: ['Ended', fmtLong(m.term_end)],
+        candidate: ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: ['Dues', 'None paid yet'] }[m.status];
+      const rows = [...(when ? [[when[0], esc(when[1])]] : []), ['Member since', esc(p.since || 'New')]];
       rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
       if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
       if (ed) (ed.addresses || []).forEach((a, i) => rows.push([i ? 'Second address' : 'Address', esc(addrLine(a))]));
@@ -1950,7 +1956,7 @@ body.signed-out .tabbar { display: none; }
     let r;
     try { r = await api('sc/candidates'); } catch (e) { return fail(e); }
     queue = r.candidates;
-    $('#a6-off').hidden = r.a6; $('#a6-on').hidden = !r.a6;
+    $('#a6-off').hidden = r.a6; $('#a6-on').hidden = !r.a6 || !ME.poc;  // "if members pass A6" is a test-site note
     $('#queue').innerHTML = !r.a6 && !queue.length ? '' : queue.length ? queue.map(p => {
       const contact = [p.phone && `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`, `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`].filter(Boolean).join('<br>');
       const w = p.waiting_days;
@@ -1959,10 +1965,8 @@ body.signed-out .tabbar { display: none; }
         ${p.interests.length ? `<div class="chips" style="margin-top:0">${p.interests.map(i => `<span class="chip">${esc(i)}</span>`).join('')}</div>` : ''}
         <p>${contact}</p>
         ${p.calls.length ? `<ul class="calls">${p.calls.map(c => `<li class="num">${fmtShort(c.at)}: ${esc(c.outcome)}, ${esc(c.by)}${c.note ? `. ${esc(c.note)}` : ''}</li>`).join('')}</ul>` : ''}
-        <div class="btn-row">
-          <button class="btn btn-primary" type="button" data-q="call" data-id="${p.id}">Log a call</button>
-          <button class="btn btn-secondary" type="button" data-q="approve" data-id="${p.id}">Approve without logging a call</button>
-        </div>
+        ${p.self ? '<p class="muted">This is you. Another welcome caller or officer will call you and approve you.</p>'
+          : `<button class="btn btn-primary" type="button" data-q="call" data-id="${p.id}">Log a call</button>`}
       </article>`;
     }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call.</p></div>';
     $('#approved-card').hidden = !r.approved_today.length;
@@ -1981,12 +1985,15 @@ body.signed-out .tabbar { display: none; }
       $('#call-approve-what').textContent = `${yearText()} ${p.first || p.name.split(' ')[0]} will get a welcome email.`;
       callSheetState();
       openSheet('call-scrim');
-    } else {
-      approveFor = p;
-      $('#approve-title').textContent = `Approve ${p.name}?`;
-      $('#approve-text').textContent = `${yearText()} They'll get a welcome email.`;
-      openSheet('approve-scrim', '#approve-ok');
     }
+  });
+  $('#call-skip').addEventListener('click', () => {
+    const p = callFor;
+    closeSheets();
+    approveFor = p;
+    $('#approve-title').textContent = `Approve ${p.name} without a call?`;
+    $('#approve-text').textContent = `Use this only when someone has already welcomed them, such as at a meeting. ${yearText()} They'll get a welcome email.`;
+    openSheet('approve-scrim', '#approve-ok');
   });
   const yearText = () => {
     const start = new Date(), end = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate());
@@ -2251,7 +2258,10 @@ body.signed-out .tabbar { display: none; }
     if (!ME || !ME.can.roles) return;
     try {
       const r = await api('sc/roles');
-      $('#role-holders').innerHTML = r.holders.map(h => `<li class="row-static role-row"><div class="who"><b>${esc(h.name)}</b><span>${esc(h.label)}, since ${esc(h.since)}</span></div>${h.mine || h.fixed ? '' : `<button class="btn btn-secondary" type="button" data-end="${h.id}" data-what="${esc(h.name)}'s ${esc(h.label)} role">End role</button>`}</li>`).join('');
+      // One row per person, all their roles together; ending a role happens on their record.
+      const people = [];
+      r.holders.forEach(h => { const x = people.find(q => q.id === h.person_id); x ? x.labels.push(h.label) : people.push({ id: h.person_id, name: h.name, labels: [h.label] }); });
+      $('#role-holders').innerHTML = people.map(q => rowBtn({ id: q.id, name: q.name }, esc(q.labels.join(', ')))).join('');
       $('#role-choice-give').innerHTML = r.roles.map(o => `<button type="button" class="seg-option" role="radio" aria-checked="false" data-give="${esc(o.key)}"><span class="dot"></span><span><b>${esc(o.label)}</b><span class="sub">${esc(ROLE_WHAT[o.key] || '')}</span></span></button>`).join('');
     } catch (e) { fail(e); }
   };
@@ -2281,12 +2291,7 @@ body.signed-out .tabbar { display: none; }
       closeGive(); loadRoles();
     } catch (e) { fail(e); }
   });
-  $('#role-holders').addEventListener('click', async e => {
-    const b = e.target.closest('[data-end]');
-    if (!b || !await ask(`End ${b.dataset.what}?`, `Their access to the screens for that role ends straight away. Another officer can give it back later.`, 'End the role')) return;
-    try { await api('sc/role/end', { id: Number(b.dataset.end) }); toast('Role ended.'); loadRoles(); }
-    catch (e2) { fail(e2); }
-  });
+  $('#role-holders').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openMember(b.dataset.id); });
 
   const ROLE_NAMES = { admin: 'Prototype admin', president: 'President', vice_president: 'Vice President', sc_member: 'Steering Committee member', webmaster: 'Webmaster', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
   const boot = async () => {

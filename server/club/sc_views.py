@@ -252,11 +252,15 @@ def candidates(request):
         paid = timezone.localtime(p.paid_on).date() if p.paid_on else today
         last = p.payments.order_by("-paid_at").first()
         out.append({**full(p), "paid_on": paid.isoformat(), "waiting_days": (today - paid).days,
+                    "self": p.pk == request.person.pk,
                     "paid_how": last.get_method_display() if last else "",
                     "calls": [{"at": timezone.localtime(c.at).date().isoformat(), "outcome": c.outcome, "note": c.note,
                                "by": c.by.name if c.by else ""} for c in p.calls.order_by("at")]})
     approved = Person.objects.filter(approved_on=today)
     return ok({"a6": rules.a6_on(), "candidates": out, "approved_today": [brief(p) for p in approved]})
+
+
+OWN_CALL = "Another welcome caller or officer has to make your own welcome call."
 
 
 @require_POST
@@ -266,6 +270,8 @@ def log_call(request):
     p = Person.objects.filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
     if not p:
         return err("Not found.", 404)
+    if p.pk == request.person.pk:
+        return err(OWN_CALL, 403)
     WelcomeCall.objects.create(person=p, by=request.person, outcome=str(data.get("outcome", ""))[:40],
                                note=str(data.get("note", ""))[:1000])
     audit(request, "sc", "welcome-call", p)
@@ -280,6 +286,8 @@ def approve(request):
         p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
         if not p:
             return err("Not found, or already approved.", 404)
+        if p.pk == request.person.pk:  # your own status is always changed by someone else (DESIGN.md D7)
+            return err(OWN_CALL, 403)
         rules.approve(p)
         p.save()
     audit(request, "sc", "approve", p)

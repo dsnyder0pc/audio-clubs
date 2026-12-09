@@ -79,13 +79,17 @@ with sync_playwright() as p:
 
     # 4 and 5. Officer: End role asks in the app's panel; a due member's record leads with renewal.
     pg = session("ray.lindqvist@example.com"); go(pg, "settings")
-    holders = pg.locator("#role-holders [data-end]").count()
-    pg.locator("#role-holders [data-end]").first.click(); pg.wait_for_timeout(300)
+    # The Roles card lists people; End role lives on the person's record (ux-review 2026-12-09).
+    check("roles card: no End role buttons in the list", pg.locator("#role-holders [data-end], #role-holders .btn").count() == 0)
+    holders = pg.locator("#role-holders [data-id]").count()
+    pg.locator("#role-holders [data-id]").first.click(); pg.wait_for_timeout(900)
+    pg.locator("#member-body [data-m='end']").first.click(); pg.wait_for_timeout(300)
     check("end role: asks in the app's own panel", pg.is_visible("#ask-scrim") and not dialogs, pg.inner_text("#ask-title"))
     pg.click("#ask-no"); pg.wait_for_timeout(500)
-    check("end role: Cancel keeps the role", pg.locator("#role-holders [data-end]").count() == holders and pg.is_hidden("#ask-scrim"))
-    pg.locator("#role-holders [data-end]").first.click(); pg.wait_for_timeout(300); pg.click("#ask-ok"); pg.wait_for_timeout(900)
-    check("end role: confirming ends it", pg.locator("#role-holders [data-end]").count() == holders - 1, pg.inner_text("#toast-msg"))
+    check("end role: Cancel keeps the role", pg.locator("#member-body [data-m='end']").count() >= 1 and pg.is_hidden("#ask-scrim"))
+    pg.locator("#member-body [data-m='end']").first.click(); pg.wait_for_timeout(300); pg.click("#ask-ok"); pg.wait_for_timeout(1200)
+    pg.keyboard.press("Escape"); go(pg, "settings")
+    check("end role: confirming ends it", pg.locator("#role-holders [data-id]").count() == holders - 1, pg.inner_text("#toast-msg"))
     go(pg, "members")
     pg.locator("#member-list [data-id]").first.click(); pg.wait_for_timeout(600)
     main = pg.locator("#member-body .btn-primary").all_inner_texts()
