@@ -166,12 +166,13 @@ The steps above, with these differences:
    ```sh
    sudo ops/provision.sh --site prod --domain PROD_DOMAIN --email ADMIN_EMAIL
    ```
-   No restore: production starts empty. `provision.sh` leaves `POC` out for `prod`, so no test tools. Before anyone uses it, edit `/etc/azavclub/prod.env`:
+   No restore: production starts without the test site's database. It gets the test site's members, and only their names and contact details (decided 2026-12-09, `DESIGN.md` D15), then the dues records from John and Paul's latest sheet. Check-ins, payments, renewals, roles and test accounts from the test site stay behind. `provision.sh` leaves `POC` out for `prod`, so no test tools. Before anyone uses it, edit `/etc/azavclub/prod.env`:
    - `RP_ID=azavclub.com`
    - `MAIL_FROM="AZAVClub <azavclub@gmail.com>"`, `CLUB_EMAIL=azavclub@gmail.com` and a Gmail token made from the **club's** Google account (`server/tools/gmail_token.py`; the four `GMAIL_` and `MAIL_` lines)
    - `PAYPAL_MODE=live` with live credentials from the **club's** PayPal Business account, where the club has added you as a limited-role user, and its return and webhook addresses set to the production subdomain
    - `DUES` as the SC approves, and `NEXT_MEETING`
-   - Load the members: copy John's latest workbook to the server, run `manage.py import_roster SHEET` and read the report, then again with `--apply` (`DESIGN.md` D15). Delete the copy afterward. Run it again whenever John sends a newer sheet, until the app is the club's only record.
+   - Bring over members' names and contact details from staging: the tool for this isn't built yet (it should copy name, nickname, email, phone and addresses, and the sheet values `import_roster` compares against, for real members only, never `+tag` test accounts, payments or terms).
+   - Load the dues records: copy John's latest workbook to the server, run `manage.py import_roster SHEET` and read the report, then again with `--apply` (`DESIGN.md` D15). Delete the copy afterward. Run it again whenever John sends a newer sheet, until the app is the club's only record.
    - Restart (`sudo systemctl restart azavclub-prod`), deploy with `migrate.sh`'s settings or `server/deploy.sh` and `deploy.sh` pointed at `prod`, then give the officers their roles with `manage.py grant_role`. Set up nightly backups and do a restore test (below) before the first real payment.
 7. **Retire the blog server's copy** two weeks after the move (below). Keep the apt packages installed for it.
 
