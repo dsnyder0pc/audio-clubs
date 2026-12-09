@@ -83,7 +83,9 @@ do**. Then check:
    a name, captions as plain sentences.
 10. **Privacy rules.** More at each step, never less. No name joined to a city. Nothing a
     persona shouldn't see (check the TXT and the API reply, not just the pixels).
-11. **One app per subject.** Nothing SC-only in the Members app, ever.
+11. **Changes take effect when made** (`DESIGN.md` D14). No page-level Save button and no
+    change lost by leaving the screen. Confirmation only for risky changes, in plain words.
+12. **One app per subject.** Nothing SC-only in the Members app, ever.
 
 ## 3. Report
 
