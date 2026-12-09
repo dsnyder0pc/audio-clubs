@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Setting, WelcomeCall
-from .util import CAN, as_id, audit, body, can, err, needs, ok, signed_in
+from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
 
@@ -41,7 +41,12 @@ def sc_me(request):
                "can": {area: can(p, area) for area in CAN}, "a6": rules.a6_on(),
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
                "paypal": paypal.mode(), "paypal_configured": paypal.configured_mode(),
-               "mail": mail.health() if can(p, "links") else None})
+               "mail": mail.health() if can(p, "links") else None, "checked_in_at": _my_checkin(p)})
+
+
+def _my_checkin(p):
+    c = CheckIn.objects.filter(day=rules.today(), person=p).first()
+    return clock(c.at) if c else None
 
 
 # ---------- Door ----------
@@ -77,6 +82,18 @@ def checkin(request):
     return ok(_checkin_json(p, request))
 
 
+@require_POST
+@signed_in
+def checkin_me(request):
+    """Any SC member can check themselves in, whatever their role: the greeter
+    is busy checking in everyone else, and welcome callers have no Door tab."""
+    p = request.person
+    if not set(p.roles_now()) & SC_ROLES:
+        return err("Your role doesn't include this.", 403)
+    audit(request, "sc", "door-checkin-self", p)
+    return ok(_checkin_json(p, request))
+
+
 @require_GET
 @needs("door")
 def search(request):
@@ -97,7 +114,8 @@ def search(request):
 def checkins(request):
     rows = CheckIn.objects.filter(day=rules.today()).select_related("person").order_by("-at")
     return ok({"checkins": [{"name": c.person.name if c.person else c.guest_name, "at": clock(c.at),
-                             "tag": "" if c.kind == "member" else c.get_kind_display()} for c in rows]})
+                             "tag": "" if c.kind == "member" else c.get_kind_display()} for c in rows],
+               "mine": next((clock(c.at) for c in rows if c.person_id == request.person.pk), None)})
 
 
 def _norm(s):

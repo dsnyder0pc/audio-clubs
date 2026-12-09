@@ -786,6 +786,11 @@ body.signed-out .tabbar { display: none; }
           <p class="status-line"><span class="num" id="door-count">0</span> checked in <span data-daypart>tonight</span>.</p>
         </div>
 
+        <div class="card stack" id="self-card" hidden>
+          <p>Checking others in? Check yourself in too.</p>
+          <button class="btn btn-secondary" type="button" data-self-checkin>Check myself in</button>
+        </div>
+
         <section class="card result" id="result" hidden aria-live="polite"></section>
 
         <div class="card stack" id="scan-card">
@@ -909,7 +914,9 @@ body.signed-out .tabbar { display: none; }
             <div class="row"><span class="k">Name</span><span class="v" id="me-name"></span></div>
             <div class="row"><span class="k">Roles</span><span class="v" id="me-roles"></span></div>
             <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
+            <div class="row"><span class="k">At the meeting</span><span class="v" id="self-state">Not checked in yet</span></div>
           </div>
+          <button class="btn btn-secondary" type="button" data-self-checkin id="self-settings">Check myself in</button>
           <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
         </div>
 
@@ -1422,9 +1429,27 @@ body.signed-out .tabbar { display: none; }
     }
   });
 
+  // Any SC member can check themselves in (the server allows every SC role).
+  const showSelf = at => {
+    if (ME) ME.checked_in_at = at || null;
+    const done = !!(ME && ME.checked_in_at);
+    $('#self-card').hidden = done;
+    $('#self-settings').hidden = done;
+    $('#self-state').textContent = done ? `Checked in at ${ME.checked_in_at}` : 'Not checked in yet';
+  };
+  $$('[data-self-checkin]').forEach(b => b.addEventListener('click', async () => {
+    try {
+      const r = await api('sc/checkin-me', {});
+      showSelf(r.checked_in_at);
+      if (current === 'door') { fromCamera = false; showResult({ kind: 'member', data: r }); }
+      else toast(r.checked_in_at ? `You're checked in, at ${r.checked_in_at}.` : verdictText(r.person.membership, r.verdict)[1]);
+    } catch (e) { fail(e); }
+  }));
+
   const loadCheckins = async () => {
     try {
       const r = await api('sc/checkins');
+      showSelf(r.mine);
       $('#door-count').textContent = r.checkins.length;
       $('#checkin-list').innerHTML = r.checkins.length
         ? r.checkins.map(c => `<li class="row-static"><div class="avatar" aria-hidden="true">${esc(c.name[0])}</div><div class="who"><b>${esc(c.name)}</b>${c.tag ? `<span>${esc(c.tag)}</span>` : ''}</div><span class="when">${esc(c.at)}</span></li>`).join('')
@@ -1436,12 +1461,15 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Door: reading the card's code ----------
      The code holds only an opaque token (".../c/K7QD-2M9X"), never a name. The server looks it up. */
+  const SCAN_HINT = 'The member shows the code on their My Card screen. Hold it inside the frame.';
+  const SAME_CARD = 'That card was just scanned. Show the next card.';
   const onCode = text => {
+    scan.lastCode = text;
     stopScan();
     if (navigator.vibrate) navigator.vibrate(60);
     checkIn({ code: text }, true);
   };
-  const scan = { stream: null, raf: 0, detector: null, busy: false, last: 0, canvas: null };
+  const scan = { stream: null, raf: 0, detector: null, busy: false, last: 0, canvas: null, lastCode: '', lastAt: 0 };
   let jsqrLoading = null;
   const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
     const s = document.createElement('script');
@@ -1474,10 +1502,20 @@ body.signed-out .tabbar { display: none; }
     const now = performance.now(), video = $('#video');
     if (scan.busy || now - scan.last < 120 || video.readyState < 2) return;
     scan.last = now; scan.busy = true;
-    decode(video).then(t => { scan.busy = false; if (t && scan.stream) onCode(t); }).catch(() => { scan.busy = false; });
+    decode(video).then(t => {
+      scan.busy = false;
+      if (!scan.stream) return;
+      // The card just scanned is often still in front of the camera when the greeter taps
+      // "Scan the next card". Ignore it for 5 seconds; after that it shows "Already checked in".
+      // (Not "until it leaves the frame": the reader misses single frames, which looks the same.)
+      if (t && t === scan.lastCode && now - scan.lastAt < 5000) { $('#scan-hint').textContent = SAME_CARD; return; }
+      if (t) onCode(t);
+    }).catch(() => { scan.busy = false; });
   };
   async function startScan() {
     scanError('');
+    scan.lastAt = performance.now();  // the 5-second hold on the last card counts from the restart
+    $('#scan-hint').textContent = SCAN_HINT;
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       scanError("This browser can't use the camera here. Find them by name instead.");
       return;
@@ -1817,6 +1855,7 @@ body.signed-out .tabbar { display: none; }
     document.body.classList.remove('signed-out');
     $('#me-name').textContent = ME.name;
     $('#me-roles').textContent = ME.roles.map(r => ROLE_NAMES[r] || r).join(', ');
+    showSelf(ME.checked_in_at);
     if (ME.mail) {
       $('#mail-row').hidden = false;
       $('#mail-state').innerHTML = ME.mail.backend === 'outbox' ? 'Test outbox (not sending yet)'

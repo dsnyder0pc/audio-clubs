@@ -258,7 +258,7 @@ class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
-    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew",
+    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me",
              "profile", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
@@ -363,3 +363,23 @@ class MembersPathTests(Base):
         self.assertTrue(r["Location"].startswith("/members/#"), r["Location"])
         r = self.client.get("/api/pay/return?c=nope&token=x")
         self.assertTrue(r["Location"].startswith("/members/#"), r["Location"])
+
+
+class CheckMyselfInTests(Base):
+    """Any SC member can check themselves in, even without the door role."""
+    def test_sc_member_checks_self_in_once(self):
+        caller = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=caller, role="welcome_caller")
+        self.sign_in_as(caller)
+        r = self.post("/api/sc/checkin-me")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()["already"])
+        self.assertTrue(CheckIn.objects.filter(person=caller, day=rules.today()).exists())
+        self.assertTrue(self.post("/api/sc/checkin-me").json()["already"])
+        self.assertIsNotNone(self.client.get("/api/sc/me").json()["checked_in_at"])
+        # still can't check in anyone else without the door role
+        self.assertEqual(self.post("/api/sc/checkin", {"person_id": self.bob.pk}).status_code, 403)
+
+    def test_member_without_role_cannot(self):
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.post("/api/sc/checkin-me").status_code, 403)
