@@ -174,6 +174,17 @@ PENDING_AGAIN = ("PayPal is still processing an earlier payment from you. Bank p
                  "We'll email you when it clears, so there's no need to pay again.")
 
 
+def _thanks(c, verb):
+    """The receipt's opening line. A bank payment that waited at PayPal arrives days after the
+    member paid, so say it cleared rather than read as if they had just paid."""
+    if c.pending_since:
+        paid = timezone.localtime(c.pending_since)
+        return (f"Your payment of ${c.amount} from {paid:%B} {paid.day} has cleared. "
+                f"Thank you for {verb}.")
+    return f"Thank you for {verb}. We received your dues of ${c.amount}." if verb == "joining" else \
+        f"Thank you for renewing. We received ${c.amount}."
+
+
 def _receipt(c, p):
     try:
         if c.purpose == "join":
@@ -183,14 +194,14 @@ def _receipt(c, p):
                          "Your 12 months start that day." if p.awaiting_welcome else
                          f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
             mail.send(p.email, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
-                      .p(f"Thank you for joining. We received your dues of ${c.amount}.").p(next_step)
+                      .p(_thanks(c, "joining")).p(next_step)
                       .p("To open the club app on another phone or computer, tap the button. Or, on the app's "
                          "Sign in screen, tap \"I already have a code\" and type this code.")
                       .code(code).button("Open the club app", link_url(token))
                       .small("The code and the button work once, for 7 days."))
         else:
             mail.send(p.email, "Your AZAVClub renewal", mail.Letter(p.first)
-                      .p(f"Thank you for renewing. We received ${c.amount}.")
+                      .p(_thanks(c, "renewing"))
                       .p(f"You're a member through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
                       .button("Open the club app", settings.MEMBERS_URL))
     except mail.MailError:
@@ -357,8 +368,8 @@ def _city(p):
 
 @require_GET
 def nearby(request):
-    """Unnamed examples of what members enjoy, by city, for everyone: visitors, candidates and
-    members (DESIGN.md D13). Never a name, street or contact, and never a name joined to a city.
+    """Unnamed examples of what members enjoy, by city, shown to visitors on Join, and a
+    candidate's drive-time counts (DESIGN.md D13). Never a name, street or contact, and never a name joined to a city.
     Each example names one interest that 3 or more members share.
     A city is named only where 3 or more approved members live. Signed-in people see more
     examples, led by members who share their interests. The pick is the same all day, so the
@@ -417,7 +428,9 @@ def _drive_times(me, people):
 
 
 def _no_drive_reason(me):
-    return "no-address" if not geo.arizona_address(me) else "not-found"
+    if not geo.arizona_address(me):
+        return "no-address"
+    return "unchecked" if geo.home_status(me) == "unchecked" else "not-found"
 
 
 def _drive_counts(me, members):

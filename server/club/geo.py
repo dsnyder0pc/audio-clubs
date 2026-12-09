@@ -58,6 +58,20 @@ def lookup(a):
     return float(c["y"]), float(c["x"])
 
 
+def home_status(p):
+    """Whether the member's Arizona home is on the map, for the Profile and Members tabs:
+    "found", "not-found" (looked up, no street-level match), "unchecked" (the lookup service
+    didn't answer; geocode_members tries again), "no-address", or None when lookups are off."""
+    if settings.GEOCODER == "off":
+        return None
+    a = arizona_address(p)
+    if not a:
+        return "no-address"
+    if p.home_lat is not None and p.home_key == _key(a):
+        return "found"
+    return "not-found" if p.home_key == _key(a) else "unchecked"
+
+
 def refresh_home(p, save=True):
     """Look up the member's Arizona home again if it changed. Never raises: a failed lookup
     leaves the member without a drive time until the next try (geocode_members)."""

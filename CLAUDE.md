@@ -87,6 +87,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - Drive times (`DESIGN.md` D13): `server/club/geo.py` turns a member's Arizona address into map coordinates with OpenStreetMap's Nominatim (address only, no name) and asks our own OSRM routing engine for drive times. OSRM runs in its official container (`ops/templates/osrm.service`, podman) with the Arizona map built by `ops/build-map.sh` on a machine with a few GB of memory. Coordinates never leave the server; only rounded drive times and counts do.
   - `POC=1` turns on the test tools. Management commands: `seed_demo`, `check_pending_payments`, `grant_role` (the server-side way to give a role, and the only way to give admin), `signin_link` (a one-time code and link without email), `geocode_members` (look up map points for new or changed addresses) and `data_check` (row counts and the audit chain, used by restore tests).
   - Tests: `cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club`. Add a test with any change to sign-in, payments or the door.
+- **Reviewing and testing:** the project skills `ux-review` (does each screen serve the person looking at it?) and `qa-test` (does it really work, everywhere it shows up?) live in `.claude/skills/`. Both look at real screens with `tools/ux_shots.py`, which signs in as a sample member on the local server (now serving `/members/` too) and saves phone-sized screenshots.
 - **Security:** see `DESIGN.md` D4. Treat every request as hostile, and add a `HostileInputTests` case for any new endpoint.
 - **Installing:** each app has a web app manifest (`manifest.webmanifest` at `/` and `sc/manifest.webmanifest` at `/sc/`), so Chrome offers "Install app" and it opens full screen. Nginx serves `.webmanifest` as `application/manifest+json`.
 - **Deploying:** `server/deploy.sh` (code, requirements, migrations, restart) and `deploy.sh` (pages and the assets they use; it refuses the never-publish placeholder). Both take the target from the environment, so no server names are in the repo.
@@ -95,9 +96,9 @@ A working proof of concept with a real backend, built to show the Steering Commi
 - The sample members are fictional, with `@example.com` addresses. The earlier claude.ai artifact copy now shows only a "moved" notice pointing to the test site.
 
 ### Privacy rules the screens must follow (agreed with the Steering Committee draft)
-- **More at each step, never less** (`DESIGN.md` D13). Unnamed examples by city ("A member in Sun City West enjoys ...") are shown to everyone, from `/api/nearby`. Name a city only if 3 or more members live there. Never show a member's name next to a city.
+- **More at each step, never less** (`DESIGN.md` D13). Unnamed examples by city ("A member in Sun City West enjoys ...") are shown to visitors on the public Join page only, from `/api/nearby`; signed-in members found them useless (2026-12-09). Name a city only if 3 or more members live there. Never show a member's name next to a city.
 - **Visitors (public Join page):** no names at all. Up to five unnamed examples by city, plus a count for the wider area.
-- **Candidates (paid, awaiting the welcome call):** no names. The city examples (led by their interests), counts by interest and, once the drive-time map exists, drive times from their address. Their 12 months start on approval, not payment.
+- **Candidates (paid, awaiting the welcome call):** no names. Counts by interest and, once the drive-time map exists, drive times from their address. Their 12 months start on approval, not payment.
 - **Approved members:** name, picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city.
 - **Club card QR:** holds an opaque token only, never a name, number or address. Scanning another member's card shows what that member already shares; the scanner's notes are private to them.
 
@@ -106,6 +107,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
 - On wide screens, the app sits in a centered, framed column at most 600px wide. From 640px up, the frame has a fixed height, `main` is the scroller and the tab bar sits at the bottom of the frame. On phones the window scrolls and the tab bar is `position: fixed`.
 - The frame's height comes from `--app-h`, which a small script sets from `window.innerHeight` and resets on resize, rotation and the keyboard closing. Android Chrome sometimes keeps a stale `100dvh`, which pushed the tab bar off the bottom on a tablet.
 - A 68px bottom tab bar with five tabs (Join, Renew, Members, My Card, Profile). Once a member is signed in, Join is hidden and the other four share the bar; a signed-in visit to `#join` shows My Card instead, except for the "Welcome aboard" and "on its way" screens just after paying. Each tab has an icon and a 14px bold label. Keep labels to one short word or two so five fit at 360px.
+- My Profile has no Save button: each change saves as soon as it's made (Done on a card, a tap on a pill or switch, leaving the note box, or leaving the tab). A member tapped Done on an address, never saw the Save button at the bottom, and lost the change. Check with `tools/qa_profile_autosave.py`.
 - `overflow-anchor: none` on `html`, `body` and `main` prevents scroll jumps when content expands. Keep it.
 - `[hidden] { display: none !important }` is global, because flex rules would otherwise override `hidden`.
 

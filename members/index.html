@@ -466,6 +466,8 @@ legend { padding: 0; }
 .dues-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; margin-top: 6px; border-top: 1px solid var(--line-strong); }
 .dues-total .amt { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Links in text take the brass accent in both rooms, never the browser's blue or purple. */
+a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .notice {
   display: flex; gap: 12px; align-items: flex-start;
   padding: 14px 16px; border-radius: 14px;
@@ -1027,7 +1029,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <div class="stack-lg">
         <div class="stack">
           <h1 id="profile-title">Hello</h1>
-          <p style="color:var(--text-2)">Keep your details current so invitations and the newsletter reach you, wherever you're spending the season.</p>
+          <p style="color:var(--text-2)">Keep your details current so invitations and the newsletter reach you, wherever you're spending the season. Each change saves as soon as you make it.</p>
         </div>
 
         <div class="card walnut stack" id="p-status">
@@ -1054,6 +1056,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <label for="p-note">My system / focus <span class="optional">(optional)</span></label>
             <textarea class="input" id="p-note" maxlength="280" rows="4">Restored Marantz 2270 into Klipsch Heresy IIs. Rega P6 for vinyl. Working on room treatment for a bright, tiled living room.</textarea>
             <p class="help num" id="p-note-count">0 / 280 characters</p>
+            <button class="btn btn-primary" type="button" id="p-note-save" hidden>Save my system</button>
           </div>
         </div>
 
@@ -1087,11 +1090,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <hr class="divider">
           <div class="section-title"><h3>Preview</h3><p class="muted">This is how you appear to a member who lives near you.</p></div>
           <div class="share-preview" id="share-preview"></div>
-        </div>
-
-        <div class="btn-row">
-          <button class="btn btn-primary" type="button" id="p-save">Save changes</button>
-          <p class="secure-note" id="p-dirty" hidden><svg aria-hidden="true"><use href="#i-info"/></svg>You have unsaved changes.</p>
         </div>
 
         <div class="card stack" id="security-card"></div>
@@ -1190,12 +1188,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <h1 id="members-title">Members near you</h1>
         </div>
 
-        <!-- Everyone sees unnamed examples by city. A name is never shown next to a city (DESIGN.md D13). -->
-        <div class="card">
-          <div class="section-title"><h3>Where members live</h3><p class="muted">What some of our members enjoy, by city, with those who share your interests first. Small towns aren't named.</p></div>
-          <ul class="members" data-nearby="members"></ul>
-          <p class="muted" style="margin-top:8px" data-nearby-foot="members"></p>
-        </div>
+        <!-- The unnamed examples by city are for visitors on Join. Signed in, they told members nothing
+             useful (owner's review, 2026-12-09), so this tab starts with what the member can act on. -->
+        <div class="notice" id="mf-missing" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span><span data-mf-missing></span> <a href="#profile" data-goto-address>Check my address</a></span></div>
 
         <!-- Candidates (paid, waiting for the welcome call) see no names (A6). -->
         <div class="stack-lg" id="mf-candidate" hidden>
@@ -1208,7 +1203,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="stack-lg" id="mf-finder">
         <p style="color:var(--text-2)">Members within about 30 minutes of your Arizona home. Drive times are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
-        <div class="notice" id="mf-missing" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span data-mf-missing></span></div>
 
         <div class="card stack">
           <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">These buttons search for other members. Tap any that interest you, or pick none to see everyone nearby. Interests you share are highlighted on each member.</p></div>
@@ -1462,6 +1456,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }
     if (needsSignIn.includes(name) && !auth.signedIn) { auth.after = name; name = 'signin'; }
     if (name === 'signin' && auth.signedIn) name = auth.after;
+    if (name !== 'profile' && !$('#view-profile').hidden) leaveProfile();
     document.dispatchEvent(new CustomEvent('view', { detail: name }));
     views.forEach(v => $('#view-' + v).hidden = v !== name);
     const tab = name === 'signin' ? (tabOf[auth.after] === undefined ? auth.after : tabOf[auth.after]) : (tabOf[name] === undefined ? name : tabOf[name]);
@@ -1760,8 +1755,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const editing = { contact: false, addr: [false, false], confirmRemove: false };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let dirty = false;
-  const markDirty = () => { dirty = true; $('#p-dirty').hidden = false; };
+  let dirty = false;  // a change not yet saved (saving starts by itself; see saveProfile)
+  const markDirty = () => saveSoon();
 
   const field = (id, label, val, attrs = '', optional = false) =>
     `<div class="field"><label for="${id}">${label}${optional ? ' <span class="optional">(optional)</span>' : ''}</label><input class="input" id="${id}" value="${esc(val)}" ${attrs}></div>`;
@@ -1801,6 +1796,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     ['Occasional', 'Occasional / year-round', 'Cabin, family home or business address']
   ].map(([v, t, s]) => `<button type="button" class="seg-option" role="radio" aria-checked="${v === sel}" data-season="${v}"><span class="dot"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('');
 
+  // Which address is the Arizona home the drive times start from (as on the server, server/club/geo.py).
+  const azIndex = () => profile.addresses.findIndex(a => ['AZ', 'ARIZONA', ''].includes(String(a.state || '').trim().toUpperCase()) && (a.line1 || a.zip));
+  // Said on the address itself, so a member who saves one we can't find hears about it here.
+  const HOME_NOTE = {
+    'not-found': `We couldn't find this address on the map, so drive times to other members won't work. Check the house number and the direction, such as W or N.`,
+    'unchecked': `We couldn't reach the map service to look up this address. We'll try again soon.`
+  };
   const renderAddresses = () => {
     if (profile.addresses[0]) profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
     const el = $('#address-card');
@@ -1811,6 +1813,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="addr-card">
             <span class="addr-tag"><svg aria-hidden="true"><use href="#${a.icon}"/></svg>${esc(a.tag)}</span>
             <p class="addr-text">${addrText(a)}</p>
+            ${ME && HOME_NOTE[ME.home] && i === azIndex() && !dirty ? `<div class="notice" data-home-note><svg aria-hidden="true"><use href="#i-info"/></svg><span>${HOME_NOTE[ME.home]}</span></div>` : ''}
             ${i === 1 && editing.confirmRemove ? `
               <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this address? Mail will only go to your primary address.</span></div>
               <div class="btn-row">
@@ -1857,7 +1860,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (act === 'cancel-contact') editing.contact = false;
     if (act === 'done-contact') {
       Object.assign(profile.contact, { name: $('#pc-name').value.trim(), nickname: $('#pc-nick').value.trim(), email: $('#pc-email').value.trim(), phone: $('#pc-phone').value.trim() });
-      editing.contact = false; markDirty();
+      editing.contact = false; saveNow('Saved.');
       $('#profile-title').textContent = `Hello, ${profile.contact.nickname || profile.contact.name.split(' ')[0]}`;
     }
     renderContact();
@@ -1879,12 +1882,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         const picked = $('[data-season-group="p"] [aria-checked="true"]')?.dataset.season || a.season;
         a.season = picked; a.tag = seasonTag(picked);
       }
-      if (!a.line1 || !a.city) { toast('Please add at least a street and city.'); return; }
-      delete a._new; editing.addr[i] = false; markDirty();
+      if (!a.line1 || !a.city) { toast('Your address isn\'t saved yet. Please add at least a street and city.'); return; }
+      delete a._new; editing.addr[i] = false; saveNow('address');
     }
     if (act === 'remove-addr') editing.confirmRemove = true;
     if (act === 'remove-no') editing.confirmRemove = false;
-    if (act === 'remove-yes') { profile.addresses.splice(1, 1); editing.addr[1] = false; editing.confirmRemove = false; markDirty(); toast('Second address removed.'); }
+    if (act === 'remove-yes') { profile.addresses.splice(1, 1); editing.addr[1] = false; editing.confirmRemove = false; saveNow('Second address removed.'); }
     if (act === 'add-home') {
       profile.addresses.push({ tag: 'Home in Arizona', icon: 'i-home', line1: '', line2: '', city: '', state: 'AZ', zip: '', _new: true });
       editing.addr[0] = true;
@@ -1899,12 +1902,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
   const note = $('#p-note');
   const countNote = () => $('#p-note-count').textContent = `${note.value.length} / 280 characters`;
-  note.addEventListener('input', () => { countNote(); markDirty(); });
-
-  $('#p-save').addEventListener('click', () => {
-    if (editing.contact || editing.addr.some(Boolean)) { toast('Tap “Done” on the card you\'re editing first.'); return; }
-    saveProfile();
-  });
+  // The note saves when the member leaves the box, or with its own button, which shows only
+  // while there's something to save. Never on each keystroke: a save mid-sentence is no help.
+  const noteChanged = () => note.value !== ((ME && ME.system_note) || '');
+  note.addEventListener('input', () => { countNote(); $('#p-note-save').hidden = !noteChanged(); });
+  note.addEventListener('change', () => { if (noteChanged()) saveNow(); });
+  $('#p-note-save').addEventListener('click', () => saveNow('Saved.'));
 
   /* (sign-in lives in the LIVE section below) */
 
@@ -1948,7 +1951,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const SAMPLE_SCANNED = { name: 'Gary Morales', first: 'Gary', mins: 12, interests: ['Vintage Gear', 'Vinyl Collecting'], email: 'gary.morales@example.com', avail: 'Weekdays, afternoons' };
   const MISSING_HOME = {
     'no-address': `Add your Arizona address on the Profile tab to see members near you. Only drive times are ever shown, never your address.`,
-    'not-found': `We couldn't find your Arizona address on the map. Please check it on the Profile tab.`
+    'not-found': `We couldn't find your Arizona address on the map, so we can't tell who lives near you. Check the house number and the direction, such as W or N.`,
+    'unchecked': `We couldn't reach the map service just now to look up your address. We'll try again soon, so please check back later.`
   };
   const isOn = sel => $(sel).getAttribute('aria-checked') === 'true';
   const renderFinder = () => {
@@ -1975,9 +1979,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $(`[data-nearby-foot="${where}"]`).innerHTML = !r.examples.length ? ''
       : more > 0 ? `Plus <span class="num">${more}</span> more ${more === 1 ? 'member' : 'members'} across ${esc(r.region)}.` : '';
   };
+  // Why there are no drive times, at the top of the tab, with a way to fix it.
+  const showMissing = why => {
+    $('#mf-missing').hidden = !why;
+    $('[data-mf-missing]').textContent = MISSING_HOME[why] || '';
+    $('[data-goto-address]').hidden = why === 'unchecked';
+    $('[data-goto-address]').textContent = why === 'no-address' ? 'Add my address' : 'Check my address';
+  };
   // A candidate (paid, waiting for the welcome call) sees unnamed counts by interest, never names.
   const renderMembersTab = async () => {
-    renderNearby('members');
     const candidate = membership.kind === 'candidate';
     $('#mf-candidate').hidden = !candidate;
     $('#mf-finder').hidden = candidate;
@@ -1985,13 +1995,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       let r = { members: [] };
       try { r = await api('finder'); } catch (e) {}
       NEARBY_MEMBERS = r.members || [];
-      $('#mf-missing').hidden = !r.missing;
-      $('[data-mf-missing]').textContent = MISSING_HOME[r.missing] || '';
+      showMissing(r.missing);
       return renderFinder();
     }
     let r = {};
     try { r = await api('nearby'); } catch (e) {}
     const d = r.drive || {};
+    showMissing(d.missing);
     const mine = INTERESTS.filter(n => (ME.interests || []).includes(n));
     $('[data-mf-counts-lead]').hidden = !!d.missing;
     $('[data-mf-counts]').innerHTML = d.missing ? '' : mine.map(n => {
@@ -1999,7 +2009,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       const label = c === 0 ? 'None yet' : c === 'few' ? 'A few members' : `${c} members`;
       return `<li><span>${esc(n)}</span><span class="n">${label}</span></li>`;
     }).join('');
-    $('[data-mf-counts-foot]').innerHTML = d.missing ? esc(MISSING_HOME[d.missing])
+    $('[data-mf-counts-foot]').innerHTML = d.missing ? 'Once we can find your address, you\'ll see here how many members nearby share your interests.'
       : (mine.length ? '' : 'Pick your interests on the Profile tab to see counts here. ')
         + `<span class="num">${d.total || 0}</span> ${d.total === 1 ? 'member lives' : 'members live'} within about ${d.minutes || 30} minutes of you.`;
   };
@@ -2035,12 +2045,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     });
   };
   ['#s-email', '#s-phone', '#s-avail'].forEach(sel => $(sel).addEventListener('switch', () => { renderSharePreview(); markDirty(); }));
-  $('#av-busy').addEventListener('input', () => { renderSharePreview(); markDirty(); });
+  $('#av-busy').addEventListener('input', renderSharePreview);
+  $('#av-busy').addEventListener('change', () => saveNow());
   pillHooks.profile = pillHooks.days = pillHooks.times = renderSharePreview;
   $('[data-goto-share]').addEventListener('click', e => {
     e.preventDefault();
     showTab('profile', true);
     requestAnimationFrame(() => $('#share-card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  });
+  $('[data-goto-address]').addEventListener('click', e => {
+    e.preventDefault();
+    showTab('profile', true);
+    requestAnimationFrame(() => $('#address-card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   });
 
   /* ---------- MY CLUB CARD ---------- */
@@ -2215,9 +2231,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (sh.days) pillSel.days = new Set(sh.days);
     if (sh.times) pillSel.times = new Set(sh.times);
     $('#av-busy').value = sh.busy || '';
-    const full = p.nickname ? `${p.name.split(' ')[0]} “${p.nickname}” ${p.name.split(' ').slice(1).join(' ')}` : p.name;
-    $$('[data-me-fullname]').forEach(el => el.textContent = full);
-    $$('[data-me-cardname]').forEach(el => el.textContent = `${p.first} ${p.name.split(' ').slice(1).join(' ')}`);
+    showNames();
     $$('[data-me-since]').forEach(el => el.textContent = m.member_since || TODAY.getFullYear());
     $$('[data-me-sinceline]').forEach(el => el.textContent = `A member since ${m.member_since || TODAY.getFullYear()}`);
     $('#profile-title').textContent = `Hello, ${p.first}`;
@@ -2229,8 +2243,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#poc-sc').hidden = !sc;
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
+    dirty = false; $('#p-note-save').hidden = true;
     renderContact(); renderAddresses(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
-    dirty = false; $('#p-dirty').hidden = true;
+  };
+  const showNames = () => {
+    const p = ME;
+    const full = p.nickname ? `${p.name.split(' ')[0]} “${p.nickname}” ${p.name.split(' ').slice(1).join(' ')}` : p.name;
+    $$('[data-me-fullname]').forEach(el => el.textContent = full);
+    $$('[data-me-cardname]').forEach(el => el.textContent = `${p.first} ${p.name.split(' ').slice(1).join(' ')}`);
+    $('#profile-title').textContent = `Hello, ${p.first}`;
   };
   const refreshMe = async () => {
     const r = await api('me');
@@ -2381,19 +2402,50 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
 
   /* ---------- My profile ---------- */
-  const saveProfile = async () => {
-    const b = $('#p-save');
-    b.disabled = true;
+  /* Each change saves as soon as it's made (owner, 2026-12-09): a member pressed Done on an
+     address and never saw the separate Save button at the bottom of the page. Taps on pills and
+     switches wait a moment so a quick run of taps is one save. Saves never overlap, and a save
+     never redraws a card the member is still editing or the note they're typing. */
+  let saveTimer = null, saving = null, saveAgain = null;
+  const saveSoon = () => { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => saveProfile(), 800); };
+  const saveNow = say => { dirty = true; clearTimeout(saveTimer); return saveProfile(say); };
+  const flushSave = () => { if (dirty || noteChanged()) saveNow(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && ME) flushSave(); });
+  // Leaving Profile with a card still open keeps what was typed, as if Done were tapped. If it
+  // can't be saved yet (no street, say), the card stays open and the toast says why.
+  const leaveProfile = () => {
+    $$('#contact-card [data-act="done-contact"], #address-card [data-act="done-addr"]').forEach(b => b.click());
+    if (ME) flushSave();
+  };
+  const saveProfile = async say => {
+    if (saving) { saveAgain = say || saveAgain || ''; return saving; }
+    saving = sendProfile(say);
+    try { await saving; } finally { saving = null; }
+    if (saveAgain !== null) { const again = saveAgain; saveAgain = null; return saveProfile(again || undefined); }
+  };
+  const sendProfile = async say => {
     try {
       const r = await api('profile', {
         ...profile.contact, addresses: profile.addresses.map(({ line1, line2, city, state, zip, season }) => ({ line1, line2, city, state, zip, season })),
         interests: [...pillSel.profile], system_note: note.value,
         sharing: { email: isOn('#s-email'), phone: isOn('#s-phone'), avail: isOn('#s-avail'), days: [...pillSel.days], times: [...pillSel.times], busy: $('#av-busy').value.trim() }
       });
-      ME = r.person; applyMe();
-      toast('Profile saved. Thanks for keeping it current!');
-    } catch (e) { toast(e.message); }
-    finally { b.disabled = false; }
+      ME = r.person;
+      dirty = false;
+      if (!editing.contact) profile.contact = { name: ME.name, nickname: ME.nickname, email: ME.email, phone: ME.phone };
+      if (!editing.addr.some(Boolean)) profile.addresses = (ME.addresses || []).map((a, i) => ({ ...a, icon: i ? 'i-pine' : 'i-home', tag: i ? seasonTag(a.season) : 'Home in Arizona' }));
+      showNames();
+      if (!editing.contact) renderContact();
+      if (!editing.addr.some(Boolean)) renderAddresses();
+      renderSharePreview(); renderStatus();
+      $('#p-note-save').hidden = !noteChanged();
+      if (say === 'address') say = ME.home === 'not-found' ? 'Saved, but we couldn\'t find this address on the map. Please check it.' : 'Address saved.';
+      if (say) toast(say);
+    } catch (e) {
+      // Reopen a card whose details the server refused, with what the member typed still in it.
+      if (e.data && ['name', 'email'].includes(e.data.field)) { editing.contact = true; renderContact(); }
+      toast(e.message);
+    }
   };
 
   /* ---------- Fingerprint or face (passkeys) ---------- */

@@ -11,6 +11,6 @@ if settings.DEBUG:
 
     ROOT = Path(settings.BASE_DIR).parent
     urlpatterns += [
-        re_path(r"^(?P<path>(sc/)?)$", lambda r, path: serve(r, path + "index.html", document_root=ROOT)),
+        re_path(r"^(?P<path>((sc|members)/)?)$", lambda r, path: serve(r, path + "index.html", document_root=ROOT)),
         re_path(r"^(?P<path>(assets|vendor)/.+)$", serve, {"document_root": ROOT}),
     ]

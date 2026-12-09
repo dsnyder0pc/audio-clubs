@@ -349,6 +349,27 @@ class DriveTimeTests(Base):
         self.sign_in_as(self.bob)
         self.assertEqual(self.client.get("/api/finder").json()["missing"], "no-address")
 
+    def test_saving_an_address_the_map_cant_find_says_so(self):
+        """Dobby saved a street OpenStreetMap doesn't have and heard nothing on Profile (2026-12-09)."""
+        from unittest import mock
+        self.sign_in_as(self.bob)
+        addr = [{"line1": "123 Nowhere Dr", "city": "Peoria", "state": "AZ", "zip": "85383"}]
+        with override_settings(GEOCODER="nominatim"):
+            with mock.patch("club.geo.lookup", return_value=None):
+                r = self.post("/api/profile", {"addresses": addr})
+            self.assertEqual(r.json()["person"]["home"], "not-found")
+            self.assertEqual(self.client.get("/api/me").json()["person"]["home"], "not-found")
+            self.assertEqual(self.client.get("/api/finder").json()["missing"], "not-found")
+            addr[0]["line1"] = "124 Nowhere Dr"
+            with mock.patch("club.geo.lookup", side_effect=TimeoutError):
+                r = self.post("/api/profile", {"addresses": addr})
+            self.assertEqual(r.json()["person"]["home"], "unchecked", "a timeout isn't the member's mistake")
+            self.assertEqual(self.client.get("/api/finder").json()["missing"], "unchecked")
+            with mock.patch("club.geo.lookup", return_value=(33.7, -112.3)):
+                r = self.post("/api/profile", {"addresses": addr})
+            self.assertEqual(r.json()["person"]["home"], "found")
+            self.assertNotIn("33.7", json.dumps(r.json()), "map points never reach a browser")
+
     def test_a_lookup_happens_once_per_address(self):
         from unittest import mock
         from club import geo
@@ -583,6 +604,8 @@ class PendingPaymentTests(Base):
         m, code, token = last_mail()
         self.assertEqual(m.subject, "Welcome to the Arizona Audio/Video Club")
         self.assertTrue(code and token, "the welcome email is her way into the app")
+        self.assertIn("has cleared", m.body, "a late welcome says why it's late")
+        self.assertNotIn("We received your dues", m.body)
 
     def test_failed_bank_payment_tells_the_member(self):
         self.return_with("PENDING")

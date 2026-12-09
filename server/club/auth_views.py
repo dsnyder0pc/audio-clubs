@@ -27,7 +27,7 @@ from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRe
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-from . import mail, rules
+from . import geo, mail, rules
 from .models import Passkey, Person, SignIn
 from .util import body, client_ip, current_person, err, ok, sign_in, signed_in
 
@@ -91,7 +91,7 @@ def person_json(p):
         "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
         "sharing": p.sharing, "newsletter": p.newsletter, "auto_renew": p.auto_renew,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
-        "membership": rules.summary(p), "roles": p.roles_now(),
+        "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
         "passkeys": [{"id": k.pk, "credential": k.credential_id_b64, "device": k.device,
                       "created": k.created.date().isoformat()} for k in p.passkeys.all()],
     }
