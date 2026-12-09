@@ -452,6 +452,8 @@ legend { padding: 0; }
   min-height: 60px;
 }
 .btn-paypal:active { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 0 #C8901A; }
+/* PayPal's own buttons (PayPal, or a card with no account) are drawn for a white background. */
+.pp-panel { background: #FFFFFF; border-radius: 16px; padding: 14px 12px 4px; }
 .secure-note { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--text-2); font-size: 16px; text-align: center; }
 .secure-note svg { width: 18px; height: 18px; flex: none; }
 
@@ -892,16 +894,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
 
           <div class="toggle-row" data-toggle-row>
-            <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>Through PayPal. Turn off anytime.</span></div>
+            <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>When you pay with your PayPal account. Turn off anytime.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="j-auto-lbl" id="j-auto" data-autorenew="join"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
           <div class="notice on" data-autorenew-note="join" aria-live="polite"></div>
 
           <div class="btn-row">
+            <div class="pp-panel" data-pp-panel="join" hidden></div>
             <button class="btn btn-paypal" type="button" data-paypal="join">
               Pay $35.00 with PayPal
             </button>
-            <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
+            <p class="secure-note" data-secure-note="join"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
             <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
           </div>
         </div>
@@ -1006,16 +1009,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="toggle-row" data-toggle-row>
-          <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>Through PayPal. Turn off anytime.</span></div>
+          <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>When you pay with your PayPal account. Turn off anytime.</span></div>
           <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="r-auto-lbl" id="r-auto" data-autorenew="renew"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
         </div>
         <div class="notice on" data-autorenew-note="renew" aria-live="polite"></div>
 
         <div class="btn-row">
+          <div class="pp-panel" data-pp-panel="renew" hidden></div>
           <button class="btn btn-paypal" type="button" data-paypal="renew">
             Renew $35.00 with PayPal
           </button>
-          <p class="secure-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
+          <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
         </div>
         </div>
       </div>
@@ -1484,11 +1488,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- Auto-renew notes ---------- */
   const autoText = {
     join: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer.</span>',
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer. Paying by card instead? Then it\'s a single 1-year payment, and we\'ll email you when it\'s time to renew.</span>',
       off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $35.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
     },
     renew: {
-      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime.</span>`,
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime. Paying by card instead? Then it's a single 1-year payment, and we'll email you when it's time to renew.</span>`,
       off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $35.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
@@ -1562,6 +1566,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#step-name').textContent = stepNames[n];
     $$('#join-progress .progress-track span').forEach((s, i) => { s.classList.toggle('on', i < n); s.classList.toggle('current', i === n - 1); });
     toTop('smooth');
+    if (n === 3) showPayButtons('join');
     const h = $(`#view-join [data-step="${n}"] h1`);
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   };
@@ -2158,7 +2163,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const sc = (p.roles || []).length > 0;
     $('#poc-card').hidden = !SITE.poc;
     $('#poc-note').textContent = 'Test data only. Names here are made up. ' + (SITE.paypal === 'sandbox'
-      ? "Payments go through PayPal's sandbox, with play money: log in at PayPal with a sandbox test buyer, never your own account."
+      ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4005 5192 0000 0004, or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#poc-sc').hidden = !sc;
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
@@ -2188,14 +2193,77 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         location.href = r.redirect; return;
       }
       openPP(ctx, r.checkout);
-    } catch (e) {
-      if (ctx === 'join' && e.data && e.data.exists) {
-        goStep(2);
-        $('#j-email').setAttribute('aria-invalid', 'true'); $('#j-email-taken').hidden = false; $('#j-email').focus();
-      } else if (e.status === 401) { auth.after = ctx; showTab('signin', true); }
-      else toast(e.message);
-    } finally { btn.disabled = false; }
+    } catch (e) { payError(ctx, e); }
+    finally { btn.disabled = false; }
   };
+  const payError = (ctx, e) => {
+    if (ctx === 'join' && e.data && e.data.exists) {
+      goStep(2);
+      $('#j-email').setAttribute('aria-invalid', 'true'); $('#j-email-taken').hidden = false; $('#j-email').focus();
+    } else if (e.status === 401) { auth.after = ctx; showTab('signin', true); }
+    else toast(e.message);
+  };
+
+  /* ---------- PayPal's own buttons on our page: a PayPal account, or a card with no account ----------
+     Loaded only when someone reaches a payment step. Our server creates and captures every order, so
+     the amount can't be changed here. If PayPal's script doesn't load, the button that goes to PayPal's
+     site stays as the way to pay. */
+  let ppSdk = null;
+  const loadPayPal = () => ppSdk || (ppSdk = new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(SITE.paypal_client_id)
+      + '&currency=USD&intent=capture&components=buttons&enable-funding=card&disable-funding=paylater,venmo,credit';
+    el.onload = () => window.paypal ? resolve(window.paypal) : reject(new Error('PayPal did not load'));
+    el.onerror = () => reject(new Error('PayPal did not load'));
+    setTimeout(() => reject(new Error('PayPal is slow to load')), 15000);
+    document.head.appendChild(el);
+  }));
+  const ppDrawn = {}, ppQuiet = new Set();
+  const showPayButtons = async ctx => {
+    if (!SITE.paypal_client_id || SITE.paypal === 'pretend' || ppDrawn[ctx]) return;
+    ppDrawn[ctx] = true;
+    let pp;
+    try { pp = await loadPayPal(); } catch (e) { ppDrawn[ctx] = false; return; }
+    const panel = $(`[data-pp-panel="${ctx}"]`);
+    let checkout = null;
+    const opts = source => ({
+      fundingSource: source,
+      style: { layout: 'vertical', shape: 'rect', height: 54, color: source === pp.FUNDING.CARD ? 'black' : 'gold', label: 'pay' },
+      createOrder: async () => {
+        try {
+          const how = source === pp.FUNDING.CARD ? 'card' : 'paypal';  // a card can't auto-renew (DESIGN.md D11)
+          const r = ctx === 'join' ? await api('join', { ...joinData(), buttons: true, source: how })
+                                   : await api('renew', { auto_renew: autoState.renew, buttons: true, source: how });
+          checkout = r.checkout;
+          if (ctx === 'join') saveDraft();
+          return r.order_id;
+        } catch (e) { ppQuiet.add(ctx); payError(ctx, e); throw e; }
+      },
+      onApprove: async data => {
+        try {
+          const r = await api('pay/capture', { checkout, order_id: data.orderID });
+          await refreshMe();
+          location.hash = r.next;  // join-done, renew-done, join-pending, renew-pending or pay-problem
+        } catch (e) { toast(e.message); }
+      },
+      onCancel: () => toast('Payment cancelled. Nothing was charged.'),
+      onError: () => { if (!ppQuiet.delete(ctx)) toast("PayPal couldn't finish that. Please try again, or ask any club officer for help."); }
+    });
+    panel.hidden = false;  // PayPal sizes its buttons to the space they're drawn in
+    let drawn = 0;
+    for (const source of [pp.FUNDING.PAYPAL, pp.FUNDING.CARD]) {
+      const b = pp.Buttons(opts(source));
+      if (!b.isEligible()) continue;
+      const slot = document.createElement('div');
+      panel.appendChild(slot);
+      try { await b.render(slot); drawn++; } catch (e) { slot.remove(); }
+    }
+    if (!drawn) { panel.hidden = true; return; }
+    $(`[data-paypal="${ctx}"]`).hidden = true;
+    $(`[data-secure-note="${ctx}"]`).innerHTML = '<svg aria-hidden="true"><use href="#i-lock"/></svg>Pay with your PayPal account, or with a debit or credit card. No PayPal account needed for a card. Card details go to PayPal, never to the club.';
+  };
+  // Only when there's something to pay: PayPal's buttons can't size themselves inside a hidden section.
+  document.addEventListener('view', e => { if (e.detail === 'renew' && auth.signedIn && !$('#renew-pay').hidden) showPayButtons('renew'); });
   /* A join form survives the trip to PayPal: if the member comes back without paying, it's filled in again.
      Kept only in this browser tab (sessionStorage), for two hours, and cleared once they've paid. */
   const DRAFT = 'azav-join-draft';

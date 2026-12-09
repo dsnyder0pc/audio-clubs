@@ -65,21 +65,41 @@ def _clean_profile(data):
 
 # ---------- Starting a payment ----------
 
-def _start(request, checkout, description):
+def _start(request, checkout, description, payer=None):
+    """Start a payment. With "buttons": true the page shows PayPal's own buttons (PayPal or a card,
+    no account needed for a card) and gets an order id back; otherwise it's sent to PayPal's site."""
     checkout.session_key = request.session.session_key or ""
     if paypal.mode() == "pretend":
         checkout.save()
         return ok({"pretend": True, "checkout": checkout.pk, "amount": str(checkout.amount)})
+    buttons = body(request).get("buttons") is True
     base = f"{settings.SITE_URL}/api/pay"
     try:
-        order_id, approve = paypal.create_order(checkout.pk, checkout.amount, description,
-                                                f"{base}/return?c={checkout.pk}", f"{base}/cancel?c={checkout.pk}")
+        if buttons:
+            order_id = paypal.create_button_order(checkout.pk, checkout.amount, description, payer or {})
+        else:
+            order_id, approve = paypal.create_order(checkout.pk, checkout.amount, description,
+                                                    f"{base}/return?c={checkout.pk}", f"{base}/cancel?c={checkout.pk}")
     except paypal.PayPalError as e:
         log.error("paypal create failed: %s", e)
         return err("PayPal isn't answering just now. Please try again in a few minutes.", 502)
     checkout.paypal_order_id = order_id
     checkout.save()
-    return ok({"redirect": approve})
+    return ok({"order_id": order_id, "checkout": checkout.pk} if buttons else {"redirect": approve})
+
+
+def _auto_renew(request):
+    """Auto-renew only for a member paying with a PayPal account; a card pays one year at a time (DESIGN D11)."""
+    data = body(request)
+    return bool(data.get("auto_renew")) and data.get("source") != "card"
+
+
+def _payer(name, email, addresses):
+    """What PayPal's card form can fill in ahead of time: the member just typed it for us."""
+    parts = (name or "").split()
+    zip_code = str(((addresses or [{}])[0] or {}).get("zip", "")).strip()
+    return {"email": email, "given": parts[0] if parts else "", "surname": " ".join(parts[1:]),
+            "zip": zip_code if re.fullmatch(r"\d{5}", zip_code) else ""}
 
 
 @require_POST
@@ -95,8 +115,8 @@ def join(request):
         return err(PENDING_AGAIN, 409, field="email")
     if not request.session.session_key:
         request.session.save()
-    c = Checkout(purpose="join", join_data=data, amount=rules.dues(), auto_renew=bool(body(request).get("auto_renew")))
-    return _start(request, c, "AZAVClub membership, one year")
+    c = Checkout(purpose="join", join_data=data, amount=rules.dues(), auto_renew=_auto_renew(request))
+    return _start(request, c, "AZAVClub membership, one year", _payer(data["name"], data["email"], data["addresses"]))
 
 
 @require_POST
@@ -109,8 +129,8 @@ def renew(request):
         return err("Your dues are already paid. Your year starts after your welcome call.")
     if Checkout.waiting().filter(person=p).exists():
         return err(PENDING_AGAIN, 409)
-    c = Checkout(purpose="renew", person=p, amount=rules.dues(), auto_renew=bool(body(request).get("auto_renew")))
-    return _start(request, c, "AZAVClub membership renewal, one year")
+    c = Checkout(purpose="renew", person=p, amount=rules.dues(), auto_renew=_auto_renew(request))
+    return _start(request, c, "AZAVClub membership renewal, one year", _payer(p.name, p.email, p.addresses))
 
 
 # ---------- Finishing a payment ----------
@@ -226,15 +246,36 @@ def check_pending():
     return done
 
 
-def _finish_redirect(request, c, p, fresh):
+def _settle(request, c):
+    """Capture an approved PayPal order and say where the member goes next (a Members app
+    route): join-done, renew-done, join-pending, renew-pending or pay-problem."""
+    pending = f"{'join' if c.purpose == 'join' else 'renew'}-pending"
+    if c.pending_since and not c.completed:
+        return pending
+    if not c.completed:
+        try:
+            capture_id, _amount, status = paypal.capture(c.paypal_order_id)
+        except paypal.PayPalError as e:
+            log.error("capture failed for %s: %s", c.pk, e)
+            return "pay-problem"
+        if _amount is None or Decimal(str(_amount)) != c.amount:
+            # PayPal took a different amount from the order we created. Don't grant anything; look into it.
+            log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, _amount)
+            return "pay-problem"
+        if status == "PENDING":
+            # A bank payment: PayPal has it, but it won't clear for days. Don't grant anything yet.
+            updated = Checkout.objects.filter(pk=c.pk, pending_since__isnull=True).update(
+                pending_since=timezone.now(), paypal_capture_id=capture_id)
+            if updated:
+                _pending_email(c)
+            return pending
+        p, _fresh = complete(c, "paypal", c.paypal_order_id, capture_id)
+    else:
+        p = c.result_person
     # Sign a new member in on the browser that started the payment.
     if c.purpose == "join" and p and (request.session.session_key == c.session_key):
         sign_in(request, p, "join")
-    return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{'join-done' if c.purpose == 'join' else 'renew-done'}")
-
-
-def _pending_redirect(c):
-    return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{'join' if c.purpose == 'join' else 'renew'}-pending")
+    return "join-done" if c.purpose == "join" else "renew-done"
 
 
 @require_GET
@@ -242,29 +283,17 @@ def pay_return(request):
     c = Checkout.objects.filter(pk=request.GET.get("c", "")).first()
     if not c or not c.paypal_order_id or request.GET.get("token") not in (None, c.paypal_order_id):
         return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
-    if c.pending_since and not c.completed:
-        return _pending_redirect(c)
-    if not c.completed:
-        try:
-            capture_id, _amount, status = paypal.capture(c.paypal_order_id)
-        except paypal.PayPalError as e:
-            log.error("capture failed for %s: %s", c.pk, e)
-            return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
-        if _amount is None or Decimal(str(_amount)) != c.amount:
-            # PayPal took a different amount from the order we created. Don't grant anything; look into it.
-            log.error("capture amount mismatch for %s: expected %s, got %s", c.pk, c.amount, _amount)
-            return HttpResponseRedirect(settings.MEMBERS_PATH + "#pay-problem")
-        if status == "PENDING":
-            # A bank payment: PayPal has it, but it won't clear for days. Don't grant anything yet.
-            updated = Checkout.objects.filter(pk=c.pk, pending_since__isnull=True).update(
-                pending_since=timezone.now(), paypal_capture_id=capture_id)
-            if updated:
-                _pending_email(c)
-            return _pending_redirect(c)
-        p, fresh = complete(c, "paypal", c.paypal_order_id, capture_id)
-    else:
-        p, fresh = c.result_person, False
-    return _finish_redirect(request, c, p, fresh)
+    return HttpResponseRedirect(f"{settings.MEMBERS_PATH}#{_settle(request, c)}")
+
+
+@require_POST
+def pay_capture(request):
+    """PayPal's buttons on our page: the member approved the order, so finish it here."""
+    data = body(request)
+    c = Checkout.objects.filter(pk=str(data.get("checkout", ""))[:32]).first()
+    if not c or not c.paypal_order_id or str(data.get("order_id", "")) != c.paypal_order_id:
+        return err("That payment wasn't found.", 404)
+    return ok({"next": _settle(request, c)})
 
 
 @require_GET

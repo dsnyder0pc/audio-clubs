@@ -265,6 +265,18 @@ class HostileInputTests(Base):
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
             "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname"]
 
+    def test_capture_needs_the_matching_order(self):
+        from unittest import mock
+        with override_settings(PAYPAL_MODE="sandbox"), \
+                mock.patch("club.paypal.create_button_order", return_value="ORD-REAL"):
+            r = self.post("/api/join", {"name": "Hal Hostile", "email": "hal@example.org", "buttons": True}).json()
+            for bad in [{"checkout": r["checkout"], "order_id": "ORD-OTHER"}, {"checkout": "nope", "order_id": "ORD-REAL"},
+                        {"checkout": r["checkout"]}, {"checkout": ["x"] * 1000, "order_id": {"$ne": 1}}, {}]:
+                with mock.patch("club.paypal.capture") as cap:
+                    self.assertEqual(self.post("/api/pay/capture", bad).status_code, 404, bad)
+                    cap.assert_not_called()
+        self.assertEqual(self.client.get("/api/pay/capture").status_code, 405)
+
     def setUp(self):
         super().setUp()
         self.linda = Person.objects.get(email="linda.park@example.com")
@@ -474,6 +486,77 @@ class PendingPaymentTests(Base):
         self.sign_in_as(t)
         pending = self.client.get("/api/sc/payments").json()["pending"]
         self.assertEqual([(x["name"], x["purpose"]) for x in pending], [("Sally Test", "join")])
+
+
+@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="sandbox", PAYPAL_CLIENT_ID="public-client-id", POC=True)
+class PayButtonsTests(Base):
+    """PayPal's own buttons on our page (DESIGN D10): our server still creates and captures every order."""
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        self.mock = mock
+        self.orders = []
+        patch = mock.patch("club.paypal.create_button_order",
+                           side_effect=lambda cid, amount, desc, payer: self.orders.append(payer) or f"ORD-{cid}")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def start_join(self):
+        r = self.post("/api/join", {"name": "Bea Buttons", "email": "bea.buttons@example.org", "buttons": True,
+                                    "addresses": [{"line1": "1 Main St", "city": "Peoria", "state": "AZ", "zip": "85383"}]})
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def capture(self, r, status="COMPLETED", **extra):
+        from club.models import Checkout
+        amount = str(Checkout.objects.get(pk=r["checkout"]).amount)
+        with self.mock.patch("club.paypal.capture", return_value=("CAP-B", amount, status)):
+            return self.post("/api/pay/capture", {"checkout": r["checkout"], "order_id": r["order_id"], **extra})
+
+    def test_client_id_is_shown_only_with_real_paypal(self):
+        self.assertEqual(self.client.get("/api/me").json()["paypal_client_id"], "public-client-id")
+        with self.settings(PAYPAL_MODE="pretend"):
+            self.assertEqual(self.client.get("/api/me").json()["paypal_client_id"], "")
+
+    def test_join_with_buttons_signs_the_member_in(self):
+        r = self.start_join()
+        self.assertEqual(r["order_id"], f"ORD-{r['checkout']}")
+        self.assertEqual(self.orders[0], {"email": "bea.buttons@example.org", "given": "Bea", "surname": "Buttons", "zip": "85383"})
+        res = self.capture(r)
+        self.assertEqual(res.json()["next"], "join-done")
+        me = self.client.get("/api/me").json()
+        self.assertTrue(me["signed_in"])
+        self.assertEqual(me["person"]["email"], "bea.buttons@example.org")
+        self.assertEqual(Payment.objects.get(person__email="bea.buttons@example.org").paypal_capture_id, "CAP-B")
+        # Capturing again changes nothing.
+        self.assertEqual(self.capture(r).json()["next"], "join-done")
+        self.assertEqual(Payment.objects.filter(person__email="bea.buttons@example.org").count(), 1)
+
+    def test_a_card_never_turns_auto_renew_on(self):
+        from club.models import Checkout
+        base = {"name": "Cara Card", "email": "cara@example.org", "buttons": True, "auto_renew": True}
+        r = self.post("/api/join", {**base, "source": "card"}).json()
+        self.assertFalse(Checkout.objects.get(pk=r["checkout"]).auto_renew)
+        r = self.post("/api/join", {**base, "source": "paypal"}).json()
+        self.assertTrue(Checkout.objects.get(pk=r["checkout"]).auto_renew)
+
+    def test_bank_payment_through_buttons_waits(self):
+        r = self.start_join()
+        self.assertEqual(self.capture(r, status="PENDING").json()["next"], "join-pending")
+        self.assertFalse(Person.objects.filter(email="bea.buttons@example.org").exists())
+
+    def test_renew_with_buttons(self):
+        self.sign_in_as(self.bob)
+        end = self.bob.term_end
+        r = self.post("/api/renew", {"buttons": True}).json()
+        self.assertEqual(self.capture(r).json()["next"], "renew-done")
+        self.bob.refresh_from_db()
+        self.assertGreater(self.bob.term_end, end)
+
+    def test_without_buttons_it_still_goes_to_paypal(self):
+        with self.mock.patch("club.paypal.create_order", return_value=("ORD-R", "https://paypal.test/go")):
+            r = self.post("/api/join", {"name": "Rex Redirect", "email": "rex@example.org"}).json()
+        self.assertEqual(r, {"redirect": "https://paypal.test/go"})
 
 
 class LetterTests(TestCase):

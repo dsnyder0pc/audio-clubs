@@ -45,7 +45,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Decision:** never assume a request came from our own pages. Anyone can send anything to any endpoint, so the server checks everything itself:
   - **Input:** request bodies must be JSON objects (`util.body()` turns anything else into `{}`); record ids go through `util.as_id()`; every choice is checked against a fixed list (interests, days, times, payment method, call outcome, sign-in landing page); free text is trimmed and length-capped. Unexpected input gets a polite 4xx, never a 500.
   - **Queries:** Django's ORM only. No raw SQL, `.extra()` or cursors.
-  - **Output:** pages insert anything a person typed with `textContent` or the `esc()` helper, never as markup. A Content-Security-Policy (`ops/templates/nginx-https.conf`) allows scripts only from our own site, and the QR library is vendored in `vendor/`, not loaded from a CDN.
+  - **Output:** pages insert anything a person typed with `textContent` or the `esc()` helper, never as markup. A Content-Security-Policy (`ops/templates/nginx-https.conf`) allows scripts only from our own site, and the QR library is vendored in `vendor/`, not loaded from a CDN. The one exception is PayPal on the Members app's pages (D10): its script and frames from `paypal.com` and `paypalobjects.com`, and nothing else.
   - **CSRF on every POST and role checks on the server** (`@needs(area)` in `server/club/util.py`). The pages hide tabs a role can't use, but that is only convenience.
   - **Payments** complete only when PayPal reports COMPLETED, in USD, for the expected amount.
   - **Abuse limits:** Nginx rate limits on sign-in, payment and API calls, plus per-address, per-IP and site-wide daily caps on sign-in emails and wrong codes (`server/azav/settings.py`). The emailed link keeps working when codes pause, so a member is never locked out.
@@ -120,3 +120,33 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Suggested order:** (1) errors, failed API calls and the server checks; (2) funnels and the health screen; (3) struggle signals and the digest.
 - **Open question:** whether a report is tied to the signed-in member (so an officer can call Bob when he's stuck) or stays anonymous. Tying it needs the SC's agreement and a line on the privacy page; until then, anonymous.
 - **Rules:** the beacon is a new endpoint, so D4 applies in full: size and rate limits, no free text from the page stored as markup, and a `HostileInputTests` case. It must never slow or break the page it reports on.
+
+## D10. Members pay on our page with PayPal's own buttons, by PayPal or by card
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
+- **Decision:** Join and Renew show PayPal's own two buttons, "Pay with PayPal" and "Debit or Credit Card". The card button opens PayPal's card form right on our page, so a member with no PayPal account can pay on a phone.
+  - Our server still creates every order (`paypal.create_button_order`) and captures it (`/api/pay/capture`), so the amount can't be changed in the browser, and bank payments that PayPal holds follow D8.
+  - The order carries the member's email, name and ZIP, so PayPal can fill in its card form ahead of time.
+  - PayPal's script loads only when someone reaches a payment step. If it doesn't load, the old button that goes to PayPal's own site is still there, and that flow (`/api/pay/return`) still works.
+  - Pretend payments (the test tool) don't use PayPal's buttons.
+- **Why:** on a phone, PayPal's own checkout page offered only "sign in to PayPal", with no way to pay by card. Tested on the owner's Android phone in the sandbox: the card form opened on our page, and a test Visa paid at once with no code or extra checks.
+- **Security:** the Members app's pages allow PayPal's script, frames and API calls (`paypal.com`, `paypalobjects.com`), and nothing else new. The SC app and the public pages keep the strict policy. Card details go to PayPal inside its own frames and never reach our server. The public client ID is sent to the page by `/api/me`; the secret stays on the server.
+- **Auto-renew:** see D11.
+- **Where it applies:** `showPayButtons` in `members/index.html`; `_start`, `_settle` and `pay_capture` in `server/club/member_views.py`; `create_button_order` in `server/club/paypal.py`; the `/members/` rule in `ops/templates/nginx-https.conf`; `PayButtonsTests` and `HostileInputTests.test_capture_needs_the_matching_order`.
+
+## D11. Auto-renew only for members who pay with a PayPal account; everyone else gets email reminders
+
+- **Status:** decided (dsnyder, 2026-12-08). Not built yet: today the auto-renew switch only records the choice.
+- **Decision:**
+  - A member who signs in to PayPal to pay gets auto-renew **on by default**, through a yearly PayPal plan, and can turn it off.
+  - A member who pays by card without a PayPal account can't turn auto-renew on, for now. The page tells the server which button was used (`source: card`), and the server then records auto-renew as off (`_auto_renew` in `server/club/member_views.py`). The page should say so plainly next to the card button, rather than show a switch that does nothing.
+  - The club never stores card numbers, so it stays out of PCI compliance. PayPal's own card vault (PayPal keeps the card, the club keeps only a token) is the only way card payers could ever auto-renew; it's tabled, not planned.
+- **Renewal reminders** (from the SC proposal): emails 30 days before a member's date, 7 days before, and on the day, plus one 30 days after it passes. Each one takes the member to the Members app's Renew tab. Undecided: a last reminder at 60 days, when the grace period ends; whether each email carries a sign-in code; and what auto-renew members get instead (suggested: one notice before PayPal charges them; the Join page now promises one 2 weeks before).
+- **Why:** PayPal's yearly plans need a PayPal account, and a yearly reminder costs a card payer about a minute.
+
+## D12. Catch typos in mailing addresses (planned, free if possible)
+
+- **Status:** idea (dsnyder, 2026-12-08). Not built.
+- **Idea:** when a member types a mailing address on Join or My Profile, check it and offer a correction ("Did you mean 8742 W Calle Lejos, Peoria AZ 85383?"), never silently change it. The member's own text wins if they say so.
+- **Free options to check:** the USPS's address API (free with a USPS developer account; check its limits and terms) and the US Census Bureau's geocoder (free, no account; matches an address to a known street and returns coordinates). The Census one could also give the coordinates the nearby-member finder needs for drive times (A7), so one lookup would serve both.
+- **Rules:** an address goes only to that service, over HTTPS, and nothing is kept there. Note it on the privacy page. A lookup that fails or is slow never blocks joining.

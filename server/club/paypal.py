@@ -72,6 +72,33 @@ def create_order(checkout_id, amount, description, return_url, cancel_url):
     return data["id"], link
 
 
+def create_button_order(checkout_id, amount, description, payer):
+    """An order for PayPal's buttons on our own page (PayPal, or a card without an account).
+    Returns the order id. payer fills in PayPal's card form ahead of time where it can:
+    {"email", "given", "surname", "zip"}, any of them empty."""
+    order = {
+        "intent": "CAPTURE",
+        "purchase_units": [{"custom_id": checkout_id, "description": description,
+                            "amount": {"currency_code": "USD", "value": f"{amount:.2f}"}}],
+        "application_context": {"brand_name": "Arizona Audio/Video Club", "shipping_preference": "NO_SHIPPING",
+                                "user_action": "PAY_NOW"},
+    }
+    prefill = {}
+    if payer.get("email"):
+        prefill["email_address"] = payer["email"]
+    if payer.get("given") and payer.get("surname"):
+        prefill["name"] = {"given_name": payer["given"][:140], "surname": payer["surname"][:140]}
+    if payer.get("zip"):
+        prefill["address"] = {"postal_code": payer["zip"], "country_code": "US"}
+    if prefill:
+        order["payer"] = prefill
+    r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20, json=order,
+                      headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id})
+    if r.status_code not in (200, 201):
+        raise PayPalError(f"PayPal didn't create the order ({r.status_code}): {r.text[:300]}")
+    return r.json()["id"]
+
+
 def capture(order_id):
     """Capture an approved order. Returns (capture_id, amount, status) or raises.
     status is COMPLETED, or PENDING while PayPal holds the money (a bank payment, an eCheck,
