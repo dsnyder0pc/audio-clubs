@@ -334,6 +334,51 @@ def person(request, pk):
     return ok({"person": out})
 
 
+def _addr_line(a):
+    return ", ".join(x for x in [a.get("line1"), a.get("line2"), a.get("city"),
+                                 " ".join(y for y in [a.get("state"), a.get("zip")] if y)] if x)
+
+
+def _map_json(p):
+    a = geo.arizona_address(p) or {}
+    return {"id": p.pk, "name": p.name, "address": _addr_line(a), "status": geo.home_status(p),
+            "manual": p.home_manual}
+
+
+@require_GET
+@needs("edit")
+def map_checks(request):
+    """Arizona addresses the map couldn't place, for an officer to place by hand (DESIGN.md D13).
+    A member's address is always kept; only their drive times wait for this."""
+    flagged = [p for p in Person.objects.order_by("name") if geo.needs_checking(p)]
+    audit(request, "sc", "map-checks", detail=f"{len(flagged)} flagged")
+    return ok({"people": [_map_json(p) for p in flagged]})
+
+
+@require_POST
+@needs("edit")
+def map_point(request, pk):
+    """Place a member's Arizona home by hand ({"point": "33.63, -112.24"}), or look it up
+    again ({"again": true}) after the address was corrected."""
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if not geo.arizona_address(p):
+        return err("This member has no Arizona address on file.")
+    data = body(request)
+    if data.get("again") is True:
+        p.home_key, p.home_manual = "", False
+        geo.refresh_home(p)
+        audit(request, "sc", "map-lookup", p, detail=geo.home_status(p) or "")
+        return ok({"person": _map_json(p)})
+    point = geo.parse_point(data.get("point"))
+    if not point:
+        return err("Paste the two numbers from the map, like 33.6375, -112.2401. They must be in Arizona.")
+    geo.set_point(p, point)
+    audit(request, "sc", "map-point", p, detail="placed by hand")
+    return ok({"person": _map_json(p)})
+
+
 @require_POST
 @needs("edit")
 def person_edit(request, pk):

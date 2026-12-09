@@ -416,7 +416,7 @@ legend { padding: 0; }
 /* ============ BUTTONS ============ */
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn {
-  width: 100%; min-height: 56px;
+  width: 100%; min-height: 56px; text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 19px; font-weight: 700; letter-spacing: .01em;
   border-radius: 14px; border: 1px solid transparent;
@@ -863,6 +863,16 @@ body.signed-out .tabbar { display: none; }
         <div class="stack">
           <h1 id="members-title">Members</h1>
           <p style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
+        </div>
+        <div class="card stack" id="map-card" hidden>
+          <h2 id="map-title" style="font-size:24px">Addresses to put on the map</h2>
+          <p id="map-count"></p>
+          <button class="btn btn-secondary" type="button" id="map-toggle" aria-expanded="false" aria-controls="map-more">Show them</button>
+          <div class="stack" id="map-more" hidden>
+          <p>Our map service didn't recognize these Arizona addresses. Each member's address is kept; only their drive times wait for you. If an address has a typo, correct it with Edit on their record. Otherwise, find the house in a map app and paste its map point here.</p>
+          <p class="muted">On a phone, open the address in Google Maps, press and hold on the house until a red pin appears, and copy the two numbers shown, like 33.6375, -112.2401. On a computer, right-click the house and click the numbers to copy them.</p>
+          <ul class="rows" id="map-list" aria-labelledby="map-title"></ul>
+          </div>
         </div>
         <div class="pills" id="status-pills" role="group" aria-label="Show members who are"></div>
         <div class="card stack">
@@ -1722,6 +1732,51 @@ body.signed-out .tabbar { display: none; }
   $('#member-search').addEventListener('input', () => { clearTimeout(msTimer); msTimer = setTimeout(renderMembers, 250); });
   $('#member-list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openMember(b.dataset.id); });
 
+  /* Addresses the map service couldn't place, for officers to place by hand (DESIGN.md D13). */
+  const mapsLink = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a);
+  const renderMapChecks = async () => {
+    if (!ME || !ME.can.edit) { $('#map-card').hidden = true; return; }
+    let r;
+    try { r = await api('sc/map-checks'); } catch (e) { return; }
+    $('#map-card').hidden = !r.people.length;
+    const n = r.people.length;
+    $('#map-count').textContent = n === 1 ? 'One member\'s address needs a map point before their drive times work.' : `${n} members' addresses need a map point before their drive times work.`;
+    $('#map-list').innerHTML = r.people.map(p => `
+      <li class="row-static" data-map="${p.id}" style="display:block">
+        <div class="stack" style="gap:10px;padding:12px 0">
+          <div class="who"><b>${esc(p.name)}</b><span>${esc(p.address)}${p.status === 'unchecked' ? '. The map service didn\'t answer last time.' : ''}</span></div>
+          <a class="btn btn-secondary" href="${esc(mapsLink(p.address))}" target="_blank" rel="noopener">Open in Google Maps</a>
+          <div class="field"><label for="mp-${p.id}">Map point for ${esc(p.name.split(' ')[0])}</label>
+            <input class="input num" id="mp-${p.id}" inputmode="decimal" autocomplete="off" placeholder="33.6375, -112.2401"></div>
+          <p class="error" role="alert" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" data-place="${p.id}">Put on the map</button>
+            <button class="btn btn-secondary" type="button" data-again="${p.id}">Look it up again</button>
+          </div>
+        </div>
+      </li>`).join('');
+  };
+  $('#map-toggle').addEventListener('click', () => {
+    const open = $('#map-toggle').getAttribute('aria-expanded') !== 'true';
+    $('#map-toggle').setAttribute('aria-expanded', String(open));
+    $('#map-toggle').textContent = open ? 'Hide them' : 'Show them';
+    $('#map-more').hidden = !open;
+  });
+  $('#map-list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-place],[data-again]');
+    if (!b) return;
+    const id = b.dataset.place || b.dataset.again, li = b.closest('[data-map]'), errEl = li.querySelector('.error');
+    const name = li.querySelector('b').textContent;
+    const data = b.dataset.place ? { point: $('#mp-' + id).value } : { again: true };
+    b.disabled = true; errEl.hidden = true;
+    try {
+      const r = await api(`sc/person/${id}/map-point`, data);
+      if (r.person.status === 'found') { toast(`${name} is on the map now.`); renderMapChecks(); }
+      else { errEl.textContent = 'The map service still doesn\'t recognize this address. Paste a map point instead.'; errEl.hidden = false; }
+    } catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
+    finally { b.disabled = false; }
+  });
+
   const openMember = async (id, mode = 'view') => {
     let p;
     try { p = (await api('sc/person/' + id)).person; } catch (e) { return fail(e); }
@@ -1844,7 +1899,7 @@ body.signed-out .tabbar { display: none; }
         try {
           const r = await api(`sc/person/${p.id}/edit`, collect());
           toast(r.changed ? 'Saved. The change is in the audit log.' : 'Nothing changed.');
-          if (current === 'members') renderMembers();
+          if (current === 'members') { renderMembers(); renderMapChecks(); }
           openMember(p.id);
         } catch (err) { fail(err); b.disabled = false; }
       }
@@ -2042,7 +2097,7 @@ body.signed-out .tabbar { display: none; }
   function render() {
     if (current === 'door') { renderResult(); loadCheckins(); }
     if (current === 'welcome') renderQueue();
-    if (current === 'members') renderMembers();
+    if (current === 'members') { renderMembers(); renderMapChecks(); }
     if (current === 'payments') renderPayments();
   }
 

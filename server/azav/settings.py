@@ -47,7 +47,10 @@ WSGI_APPLICATION = "azav.wsgi.application"
 TEMPLATES = []
 
 if env("DB_ENGINE", "mysql") == "sqlite":
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": env("DB_NAME", str(BASE_DIR / "dev.sqlite3"))}}
+    # IMMEDIATE: a transaction takes the write lock when it starts, so two requests writing at
+    # once (two audit entries on one page load) wait their turn instead of "database is locked".
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": env("DB_NAME", str(BASE_DIR / "dev.sqlite3")),
+                             "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20}}}
 else:
     DATABASES = {
         "default": {

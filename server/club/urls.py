@@ -45,6 +45,8 @@ urlpatterns = [
     path("sc/person/<int:pk>", s.person),
     path("sc/person/<int:pk>/edit", s.person_edit),
     path("sc/send-link", s.send_link),
+    path("sc/map-checks", s.map_checks),
+    path("sc/person/<int:pk>/map-point", s.map_point),
     path("sc/roles", s.roles),
     path("sc/role/grant", s.role_grant),
     path("sc/role/end", s.role_end),

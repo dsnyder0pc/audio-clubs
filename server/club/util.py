@@ -2,6 +2,7 @@
 role checks and the audit log."""
 import hashlib
 import json
+import time
 from functools import wraps
 
 from django.db import IntegrityError, transaction
@@ -104,6 +105,27 @@ def needs(area):
             return view(request, *a, **kw)
         return wrapper
     return deco
+
+
+def pace(service, seconds):
+    """Wait until this site may call an outside service again: at most one call every `seconds`,
+    counted across all of the site's processes (web workers and management commands alike),
+    so a bulk run never gets us banned. Each caller books the next free slot under a short row
+    lock, then sleeps outside it."""
+    key = f"pace:{service}"[:40]
+    if not Setting.objects.filter(key=key).exists():
+        try:
+            Setting.objects.create(key=key, value=0)
+        except IntegrityError:
+            pass
+    with transaction.atomic():
+        row = Setting.objects.select_for_update().get(key=key)
+        now = time.time()
+        slot = max(now, float(row.value or 0) + seconds)
+        row.value = slot
+        row.save(update_fields=["value"])
+    if slot > now:
+        time.sleep(slot - now)
 
 
 def audit(request, app, action, subject=None, detail=""):

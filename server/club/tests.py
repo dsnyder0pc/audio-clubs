@@ -516,11 +516,11 @@ class HostileInputTests(Base):
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
-             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
+             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -1206,6 +1206,94 @@ class RosterImportTests(TestCase):
             self.run_import("--apply")
         self.run_import("--apply", "--allow-test-site")
         self.assertEqual(Person.objects.count(), 1)
+
+
+class PaceTests(TestCase):
+    def test_calls_to_one_service_are_spaced_out(self):
+        """Bulk runs must not get us banned by Nominatim and friends (owner, 2026-12-09)."""
+        from unittest import mock
+        from club.util import pace
+        clock = [1000.0]
+        slept = []
+        def sleep(s):
+            slept.append(round(s, 3)); clock[0] += s
+        with mock.patch("club.util.time.time", lambda: clock[0]), mock.patch("club.util.time.sleep", sleep):
+            pace("nominatim", 1.1)
+            pace("nominatim", 1.1)
+            pace("nominatim", 1.1)
+            pace("gmail", 0.5)  # another service has its own pace
+            clock[0] += 5
+            pace("nominatim", 1.1)  # long after the last call: no wait
+        self.assertEqual(slept, [1.1, 1.1])
+
+    def test_every_outside_call_is_paced(self):
+        import inspect
+        import re as _re
+        from club import geo, mail, paypal
+        for mod in (geo, mail, paypal):
+            src = inspect.getsource(mod)
+            calls = len(_re.findall(r"requests\.(get|post)\(", src))
+            if mod is geo:
+                calls -= 1  # OSRM is our own routing engine on the same server
+            self.assertLessEqual(calls, src.count("pace("), mod.__name__)
+
+
+class MapPointTests(Base):
+    """An address the map can't place is kept, and an officer places it by hand."""
+    def setUp(self):
+        super().setUp()
+        self.officer = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.officer, role="secretary")
+        self.bob.addresses = [{"line1": "123 Nowhere Dr", "city": "Peoria", "state": "AZ", "zip": "85383"}]
+        self.bob.email = "bob.real@club.test"  # geocode_members skips the sample members
+        self.bob.save()
+
+    def test_parse_point(self):
+        from club.geo import parse_point
+        self.assertEqual(parse_point("33.6375, -112.2401"), (33.6375, -112.2401))
+        self.assertEqual(parse_point("33.6375 112.2401"), (33.6375, -112.2401), "minus sign forgotten")
+        self.assertEqual(parse_point("(33.6375,-112.2401)"), (33.6375, -112.2401))
+        for bad in ("", "33.6", "40.7, -74.0", "nowhere", None, "1, 2, 3"):
+            self.assertIsNone(parse_point(bad), bad)
+
+    def test_officer_places_a_flagged_address_and_a_new_address_clears_it(self):
+        from unittest import mock
+        from club import geo
+        with override_settings(GEOCODER="nominatim"):
+            with mock.patch("club.geo.lookup", return_value=None):
+                geo.refresh_home(self.bob)
+            self.sign_in_as(self.officer)
+            r = self.client.get("/api/sc/map-checks").json()
+            self.assertEqual([p["name"] for p in r["people"]], [self.bob.name])
+            self.assertIn("Nowhere Dr", r["people"][0]["address"])
+            url = f"/api/sc/person/{self.bob.pk}/map-point"
+            self.assertEqual(self.post(url, {"point": "40.7, -74.0"}).status_code, 400, "not in Arizona")
+            r = self.post(url, {"point": "33.71, -112.30"})
+            self.assertEqual(r.status_code, 200)
+            self.assertNotIn("33.71", json.dumps(r.json()), "map points never reach a browser")
+            self.assertEqual(self.client.get("/api/sc/map-checks").json()["people"], [])
+            self.bob.refresh_from_db()
+            self.assertEqual((self.bob.home_lat, self.bob.home_manual), (33.71, True))
+            with mock.patch("club.geo.lookup") as look:  # a run of geocode_members keeps it
+                call_command("geocode_members", "--missing", stdout=io.StringIO())
+                call_command("geocode_members", "--again", stdout=io.StringIO())
+                look.assert_not_called()
+            self.bob.refresh_from_db()
+            self.assertEqual(self.bob.home_lat, 33.71)
+            self.bob.addresses[0]["line1"] = "125 Nowhere Dr"  # the member moves
+            self.bob.save()
+            with mock.patch("club.geo.lookup", return_value=None):
+                geo.refresh_home(self.bob)
+            self.assertEqual((self.bob.home_lat, self.bob.home_manual), (None, False))
+            with mock.patch("club.geo.lookup", return_value=(33.6, -112.2)):
+                r = self.post(url, {"again": True})
+            self.assertEqual(r.json()["person"]["status"], "found")
+        self.assertTrue(AuditEntry.objects.filter(action="map-point", subject=self.bob).exists())
+
+    def test_only_officers(self):
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get("/api/sc/map-checks").status_code, 403)
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/map-point", {"point": "33.7, -112.3"}).status_code, 403)
 
 
 class StreetForLookupTests(TestCase):

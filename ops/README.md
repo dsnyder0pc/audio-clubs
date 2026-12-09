@@ -102,7 +102,7 @@ MAP_DEST=NEWHOST:/srv/azavclub-map ops/build-map.sh
 ssh NEWHOST 'sudo /path/to/ops/provision.sh --site SITE --domain DOMAIN --configs-only'
 ```
 
-After the data moves, run `python manage.py geocode_members` once on the new server, in case any address lookups were missed.
+After the data moves, run `python manage.py geocode_members` once on the new server, in case any address lookups were missed. Lookups are paced (one a second), so it takes about a minute per 50 members. Addresses still not found show to officers on the SC Members tab.
 
 ### 4. Rehearse
 

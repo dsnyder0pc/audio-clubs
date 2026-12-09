@@ -38,6 +38,7 @@ class Person(models.Model):
     home_lat = models.FloatField(null=True, blank=True)
     home_lon = models.FloatField(null=True, blank=True)
     home_key = models.CharField(max_length=16, blank=True)  # which address the point is for
+    home_manual = models.BooleanField(default=False)  # placed by an officer; lookups leave it alone
 
     # Membership. term_end is the last day of the paid year.
     member_since = models.PositiveIntegerField(null=True, blank=True)

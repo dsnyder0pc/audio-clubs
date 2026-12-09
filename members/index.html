@@ -1805,7 +1805,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const azIndex = () => profile.addresses.findIndex(a => ['AZ', 'ARIZONA', ''].includes(String(a.state || '').trim().toUpperCase()) && (a.line1 || a.zip));
   // Said on the address itself, so a member who saves one we can't find hears about it here.
   const HOME_NOTE = {
-    'not-found': `We couldn't find this address on the map, so drive times to other members won't work. Check the house number and the direction, such as W or N.`,
+    'not-found': `Your address is saved. Our map service didn't recognize it, so a club officer will place it on the map for you soon, and then drive times to other members will work. If the house number or street is wrong, please correct it here.`,
     'unchecked': `We couldn't reach the map service to look up this address. We'll try again soon.`
   };
   const renderAddresses = () => {
@@ -1972,7 +1972,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   let NEARBY_MEMBERS = [];
   const MISSING_HOME = {
     'no-address': `Add your Arizona address on the Profile tab to see members near you. Only drive times are ever shown, never your address.`,
-    'not-found': `We couldn't find your Arizona address on the map, so we can't tell who lives near you. Check the house number and the direction, such as W or N.`,
+    'not-found': `Our map service didn't recognize your Arizona address. A club officer will place it on the map for you soon, and then you'll see members near you. Other members never see your address.`,
     'unchecked': `We couldn't reach the map service just now to look up your address. We'll try again soon, so please check back later.`
   };
   const isOn = sel => $(sel).getAttribute('aria-checked') === 'true';
@@ -2452,7 +2452,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       if (!editing.addr.some(Boolean)) renderAddresses();
       renderSharePreview(); renderStatus();
       $('#p-note-save').hidden = !noteChanged();
-      if (say === 'address') say = ME.home === 'not-found' ? 'Saved, but we couldn\'t find this address on the map. Please check it.' : 'Address saved.';
+      if (say === 'address') say = ME.home === 'not-found' ? 'Address saved. We\'ll put it on the map for you soon.' : 'Address saved.';
       if (askedNew) { say = `Saved. Check ${ME.email_pending} for a 6-digit code to finish changing your email address.`; requestAnimationFrame(() => $('#pc-code')?.focus()); }
       if (say) toast(say);
     } catch (e) {

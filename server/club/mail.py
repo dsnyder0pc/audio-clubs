@@ -16,6 +16,7 @@ import requests
 from django.conf import settings
 
 from .models import OutboxEmail
+from .util import pace
 
 log = logging.getLogger(__name__)
 _token = {"value": None, "expires": 0}
@@ -28,6 +29,7 @@ class MailError(Exception):
 def _gmail_access_token():
     if _token["value"] and _token["expires"] > time.time() + 60:
         return _token["value"]
+    pace("gmail", 0.5)
     r = requests.post("https://oauth2.googleapis.com/token", timeout=15, data={
         "client_id": settings.GMAIL_CLIENT_ID,
         "client_secret": settings.GMAIL_CLIENT_SECRET,
@@ -171,6 +173,7 @@ def send(to, subject, body):
         msg.add_alternative(letter.html(), subtype="html")
     try:
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+        pace("gmail", 0.5)
         r = requests.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", timeout=20,
                           headers={"Authorization": f"Bearer {_gmail_access_token()}"}, json={"raw": raw})
         if r.status_code >= 300:

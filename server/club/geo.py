@@ -10,7 +10,6 @@ import hashlib
 import logging
 import math
 import re
-import time
 
 import requests
 from django.conf import settings
@@ -45,7 +44,13 @@ def street_for_lookup(line1):
     return UNIT.sub("", str(line1 or "").replace(".", "")).strip(" ,")
 
 
+# Seconds between calls, across the whole site (util.pace). Nominatim's policy allows one a second.
+PACE = {"nominatim": 1.1, "census": 1.0}
+
+
 def _nominatim(params):
+    from .util import pace
+    pace("nominatim", PACE["nominatim"])
     r = requests.get(NOMINATIM, timeout=6, headers={"User-Agent": AGENT},
                      params={**params, "countrycodes": "us", "format": "jsonv2", "limit": 1})
     r.raise_for_status()
@@ -66,8 +71,9 @@ def lookup(a):
         hit = _nominatim({"street": street, "city": a.get("city", ""), "state": state, "postalcode": a.get("zip", "")})
         if hit:
             return hit
-        time.sleep(1.1)  # Nominatim's usage policy: at most one request a second
         return _nominatim({"q": f"{street}, {a.get('city', '')}, {state} {a.get('zip', '')}"})
+    from .util import pace
+    pace("census", PACE["census"])
     r = requests.get(CENSUS, timeout=6, params={
         "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
         "zip": a.get("zip", ""), "benchmark": "Public_AR_Current", "format": "json"})
@@ -89,7 +95,7 @@ def home_status(p):
     if not a:
         return "no-address"
     if p.home_lat is not None and p.home_key == _key(a):
-        return "found"
+        return "found"  # by the lookup, or set by an officer (home_manual)
     return "not-found" if p.home_key == _key(a) else "unchecked"
 
 
@@ -100,8 +106,9 @@ def refresh_home(p, save=True):
         return
     a = arizona_address(p)
     key = _key(a) if a else ""
-    if key == p.home_key:  # same address as last time: matched, or known not to match
+    if key == p.home_key:  # same address as last time: matched, known not to match, or set by hand
         return
+    p.home_manual = False  # a new address: a point an officer set was for the old one
     try:
         found = lookup(a) if a else None
     except Exception as e:  # network, timeout or a changed reply: try again later
@@ -110,7 +117,37 @@ def refresh_home(p, save=True):
     p.home_lat, p.home_lon = found if found else (None, None)
     p.home_key = key
     if save:
-        p.save(update_fields=["home_lat", "home_lon", "home_key"])
+        p.save(update_fields=["home_lat", "home_lon", "home_key", "home_manual"])
+
+
+# Arizona's bounding box, for a map point an officer pastes in.
+AZ_BOX = (31.3, 37.0, -114.9, -109.0)
+
+
+def parse_point(text):
+    """"33.6375, -112.2401" (as a map app copies it) -> (lat, lon) in Arizona, or None."""
+    nums = re.findall(r"-?\d+(?:\.\d+)?", str(text or ""))
+    if len(nums) != 2:
+        return None
+    lat, lon = float(nums[0]), float(nums[1])
+    if lon > 0 and AZ_BOX[2] <= -lon <= AZ_BOX[3]:
+        lon = -lon  # pasted without the minus sign
+    if not (AZ_BOX[0] <= lat <= AZ_BOX[1] and AZ_BOX[2] <= lon <= AZ_BOX[3]):
+        return None
+    return round(lat, 6), round(lon, 6)
+
+
+def set_point(p, point):
+    """An officer places the member's Arizona home by hand. Kept until the address changes."""
+    a = arizona_address(p)
+    p.home_lat, p.home_lon = point
+    p.home_key, p.home_manual = _key(a), True
+    p.save(update_fields=["home_lat", "home_lon", "home_key", "home_manual"])
+
+
+def needs_checking(p):
+    """Whether an officer should look at this member's Arizona address."""
+    return home_status(p) in ("not-found", "unchecked")
 
 
 def _straight_minutes(a, b):

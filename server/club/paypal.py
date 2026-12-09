@@ -11,6 +11,8 @@ import time
 import requests
 from django.conf import settings
 
+from .util import pace
+
 BASE = {"sandbox": "https://api-m.sandbox.paypal.com", "live": "https://api-m.paypal.com"}
 _token = {"value": None, "expires": 0}
 
@@ -42,6 +44,7 @@ def _base():
 def _access_token():
     if _token["value"] and _token["expires"] > time.time() + 60:
         return _token["value"]
+    pace("paypal", 0.5)
     r = requests.post(f"{_base()}/v1/oauth2/token", timeout=15, data={"grant_type": "client_credentials"},
                       auth=(settings.PAYPAL_CLIENT_ID, settings.PAYPAL_SECRET))
     if r.status_code != 200:
@@ -53,6 +56,7 @@ def _access_token():
 
 def create_order(checkout_id, amount, description, return_url, cancel_url):
     """Returns (order_id, approve_url)."""
+    pace("paypal", 0.5)
     r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20,
                       headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id},
                       json={
@@ -92,6 +96,7 @@ def create_button_order(checkout_id, amount, description, payer):
         prefill["address"] = {"postal_code": payer["zip"], "country_code": "US"}
     if prefill:
         order["payer"] = prefill
+    pace("paypal", 0.5)
     r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20, json=order,
                       headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id})
     if r.status_code not in (200, 201):
@@ -103,11 +108,13 @@ def capture(order_id):
     """Capture an approved order. Returns (capture_id, amount, status) or raises.
     status is COMPLETED, or PENDING while PayPal holds the money (a bank payment, an eCheck,
     takes a few business days to clear). check_capture() follows a pending one up."""
+    pace("paypal", 0.5)
     r = requests.post(f"{_base()}/v2/checkout/orders/{order_id}/capture", timeout=20,
                       headers={"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json",
                                "PayPal-Request-Id": f"cap-{order_id}"})
     data = r.json() if r.content else {}
     if r.status_code == 422 and "ORDER_ALREADY_CAPTURED" in r.text:
+        pace("paypal", 0.5)
         r = requests.get(f"{_base()}/v2/checkout/orders/{order_id}", timeout=20,
                          headers={"Authorization": f"Bearer {_access_token()}"})
         data = r.json()
@@ -124,6 +131,7 @@ def capture(order_id):
 def check_capture(capture_id):
     """Where a captured payment stands now: (status, amount). status is COMPLETED, PENDING,
     DECLINED, FAILED, REFUNDED, PARTIALLY_REFUNDED or REVERSED."""
+    pace("paypal", 0.5)
     r = requests.get(f"{_base()}/v2/payments/captures/{capture_id}", timeout=20,
                      headers={"Authorization": f"Bearer {_access_token()}"})
     if r.status_code != 200:
