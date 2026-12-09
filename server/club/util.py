@@ -80,7 +80,8 @@ CAN = {
     "payments": {"admin", "president", "vice_president", "treasurer"},
     "links": {"admin"} | OFFICERS,
     "roles": {"admin"} | OFFICERS,  # only club officers assign roles (dsnyder, 2026-12-08)
-    "audit": {"admin"} | OFFICERS,  # officers review the audit log, role changes included
+    "audit": {"admin"} | OFFICERS,
+    "edit": {"admin"} | OFFICERS,  # officers correct member records: details, status, roles  # officers review the audit log, role changes included
     "poc": {"admin"},
 }
 

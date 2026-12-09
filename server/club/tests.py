@@ -258,12 +258,12 @@ class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
-    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end",
+    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
              "profile", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname"]
 
     def setUp(self):
         super().setUp()
@@ -456,3 +456,47 @@ class SCJobsAndAuditTests(Base):
     def test_non_officers_cannot_read_the_log(self):
         self.sign_in_as(self.bob)
         self.assertEqual(self.client.get("/api/sc/audit").status_code, 403)
+
+
+class OfficerEditTests(Base):
+    """Officers correct member records from the Members tab (DESIGN.md D7)."""
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="treasurer")
+        self.sign_in_as(self.linda)
+
+    def edit(self, who, **data):
+        return self.post(f"/api/sc/person/{who.pk}/edit", data)
+
+    def test_officer_corrects_details_and_status(self):
+        r = self.edit(self.bob, name="Robert J. Hennessey", phone="602-555-0199",
+                      addresses=[{"line1": "1 Main St", "city": "Mesa", "state": "az", "zip": "85201"}],
+                      term_end="2027-12-31", lifetime=True, since="2011")
+        self.assertEqual(r.status_code, 200)
+        self.bob.refresh_from_db()
+        self.assertEqual((self.bob.name, self.bob.member_since, self.bob.lifetime), ("Robert J. Hennessey", 2011, True))
+        self.assertEqual(self.bob.addresses[0]["state"], "AZ")
+        e = AuditEntry.objects.filter(action="member-edit").last()
+        self.assertIn("lifetime: False to True", e.detail)
+        self.assertIn("edit", self.client.get(f"/api/sc/person/{self.bob.pk}").json()["person"])
+
+    def test_bad_values_are_refused(self):
+        other = Person.objects.exclude(pk__in=[self.bob.pk, self.linda.pk]).first()
+        self.assertEqual(self.edit(self.bob, email=other.email).status_code, 400)
+        self.assertEqual(self.edit(self.bob, term_end="someday").status_code, 400)
+        self.assertEqual(self.edit(self.bob, since="1800").status_code, 400)
+        self.assertEqual(self.edit(self.bob, lifetime="yes").status_code, 400)
+        self.assertEqual(self.edit(self.bob, name=" ").status_code, 400)
+
+    def test_not_your_own_record(self):
+        self.assertEqual(self.edit(self.linda, lifetime=True).status_code, 403)
+        self.linda.refresh_from_db()
+        self.assertFalse(self.linda.lifetime)
+
+    def test_other_sc_roles_cannot_edit(self):
+        greeter = Person.objects.exclude(pk__in=[self.bob.pk, self.linda.pk]).first()
+        Role.objects.create(person=greeter, role="greeter")
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(greeter)
+        self.assertEqual(self.edit(self.bob, name="Bob").status_code, 403)

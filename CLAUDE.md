@@ -100,6 +100,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
 ### Layout rules
 - Mobile-first, single column only.
 - On wide screens, the app sits in a centered, framed column at most 600px wide. From 640px up, the frame has a fixed height, `main` is the scroller and the tab bar sits at the bottom of the frame. On phones the window scrolls and the tab bar is `position: fixed`.
+- The frame's height comes from `--app-h`, which a small script sets from `window.innerHeight` and resets on resize, rotation and the keyboard closing. Android Chrome sometimes keeps a stale `100dvh`, which pushed the tab bar off the bottom on a tablet.
 - A 68px bottom tab bar with five tabs (Join, Renew, Members, My Card, Profile). Each tab has an icon and a 14px bold label. Keep labels to one short word or two so five fit at 360px.
 - `overflow-anchor: none` on `html`, `body` and `main` prevents scroll jumps when content expands. Keep it.
 - `[hidden] { display: none !important }` is global, because flex rules would otherwise override `hidden`.

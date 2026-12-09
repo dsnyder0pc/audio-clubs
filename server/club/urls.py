@@ -38,6 +38,7 @@ urlpatterns = [
     path("sc/approve", s.approve),
     path("sc/people", s.people),
     path("sc/person/<int:pk>", s.person),
+    path("sc/person/<int:pk>/edit", s.person_edit),
     path("sc/send-link", s.send_link),
     path("sc/roles", s.roles),
     path("sc/role/grant", s.role_grant),

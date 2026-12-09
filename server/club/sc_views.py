@@ -1,7 +1,7 @@
 """SC app: running the club, including acting on other people's records.
 Every view of member information is written to the audit log."""
 import re
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import mail, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
+from .member_views import _clean_addresses
 from .models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
@@ -312,7 +313,88 @@ def person(request, pk):
     if not p:
         return err("Not found.", 404)
     audit(request, "sc", "member-view", p)
-    return ok({"person": full(p)})
+    out = full(p)
+    if can(request.person, "edit"):
+        labels = dict(Role.ROLES)
+        out["edit"] = {
+            "self": p.pk == request.person.pk, "nickname": p.nickname, "addresses": p.addresses,
+            "since": p.member_since, "term_end": p.term_end.isoformat() if p.term_end else "",
+            "lifetime": p.lifetime, "awaiting_welcome": p.awaiting_welcome,
+            "roles": [{"id": r.pk, "role": r.role, "label": labels.get(r.role, r.role), "fixed": r.role == "admin"}
+                      for r in _active_roles().filter(person=p)],
+        }
+    return ok({"person": out})
+
+
+@require_POST
+@needs("edit")
+def person_edit(request, pk):
+    """An officer corrects a member's record. Officers change their own details in the
+    Members app, and their own status never: another officer has to (DESIGN.md D7)."""
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.pk == request.person.pk:
+        return err("Change your own details in the Members app. Another officer has to change your status or roles.", 403)
+    data = body(request)
+    changes, notes = {}, []
+    if "name" in data:
+        name = re.sub(r"\s+", " ", str(data.get("name") or "").strip())[:120]
+        if len(name) < 2:
+            return err("Please enter their full name.")
+        changes["name"] = name
+    if "nickname" in data:
+        changes["nickname"] = str(data.get("nickname") or "").strip()[:60]
+    if "email" in data:
+        email = norm_email(data.get("email"))
+        if not EMAIL_RE.match(email):
+            return err("Please enter a valid email address.")
+        if Person.objects.filter(email=email).exclude(pk=p.pk).exists():
+            return err("Another member already uses that email address.")
+        changes["email"] = email
+    if "phone" in data:
+        changes["phone"] = str(data.get("phone") or "").strip()[:40]
+    if "addresses" in data:
+        changes["addresses"] = _clean_addresses(data.get("addresses"))
+    if "since" in data:
+        since = data.get("since")
+        if since in (None, ""):
+            changes["member_since"] = None
+        elif isinstance(since, int) and not isinstance(since, bool) and 1970 <= since <= rules.today().year + 1:
+            changes["member_since"] = since
+        elif isinstance(since, str) and since.isdigit() and 1970 <= int(since) <= rules.today().year + 1:
+            changes["member_since"] = int(since)
+        else:
+            return err("Member since should be a year, like 2019.")
+    if "term_end" in data:
+        raw = data.get("term_end")
+        if raw in (None, ""):
+            changes["term_end"] = None
+        else:
+            try:
+                changes["term_end"] = date.fromisoformat(str(raw)[:10])
+            except ValueError:
+                return err("Please pick a date for Member through.")
+            if not date(2000, 1, 1) <= changes["term_end"] <= rules.today().replace(year=rules.today().year + 5):
+                return err("Member through should be within the next five years.")
+    if "lifetime" in data:
+        if not isinstance(data.get("lifetime"), bool):
+            return err("Lifetime should be on or off.")
+        changes["lifetime"] = data["lifetime"]
+    for field, value in changes.items():
+        old = getattr(p, field)
+        if old == value:
+            continue
+        setattr(p, field, value)
+        label = field.replace("_", " ")
+        if field in ("term_end", "lifetime", "member_since", "name"):
+            notes.append(f"{label}: {old if old not in (None, '') else 'none'} to {value if value not in (None, '') else 'none'}")
+        else:
+            notes.append(label)
+    if notes:
+        p.save()
+        audit(request, "sc", "member-edit", p, detail="; ".join(notes)[:200])
+    return ok({"person": full(p), "changed": len(notes)})
 
 
 @require_POST
@@ -341,6 +423,8 @@ def _audit_text(e):
         return f"{who} gave {whom} the {role} role", ""
     if e.action == "role-end":
         return f"{who} ended {whom}'s {role} role", ""
+    if e.action == "member-edit":
+        return f"{who} changed {whom}'s record", e.detail
     return f"{who}: {e.action.replace('-', ' ')}{', ' + whom if whom else ''}", e.detail
 
 

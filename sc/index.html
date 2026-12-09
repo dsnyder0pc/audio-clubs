@@ -122,9 +122,9 @@ button { font: inherit; color: inherit; }
   transition: background .25s ease;
 }
 @media (min-width: 640px) {
-  body { padding: 24px 0; height: 100dvh; overflow: hidden; }
+  body { padding: 24px 0; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; }
   .app {
-    height: calc(100dvh - 48px); min-height: 0;
+    height: calc(100dvh - 48px); height: calc(var(--app-h, 100dvh) - 48px - env(safe-area-inset-bottom, 0px)); min-height: 0;
     display: flex; flex-direction: column;
     border: 1px solid var(--line-strong);
     border-radius: 28px;
@@ -1154,6 +1154,19 @@ body.signed-out .tabbar { display: none; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
 
 <script>
+  // On wide screens the app is a framed column exactly as tall as the window. Android Chrome
+  // sometimes keeps a stale 100dvh after the tablet rotates or the keyboard closes, which
+  // pushes the tab bar off the bottom. So measure the window, and measure again when it changes.
+  (function () {
+    var set = function () { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); };
+    var soon = function () { set(); setTimeout(set, 150); setTimeout(set, 600); };
+    set();
+    ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(function (e) { window.addEventListener(e, soon); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') soon(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
+  })();
+</script>
+<script>
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -1670,39 +1683,131 @@ body.signed-out .tabbar { display: none; }
   $('#member-search').addEventListener('input', () => { clearTimeout(msTimer); msTimer = setTimeout(renderMembers, 250); });
   $('#member-list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openMember(b.dataset.id); });
 
-  const openMember = async id => {
+  const openMember = async (id, mode = 'view') => {
     let p;
     try { p = (await api('sc/person/' + id)).person; } catch (e) { return fail(e); }
-    const m = p.membership;
-    const rows = [['Status', esc(statusLine(m))], ['Member since', esc(p.since || 'New')]];
-    rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
-    if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
-    const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
-    $('#member-body').innerHTML = `
-      <div>${badge(m)}</div>
-      <h2 id="m-name">${esc(p.name)}</h2>
-      <div class="kv">${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>
-      <div class="btn-row">
-        ${payable ? '<button class="btn btn-primary" type="button" data-m="pay">Record cash or check</button>' : ''}
-        ${ME.can.links ? `<button class="btn btn-secondary" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${['soon', 'grace', 'lapsed'].includes(m.status) ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
+    const m = p.membership, ed = p.edit, canEdit = !!ed && !ed.self;
+    const renew = ['soon', 'grace', 'lapsed'].includes(m.status);
+    const addrLine = a => [a.line1, a.line2, [a.city, [a.state, a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+
+    const view = () => {
+      const rows = [['Status', esc(statusLine(m))], ['Member since', esc(p.since || 'New')]];
+      rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
+      if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
+      if (ed) (ed.addresses || []).forEach((a, i) => rows.push([i ? 'Second address' : 'Address', esc(addrLine(a))]));
+      const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
+      const roles = ed ? `
+        <div class="stack" style="gap:8px">
+          <h3>Roles</h3>
+          ${ed.roles.length ? `<ul class="rows">${ed.roles.map(r => `<li class="row-static role-row"><div class="who"><b>${esc(r.label)}</b></div>${canEdit && !r.fixed ? `<button class="btn btn-secondary" type="button" data-m="end" data-id="${r.id}" data-what="${esc(r.label)}">End role</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No Steering Committee role.</p>'}
+          ${canEdit ? '<button class="btn btn-secondary" type="button" data-m="give">Give a role</button>' : ''}
+        </div>` : '';
+      $('#member-body').innerHTML = `
+        <div>${badge(m)}</div>
+        <h2 id="m-name">${esc(p.name)}</h2>
+        <div class="kv">${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>
+        ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}
+        <div class="btn-row">
+          ${canEdit ? '<button class="btn btn-primary" type="button" data-m="edit">Edit details and status</button>' : ''}
+          ${payable ? `<button class="btn ${canEdit ? 'btn-secondary' : 'btn-primary'}" type="button" data-m="pay">Record cash or check</button>` : ''}
+          ${ME.can.links ? `<button class="btn btn-secondary" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${renew ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
+        </div>
+        ${roles}
         <button class="btn btn-secondary" type="button" data-m="close">Close</button>
-      </div>
-      <p class="muted">Opening this record was noted in the audit log.</p>`;
+        <p class="muted">Opening this record was noted in the audit log${canEdit ? ', and so is every change' : ''}.</p>`;
+    };
+
+    const give = () => {
+      $('#member-body').innerHTML = `
+        <h2 id="m-name">Which role for ${esc(p.name)}?</h2>
+        <div class="seg-stack" role="radiogroup" aria-labelledby="m-name">${Object.keys(ROLE_WHAT).map(k => `<button type="button" class="seg-option" role="radio" aria-checked="false" data-pick="${k}"><span class="dot"></span><span><b>${esc(ROLE_NAMES[k])}</b><span class="sub">${esc(ROLE_WHAT[k])}</span></span></button>`).join('')}</div>
+        <button class="btn btn-primary" type="button" data-m="grant" disabled>Give this role</button>
+        <button class="btn btn-secondary" type="button" data-m="back">Back</button>`;
+    };
+
+    const field = (id, label, value, extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(value ?? '')}" ${extra}></div>`;
+    const addrFields = (a, i) => `
+      <h3>${i ? 'Second address <span class="muted">(optional)</span>' : 'Mailing address'}</h3>
+      ${field(`e-a${i}-1`, 'Street address', a.line1, 'autocomplete="off"')}
+      ${field(`e-a${i}-2`, 'Apt, suite or unit <span class="muted">(optional)</span>', a.line2)}
+      ${field(`e-a${i}-c`, 'City', a.city)}
+      ${field(`e-a${i}-s`, 'State', a.state)}
+      ${field(`e-a${i}-z`, 'ZIP code', a.zip, 'inputmode="numeric"')}`;
+    const edit = () => {
+      const a = ed.addresses || [];
+      $('#member-body').innerHTML = `
+        <h2 id="m-name">Edit ${esc(p.name)}</h2>
+        ${field('e-name', 'Full name', p.name, 'autocomplete="off"')}
+        ${field('e-nick', 'Nickname <span class="muted">(optional)</span>', ed.nickname)}
+        ${field('e-email', 'Email address', p.email, 'type="email" autocomplete="off"')}
+        ${field('e-phone', 'Phone number', p.phone, 'type="tel" autocomplete="off"')}
+        ${addrFields(a[0] || {}, 0)}
+        ${addrFields(a[1] || {}, 1)}
+        <h3>Membership</h3>
+        ${field('e-since', 'Member since (year)', ed.since, 'inputmode="numeric" maxlength="4"')}
+        ${field('e-through', 'Member through', ed.term_end, 'type="date"')}
+        <div class="toggle-row">
+          <div class="txt"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
+          <button class="switch" type="button" role="switch" aria-checked="${ed.lifetime}" id="e-life" aria-label="Lifetime member"><span class="state on">ON</span><span class="state off">OFF</span></button>
+        </div>
+        <button class="btn btn-primary" type="button" data-m="save">Save changes</button>
+        <button class="btn btn-secondary" type="button" data-m="back">Cancel</button>`;
+      $('#e-life').onclick = e => { e.stopPropagation(); const s = $('#e-life'); s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); };
+    };
+    const v = id => $('#' + id).value.trim();
+    const collect = () => ({
+      name: v('e-name'), nickname: v('e-nick'), email: v('e-email'), phone: v('e-phone'),
+      addresses: [0, 1].map(i => ({ line1: v(`e-a${i}-1`), line2: v(`e-a${i}-2`), city: v(`e-a${i}-c`), state: v(`e-a${i}-s`), zip: v(`e-a${i}-z`), season: ((ed.addresses || [])[i] || {}).season || '' })),
+      since: v('e-since'), term_end: v('e-through'), lifetime: $('#e-life').getAttribute('aria-checked') === 'true',
+    });
+
+    const top = () => { const s = $('#member-body').closest('.sheet'); if (s) s.scrollTop = 0; };
+    let pick = '';
     $('#member-body').onclick = async e => {
+      const choice = e.target.closest('[data-pick]');
+      if (choice) {
+        pick = choice.dataset.pick;
+        $$('#member-body [data-pick]').forEach(x => x.setAttribute('aria-checked', String(x === choice)));
+        const g = $('#member-body [data-m=grant]');
+        g.disabled = false; g.textContent = `Give ${p.name.split(' ')[0]} the ${ROLE_NAMES[pick]} role`;
+        return;
+      }
       const b = e.target.closest('[data-m]');
       if (!b) return;
-      if (b.dataset.m === 'close') closeSheets();
-      if (b.dataset.m === 'pay') { closeSheets(); openPay({ person: p }); }
-      if (b.dataset.m === 'link') {
+      const act = b.dataset.m;
+      if (act === 'close') closeSheets();
+      if (act === 'pay') { closeSheets(); openPay({ person: p }); }
+      if (act === 'edit') { edit(); top(); $('#e-name').focus({ preventScroll: true }); }
+      if (act === 'give') { pick = ''; give(); top(); }
+      if (act === 'back') { view(); top(); }
+      if (act === 'link') {
         b.disabled = true;
         try {
-          const r = await api('sc/send-link', { person_id: p.id, purpose: ['soon', 'grace', 'lapsed'].includes(m.status) ? 'renew' : '' });
+          const r = await api('sc/send-link', { person_id: p.id, purpose: renew ? 'renew' : '' });
           closeSheets();
           toast(`Emailed to ${r.sent_to}. The code and link work once, for ${r.days} days.`);
         } catch (err) { toast(err.message); b.disabled = false; }
       }
+      if (act === 'grant' && pick) {
+        try { await api('sc/role/grant', { person_id: p.id, role: pick }); toast(`${p.name} now has the ${ROLE_NAMES[pick]} role.`); loadRoles(); openMember(p.id); }
+        catch (err) { fail(err); }
+      }
+      if (act === 'end' && confirm(`End ${p.name}'s ${b.dataset.what} role now? Their access ends straight away.`)) {
+        try { await api('sc/role/end', { id: Number(b.dataset.id) }); toast('Role ended.'); loadRoles(); openMember(p.id); }
+        catch (err) { fail(err); }
+      }
+      if (act === 'save') {
+        b.disabled = true;
+        try {
+          const r = await api(`sc/person/${p.id}/edit`, collect());
+          toast(r.changed ? 'Saved. The change is in the audit log.' : 'Nothing changed.');
+          if (current === 'members') renderMembers();
+          openMember(p.id);
+        } catch (err) { fail(err); b.disabled = false; }
+      }
     };
-    openSheet('member-scrim', '#member-body [data-m]');
+    if (mode === 'edit' && canEdit) edit(); else view();
+    if ($('#member-scrim').hidden) openSheet('member-scrim', '#member-body [data-m]');
   };
 
   /* ---------- Welcome calls ---------- */

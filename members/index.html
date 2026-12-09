@@ -121,9 +121,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   transition: background .25s ease;
 }
 @media (min-width: 640px) {
-  body { padding: 24px 0; height: 100dvh; overflow: hidden; }
+  body { padding: 24px 0; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; }
   .app {
-    height: calc(100dvh - 48px); min-height: 0;
+    height: calc(100dvh - 48px); height: calc(var(--app-h, 100dvh) - 48px - env(safe-area-inset-bottom, 0px)); min-height: 0;
     display: flex; flex-direction: column;
     border: 1px solid var(--line-strong);
     border-radius: 28px;
@@ -1350,6 +1350,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
 
+<script>
+  // On wide screens the app is a framed column exactly as tall as the window. Android Chrome
+  // sometimes keeps a stale 100dvh after the tablet rotates or the keyboard closes, which
+  // pushes the tab bar off the bottom. So measure the window, and measure again when it changes.
+  (function () {
+    var set = function () { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); };
+    var soon = function () { set(); setTimeout(set, 150); setTimeout(set, 600); };
+    set();
+    ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(function (e) { window.addEventListener(e, soon); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') soon(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
+  })();
+</script>
 <script src="../vendor/qrcodejs-1.0.0.min.js"></script>
 <script>
 (() => {
