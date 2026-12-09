@@ -165,7 +165,8 @@ main {
   width: 100%; max-width: 600px;
   height: calc(68px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  /* Equal columns for however many tabs show: five signed out, four signed in (no Join). */
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: var(--card);
   border-top: 1px solid var(--line-strong);
   box-shadow: 0 -6px 18px rgba(0,0,0,.18);
@@ -1193,11 +1194,23 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <div class="stack-lg">
         <div class="stack">
           <h1 id="members-title">Members near you</h1>
-          <p style="color:var(--text-2)">Members within about 30 minutes of your Peoria home. Drive times are rounded up to the next 5 minutes, and nobody's address is ever shown.</p>
         </div>
 
+        <!-- Candidates (paid, waiting for the welcome call) see counts only, never names (DESIGN.md, privacy rules). -->
+        <div class="stack-lg" id="mf-candidate" hidden>
+          <div class="card stack">
+            <div class="section-title"><h3>You'll see members' names after your welcome call</h3><p class="muted">Until then, here's how many members share the interests you picked.</p></div>
+            <ul class="counts" data-mf-counts></ul>
+            <p class="muted" data-mf-counts-foot></p>
+          </div>
+        </div>
+
+        <div class="stack-lg" id="mf-finder">
+        <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>A preview with made-up members. The real finder, with drive times from your own address, comes after the spring vote on amendment A7.</span></div>
+        <p style="color:var(--text-2)">Members within about 30 minutes of your home. Drive times are rounded up to the next 5 minutes, and nobody's address is ever shown.</p>
+
         <div class="card stack">
-          <div class="section-title"><h3>Show members who enjoy</h3><p class="muted">Tap any that interest you. With none picked, you'll see everyone nearby.</p></div>
+          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">These buttons search for other members. Tap any that interest you, or pick none to see everyone nearby. Interests you share are highlighted on each member.</p></div>
           <div class="pills" data-pills="finder"></div>
           <p class="pill-count" data-pill-count="finder" hidden></p>
           <div class="toggle-row" data-toggle-row>
@@ -1210,6 +1223,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <ul class="finder-list" id="mf-list"></ul>
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Other members see you here too. <a href="#profile" data-goto-share>See what they can see about you</a>.</span></div>
+        </div>
       </div>
     </section>
 
@@ -1436,8 +1450,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const needsSignIn = ['renew', 'members', 'card', 'profile'];
   const tabOf = { link: null, passkey: null };
   const auth = { signedIn: true, hasPasskey: false, after: 'renew' };
-  const showTab = (name, focus) => {
+  // afterJoin: the Join tab's own "Welcome aboard" and "on its way" screens, shown just after paying.
+  const showTab = (name, focus, afterJoin) => {
     if (!views.includes(name)) name = 'join';
+    if (name === 'join' && auth.signedIn && !afterJoin) {
+      // Signed in already (an old link, a bookmark): show their card, not a form to join again.
+      name = 'card';
+      toast(`You're signed in as ${ME.first}, so you're already in. Here's your club card.`);
+    }
     if (needsSignIn.includes(name) && !auth.signedIn) { auth.after = name; name = 'signin'; }
     if (name === 'signin' && auth.signedIn) name = auth.after;
     document.dispatchEvent(new CustomEvent('view', { detail: name }));
@@ -1942,6 +1962,22 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       : `${plural(shown.length, 'member')} nearby.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
   };
   pillHooks.finder = renderFinder;
+  // A candidate (paid, waiting for the welcome call) sees unnamed counts by interest, never names.
+  const renderMembersTab = async () => {
+    const candidate = membership.kind === 'candidate';
+    $('#mf-candidate').hidden = !candidate;
+    $('#mf-finder').hidden = candidate;
+    if (!candidate) return renderFinder();
+    let r = { counts: {}, total: 0 };
+    try { r = await api('interest-counts'); } catch (e) {}
+    const mine = INTERESTS.filter(n => (ME.interests || []).includes(n));
+    $('[data-mf-counts]').innerHTML = mine.map(n => {
+      const c = r.counts[n] || 0;
+      return `<li><span>${esc(n)}</span><span class="n">${c === 'few' || c < 3 ? 'A few members' : `${c} members`}</span></li>`;
+    }).join('');
+    $('[data-mf-counts-foot]').innerHTML = (mine.length ? '' : 'Pick your interests on the Profile tab to see counts here. ')
+      + `The club has <span class="num">${r.total}</span> members.`;
+  };
   $('#mf-az').addEventListener('switch', renderFinder);
 
   /* ---------- What other members see (My Profile) ---------- */
@@ -2109,7 +2145,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   document.addEventListener('view', e => {
     onCard = e.detail === 'card';
     if (onCard) { renderQR(); lockScreen(); } else unlockScreen();
-    if (e.detail === 'members') renderFinder();
+    if (e.detail === 'members') renderMembersTab();
     if (e.detail === 'profile') renderSharePreview();
   });
 
@@ -2139,6 +2175,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const applyMe = () => {
     const p = ME;
     auth.signedIn = !!p;
+    $('.tab[data-tab="join"]').hidden = !!p;  // a signed-in member has nothing to join
     if (!p) { CARD_CODE = ''; return; }
     const m = p.membership;
     membership.kind = m.status;
@@ -2291,7 +2328,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const paid = async ctx => {
     await refreshMe();
     if (ctx === 'join') {
-      showTab('join');
+      showTab('join', false, true);
       showJoinDone();
     } else {
       membership.renewed = membership.kind !== 'lifetime';
@@ -2589,7 +2626,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       auth.after = h === 'join-done' ? 'card' : 'renew';
       return showTab('signin', true);
     }
-    if (h === 'join-done') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join'); return showJoinDone(); }
+    if (h === 'join-done') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join', false, true); return showJoinDone(); }
     if (h === 'renew-done') { history.replaceState(null, '', '#renew'); return paid('renew'); }
     if (h === 'join-cancelled') {
       history.replaceState(null, '', '#join'); showTab('join'); goStep(3);
@@ -2601,7 +2638,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       else { showTab('join'); goStep(3); restoreDraft(); }
       return toast("PayPal didn't finish the payment. Please try again, or ask any club officer for help.");
     }
-    if (h === 'join-pending') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join'); return goStep(5); }
+    if (h === 'join-pending') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join', false, true); return goStep(5); }
     if (h === 'renew-pending') { history.replaceState(null, '', '#renew'); return showTab(auth.signedIn ? 'renew' : 'signin'); }
     showTab(h || (auth.signedIn ? 'card' : 'join'));
   };
