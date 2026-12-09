@@ -989,9 +989,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card-head"><h3>Another year of good listening</h3></div>
           <div class="stack">
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Free monthly gatherings</b><p>12 meetings a year, plus shootouts and room tours.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>Local peer connections</b><p><span class="num">27</span> members live within 30 minutes of you.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>Local peer connections</b><p data-renew-peers>Members across the Valley to listen, compare and learn with.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-knob"/></svg></div><div><b>Expert help</b><p>Acoustics, DSP, analog, streaming, DIY and home cinema.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p>Your vintage-restoration know-how helps newer members.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p data-renew-share>Whatever you're into, your know-how helps newer members.</p></div></div>
           </div>
         </div>
 
@@ -1190,6 +1190,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <!-- The unnamed examples by city are for visitors on Join. Signed in, they told members nothing
              useful (owner's review, 2026-12-09), so this tab starts with what the member can act on. -->
+        <!-- A lapsed member: no names until they renew, and never "no one lives near you". -->
+        <div class="notice" id="mf-lapsed" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span><span data-mf-lapsed></span> <a href="#renew">Renew now</a></span></div>
         <div class="notice" id="mf-missing" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span><span data-mf-missing></span> <a href="#profile" data-goto-address>Check my address</a></span></div>
 
         <!-- Candidates (paid, waiting for the welcome call) see no names (A6). -->
@@ -1669,7 +1671,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   });
 
   /* ---------- Membership status: the same answer on Renew and My Profile ---------- */
+  // Renew's benefits, from real data: the club's member count and the member's own interests.
+  // (They once said "27 members" and "vintage-restoration know-how" to everyone: mock-up text.)
+  const renderRenewBenefits = async () => {
+    const mine = (ME && ME.interests) || [];
+    $('[data-renew-share]').textContent = mine.length
+      ? `Your know-how in ${mine[0]} helps newer members.`
+      : `Whatever you're into, your know-how helps newer members.`;
+    try {
+      const r = await api('interest-counts');
+      if (r.total >= 3) $('[data-renew-peers]').innerHTML = `The club has <span class="num">${r.total}</span> members to listen, compare and learn with.`;
+    } catch (e) {}
+  };
   const renderStatus = () => {
+    if (ME) renderRenewBenefits();
     if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
     if (SITE.pending) return renderPendingStatus();
     $('#renew-pay').hidden = false;
@@ -1678,7 +1693,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const [badgeKind, badgeText] = membership.renewed ? ['ok', `Current through ${fmtShort(end)}`] : {
       current: ['ok', `Current through ${fmtShort(end)}`],
       soon: ['wait', `Renews in ${plural(d, 'day')}`],
-      grace: ['due', `Lapsed ${plural(-d, 'day')} ago`],
+      grace: ['due', `Renewal ${plural(-d, 'day')} overdue`],
       lapsed: ['due', `Lapsed since ${fmtShort(end)}`]
     }[s];
     $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${badgeText}</span>`);
@@ -1688,8 +1703,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-status-when]').textContent = d > 0 ? `${plural(d, 'day')} from today` : d === 0 ? 'Today' : `${plural(-d, 'day')} ago`;
     const note = $('[data-status-note]');
     const noteText = {
-      grace: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.</span>`,
-      lapsed: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. When you renew, your new year starts that day.</span>`
+      grace: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your renewal was due <span class="num">${fmtLong(end)}</span>. You're still a member for now. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.</span>`,
+      lapsed: `<svg aria-hidden="true"><use href="#i-info"/></svg><span>Your membership lapsed on <span class="num">${fmtLong(end)}</span>. When you renew, your new year starts the day you pay.</span>`
     }[s];
     note.hidden = membership.renewed || !noteText;
     if (noteText) note.innerHTML = noteText;
@@ -1991,9 +2006,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const candidate = membership.kind === 'candidate';
     $('#mf-candidate').hidden = !candidate;
     $('#mf-finder').hidden = candidate;
+    $('#mf-lapsed').hidden = true;
     if (!candidate) {
       let r = { members: [] };
-      try { r = await api('finder'); } catch (e) {}
+      try { r = await api('finder'); } catch (e) {
+        if (e.data && e.data.why === 'lapsed') {
+          $('#mf-finder').hidden = true; showMissing(null);
+          $('[data-mf-lapsed]').textContent = e.message;
+          $('#mf-lapsed').hidden = false;
+          return;
+        }
+      }
       NEARBY_MEMBERS = r.members || [];
       showMissing(r.missing);
       return renderFinder();
@@ -2128,7 +2151,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const s = statusOf(), end = fmtShort(membership.end);
     if (membership.renewed || s === 'current') return `Current through ${end}`;
     if (s === 'soon') return `Renews ${end}`;
-    return `Lapsed ${end}`;
+    return s === 'grace' ? `Renewal overdue since ${end}` : `Lapsed ${end}`;
   };
   const closeWallet = () => { $('#wallet-scrim').hidden = true; };
   $$('[data-wallet]').forEach(b => b.addEventListener('click', () => {

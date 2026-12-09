@@ -474,8 +474,11 @@ def finder(request):
     interests, a drive time rounded up to 5 minutes, and only what each member chose to share.
     Never a city or an address. Every look is recorded in the audit log."""
     me = request.person
-    if rules.status(me) not in APPROVED:
-        return err("You'll see members' names after your welcome call.", 403)
+    st = rules.status(me)
+    if st == "candidate":
+        return err("You'll see members' names after your welcome call.", 403, why="candidate")
+    if st not in APPROVED:
+        return err("Your membership has lapsed. Renew to see members near you again.", 403, why="lapsed")
     members = [p for p in Person.objects.all() if rules.status(p) in APPROVED]
     near, approx = _drive_times(me, members)
     if near is None:

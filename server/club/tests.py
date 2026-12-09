@@ -319,6 +319,16 @@ class DriveTimeTests(Base):
             self.assertTrue(v == "few" or v == 0 or v >= 3, v)
         self.assertEqual(self.client.get("/api/finder").status_code, 403)
 
+    def test_a_lapsed_member_is_told_to_renew_not_to_wait_for_a_call(self):
+        """Frank (lapsed) was told "after your welcome call", and his screen said no one lived nearby (2026-12-09)."""
+        frank = Person.objects.get(email="frank.delgado@example.com")
+        self.sign_in_as(frank)
+        r = self.client.get("/api/finder")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json().get("why"), "lapsed")
+        self.assertIn("renew", r.json()["error"].lower())
+        self.assertNotIn("welcome call", r.json()["error"])
+
     def test_one_nearby_member_is_never_told_apart_from_two(self):
         """"1 member lives near you" beside "a few share Home Cinema" singled that member out (2026-12-09)."""
         tom = Person.objects.get(email="tom.reyes@example.com")
