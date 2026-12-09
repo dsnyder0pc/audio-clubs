@@ -137,11 +137,26 @@ HTML = """<!DOCTYPE html>
 """
 
 
+def _base(addr):
+    user, _, domain = str(addr).strip().lower().partition("@")
+    return f"{user.split('+', 1)[0]}@{domain}"
+
+
+def allowed(to):
+    """Whether this site may email that address (MAIL_ONLY_TO, the test site's testers)."""
+    return not settings.MAIL_ONLY_TO or _base(to) in {_base(a) for a in settings.MAIL_ONLY_TO}
+
+
 def send(to, subject, body):
     """Send an email. body is a Letter (text and HTML) or plain text.
-    Raises MailError if the provider refuses it."""
+    Raises MailError if the provider refuses it. On the test site, mail to anyone but its
+    testers is held: recorded as "held" and never sent (DESIGN.md D15)."""
     letter = body if isinstance(body, Letter) else None
     text = letter.text() if letter else body
+    if not allowed(to):
+        OutboxEmail.objects.create(to=to, subject=subject, backend=settings.MAIL_BACKEND, status="held")
+        log.info("held mail to %s: not a tester on this site", to)
+        return
     backend = settings.MAIL_BACKEND
     row = OutboxEmail.objects.create(to=to, subject=subject, backend=backend,
                                      body=text if backend == "outbox" else "")

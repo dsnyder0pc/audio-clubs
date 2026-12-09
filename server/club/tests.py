@@ -11,6 +11,7 @@ from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from club import rules
+from club.auth_views import issue
 from club.models import AuditEntry, CheckIn, OutboxEmail, Payment, Person, Role, SignIn
 
 
@@ -1191,9 +1192,51 @@ class RosterImportTests(TestCase):
         self.assertFalse(rules.calendar_term(p), "from then on it's an anniversary term like any other")
         self.assertEqual(rules.renewal_term(p, date(2028, 1, 5)), (date(2028, 1, 20), date(2029, 1, 20)))
 
-    @override_settings(POC=True)
-    def test_the_test_site_refuses_real_sheets(self):
+    @override_settings(POC=True, MAIL_ONLY_TO=[])
+    def test_the_test_site_refuses_without_its_email_gate(self):
+        roster_book(self.path, [zoe()])
+        with self.assertRaisesMessage(CommandError, "MAIL_ONLY_TO is empty"):
+            self.run_import("--apply", "--allow-test-site")
+        self.assertFalse(Person.objects.exists())
+
+    @override_settings(POC=True, MAIL_ONLY_TO=["tester@example.org"])
+    def test_the_test_site_loads_with_its_gate_and_the_flag(self):
         roster_book(self.path, [zoe()])
         with self.assertRaises(CommandError):
             self.run_import("--apply")
-        self.assertFalse(Person.objects.exists())
+        self.run_import("--apply", "--allow-test-site")
+        self.assertEqual(Person.objects.count(), 1)
+
+
+class TestSiteMailTests(Base):
+    """The test site emails only its testers once real members are loaded there (2026-12-09)."""
+
+    @override_settings(MAIL_ONLY_TO=["tester@example.org"])
+    def test_mail_to_anyone_else_is_held_not_sent(self):
+        from club import mail
+        mail.send("tester+dobby@Example.org", "Hi", "body")
+        mail.send("real.member@example.net", "Hi", "body")
+        rows = {m.to: m for m in OutboxEmail.objects.all()}
+        self.assertEqual(rows["tester+dobby@Example.org"].status, "kept")
+        held = rows["real.member@example.net"]
+        self.assertEqual((held.status, held.body), ("held", ""))
+
+    @override_settings(MAIL_ONLY_TO=["robert.hennessey@example.com"])
+    def test_an_officer_cant_send_a_link_to_a_non_tester(self):
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(self.bob)  # Bob is the tester, so his own code arrives
+        self.client = Client()
+        # Linda isn't a tester, so her own sign-in code is held; sign her in directly.
+        _, code = issue(linda, linda.email, "self")
+        self.post("/api/auth/code", {"email": linda.email, "code": code})
+        gary = Person.objects.get(email="gary.morales@example.com")
+        r = self.post("/api/sc/send-link", {"person_id": gary.pk})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("emails only its testers", r.json()["error"])
+        self.assertFalse(SignIn.objects.filter(person=gary, kind="officer").exists())
+        self.assertEqual(self.post("/api/sc/send-link", {"person_id": self.bob.pk}).status_code, 200)
+
+    def test_production_sends_to_anyone(self):
+        from club import mail
+        self.assertTrue(mail.allowed("anyone@example.net"))

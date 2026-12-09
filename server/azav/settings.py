@@ -113,6 +113,9 @@ MAIL_FROM = env("MAIL_FROM", "AZAVClub <noreply@example.com>")
 # address unless that is a no-reply one.
 _from_addr = MAIL_FROM.rsplit("<", 1)[-1].rstrip(">").strip()
 CLUB_EMAIL = env("CLUB_EMAIL", "" if "noreply" in _from_addr or "no-reply" in _from_addr else _from_addr)
+# The test site emails only these people (comma-separated), so a real member loaded there never
+# gets a message from it. "name+anything@" matches "name@". Empty (production) sends to anyone.
+MAIL_ONLY_TO = [a.strip().lower() for a in env("MAIL_ONLY_TO", "").split(",") if a.strip()]
 # One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
 # general meeting on Tuesday, January 27." Empty shows nothing. The Communications app will own this.
 NEXT_MEETING = env("NEXT_MEETING", "")

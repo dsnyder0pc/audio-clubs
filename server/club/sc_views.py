@@ -414,6 +414,8 @@ def send_link(request):
     if not p:
         return err("Not found.", 404)
     purpose = "renew" if data.get("purpose") == "renew" else ""
+    if not mail.allowed(p.email):
+        return err(f"Not sent. This test site emails only its testers, and {p.name} isn't one.", 409)
     token, code = issue(p, p.email, "officer", purpose, issued_by=request.person)
     try:
         signin_email(p, token, code, "officer", request.person, purpose)

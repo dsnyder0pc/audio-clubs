@@ -3,9 +3,9 @@
     manage.py import_roster "AZAV Club Members.xlsm"            # shows what would change
     manage.py import_roster "AZAV Club Members.xlsm" --apply    # makes the changes
 
-The rules are in club/roster.py. Without --apply nothing is saved. Real members belong only in
-the live app, so the test site (POC=1) refuses unless --allow-test-site is given, which is
-meant for fictional sheets only."""
+The rules are in club/roster.py. Without --apply nothing is saved. Real members go into the test
+site (POC=1) only with its safeguards on (DESIGN.md D15): it refuses unless MAIL_ONLY_TO lists the
+testers, so no member is ever emailed from it, and --allow-test-site is given."""
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -28,9 +28,11 @@ class Command(BaseCommand):
         parser.add_argument("--allow-test-site", action="store_true")
 
     def handle(self, path, apply=False, since=2026, allow_test_site=False, **_):
+        if settings.POC and not settings.MAIL_ONLY_TO:
+            raise CommandError("This is the test site (POC=1) and MAIL_ONLY_TO is empty, so it could email the "
+                               "members you load. Set MAIL_ONLY_TO to the testers first (DESIGN.md D15).")
         if settings.POC and not allow_test_site:
-            raise CommandError("This is the test site (POC=1). Real member data goes only into the live app. "
-                               "Use --allow-test-site only with a sheet of made-up members.")
+            raise CommandError("This is the test site (POC=1). Add --allow-test-site to load members here.")
         try:
             tabs = roster.read_workbook(path)
         except FileNotFoundError:
