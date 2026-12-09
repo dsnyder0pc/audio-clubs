@@ -9,6 +9,7 @@ approximate, so the screens still work.
 import hashlib
 import logging
 import math
+import re
 
 import requests
 from django.conf import settings
@@ -34,19 +35,36 @@ def _key(a):
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
+UNIT = re.compile(r"[\s,]+(apt|apartment|unit|ste|suite|#|lot|spc|space|bldg)\.?\s*#?\s*[A-Za-z-]*\d[\w-]*$", re.I)  # a unit has a digit
+
+
+def street_for_lookup(line1):
+    """The street line as the map knows it: no apartment or unit part, no periods.
+    "4241 N 3rd Ave. Apt 2" -> "4241 N 3rd Ave". The member's address itself is unchanged."""
+    return UNIT.sub("", str(line1 or "").replace(".", "")).strip(" ,")
+
+
+def _nominatim(params):
+    r = requests.get(NOMINATIM, timeout=6, headers={"User-Agent": AGENT},
+                     params={**params, "countrycodes": "us", "format": "jsonv2", "limit": 1})
+    r.raise_for_status()
+    hits = r.json()
+    if not hits or int(hits[0].get("place_rank", 0)) < 26:  # 26 = a street, 30 = a house
+        return None
+    return float(hits[0]["lat"]), float(hits[0]["lon"])
+
+
 def lookup(a):
     """(lat, lon) for an address, or None if it can't be matched to a house or at least its street.
     A match only to the ZIP code or town is refused: in a big ZIP like 85383 its middle can be
     18 minutes' drive from the house."""
     if settings.GEOCODER == "nominatim":
-        r = requests.get(NOMINATIM, timeout=6, headers={"User-Agent": AGENT}, params={
-            "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
-            "postalcode": a.get("zip", ""), "countrycodes": "us", "format": "jsonv2", "limit": 1})
-        r.raise_for_status()
-        hits = r.json()
-        if not hits or int(hits[0].get("place_rank", 0)) < 26:  # 26 = a street, 30 = a house
-            return None
-        return float(hits[0]["lat"]), float(hits[0]["lon"])
+        # Unit parts and periods made 7 of 61 real addresses unfindable (2026-12-09). If the
+        # structured search still misses, one line of text sometimes matches.
+        street, state = street_for_lookup(a.get("line1")), a.get("state") or "AZ"
+        return (_nominatim({"street": street, "city": a.get("city", ""), "state": state,
+                            "postalcode": a.get("zip", "")})
+                or _nominatim({"q": f"{street}, {a.get('city', '')}, {state} {a.get('zip', '')}"}))
     r = requests.get(CENSUS, timeout=6, params={
         "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
         "zip": a.get("zip", ""), "benchmark": "Public_AR_Current", "format": "json"})

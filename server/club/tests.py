@@ -1208,6 +1208,17 @@ class RosterImportTests(TestCase):
         self.assertEqual(Person.objects.count(), 1)
 
 
+class StreetForLookupTests(TestCase):
+    def test_unit_parts_and_periods_are_left_out_of_the_lookup(self):
+        """7 of 61 real Arizona addresses weren't found only because of these (2026-12-09)."""
+        from club.geo import street_for_lookup as s
+        self.assertEqual(s("4241 N 3rd Ave. Apt 2"), "4241 N 3rd Ave")
+        self.assertEqual(s("100 W Main St, Unit 14B"), "100 W Main St")
+        self.assertEqual(s("12 E Elm Dr #3"), "12 E Elm Dr")
+        self.assertEqual(s("5 Suite Rd"), "5 Suite Rd", "a street named Suite is kept")
+        self.assertEqual(s("8 Lot Ln Lot 7"), "8 Lot Ln")
+
+
 class AuditLockTests(Base):
     def test_appends_take_turns_on_one_lock_row(self):
         """On MariaDB, locking the last entry let two requests chain to the same one (2026-12-09).
