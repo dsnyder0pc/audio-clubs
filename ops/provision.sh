@@ -162,6 +162,10 @@ MAIL_BACKEND=outbox
 MAIL_FROM="AZAVClub <noreply@$DOMAIN>"
 PAYPAL_MODE=pretend
 DUES=35.00
+# Where members write with questions (Renew links to it). Defaults to MAIL_FROM unless that's no-reply.
+# CLUB_EMAIL=
+# One sentence about the next meeting for the Join page. Empty shows nothing.
+# NEXT_MEETING="Our next meeting is the general meeting on Tuesday, January 27."
 EOF
   [[ $SITE == prod ]] || echo "POC=1" >>"$ENVF"
   chown root:azavclub "$ENVF"; chmod 640 "$ENVF"

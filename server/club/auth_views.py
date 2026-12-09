@@ -129,6 +129,7 @@ def me(request):
         "today": rules.today().isoformat(), "dues": str(rules.dues()), "a6": rules.a6_on(),
         "grace_days": settings.GRACE_DAYS, "soon_days": settings.SOON_DAYS,
         "paypal": paypal.mode(), "mail": settings.MAIL_BACKEND, "poc": settings.POC,
+        "club_email": settings.CLUB_EMAIL, "next_meeting": settings.NEXT_MEETING,
         # Public by design: PayPal's script on the page needs it to show its buttons.
         "paypal_client_id": settings.PAYPAL_CLIENT_ID if paypal.mode() in ("sandbox", "live") else "",
     })

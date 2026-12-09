@@ -109,6 +109,13 @@ UNKNOWN_EMAILS_PER_DAY = 40      # "not on file" emails for the whole site, so i
 # "gmail" sends through the Gmail API (see club/mail.py and tools/gmail_token.py).
 MAIL_BACKEND = env("MAIL_BACKEND", "outbox")
 MAIL_FROM = env("MAIL_FROM", "AZAVClub <noreply@example.com>")
+# Where members write with questions (Renew's "Email the treasurer"). Defaults to the sending
+# address unless that is a no-reply one.
+_from_addr = MAIL_FROM.rsplit("<", 1)[-1].rstrip(">").strip()
+CLUB_EMAIL = env("CLUB_EMAIL", "" if "noreply" in _from_addr or "no-reply" in _from_addr else _from_addr)
+# One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
+# general meeting on Tuesday, January 27." Empty shows nothing. The Communications app will own this.
+NEXT_MEETING = env("NEXT_MEETING", "")
 GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
 GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")

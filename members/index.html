@@ -420,6 +420,7 @@ legend { padding: 0; }
   font-size: 19px; font-weight: 700; letter-spacing: .01em;
   border-radius: 14px; border: 1px solid transparent;
   cursor: pointer; padding: 0 20px;
+  text-decoration: none;  /* link buttons (Email Gary, Members near me) aren't underlined */
   transition: transform .08s, box-shadow .12s, filter .12s;
   -webkit-tap-highlight-color: transparent;
 }
@@ -734,7 +735,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div>
               <h3>Free monthly gatherings &amp; shootouts</h3>
               <p>Hosted in members' rooms and local venues across Phoenix, Scottsdale, Tempe and the West Valley. Bring a record, hear a new amp, compare DACs blind.</p>
-              <p class="muted" style="margin-top:8px">Next up: a turntable cartridge shootout in Tempe on <span class="num">Saturday, Dec 12 at 1:00 PM</span>.</p>
+              <p class="muted" style="margin-top:8px" data-next-meeting hidden></p>
             </div>
           </div>
 
@@ -891,7 +892,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
 
           <div class="toggle-row" data-toggle-row>
-            <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>When you pay with your PayPal account. Turn off anytime.</span></div>
+            <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>Only when you pay with a PayPal account. Paying by card is a single 1-year payment.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="j-auto-lbl" id="j-auto" data-autorenew="join"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
           <div class="notice on" data-autorenew-note="join" aria-live="polite"></div>
@@ -926,7 +927,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
           <div class="card stack">
             <div class="section-title"><h2>Until then</h2></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p>Your first could be the turntable cartridge shootout in Tempe on <span class="num">Saturday, Dec 12</span>. We'll save you a seat.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter starts arriving right away.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names after your welcome call. Every new member is welcomed the same way, and it protects you too.</p></div></div>
           </div>
@@ -971,15 +972,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="card walnut member-card">
-          <p class="eyebrow">Member card</p>
+          <p class="eyebrow">Your membership</p>
           <h2 style="margin:6px 0 10px" data-me-fullname></h2>
           <div class="row"><span class="k">Status</span><span class="v" data-status-badge></span></div>
           <div class="row"><span class="k">Renewal date</span><span class="v num" data-status-date>January 15, 2027</span><span class="muted num" data-status-when>43 days from today</span></div>
-          <div class="row"><span class="k">Member since</span><span class="v num" data-me-since></span></div>
+          <div class="row"><span class="k" data-since-label>Member since</span><span class="v num" data-me-since></span></div>
         </div>
 
         <div class="notice" data-status-note hidden></div>
 
+        <div class="stack-lg" id="renew-pitch">
         <figure class="photo">
           <div class="frame"><img alt="Close-up of a large wood-veneer center channel speaker with two big woofers, a midrange driver and a ribbon tweeter" src="../assets/home-theater-center.jpg" style="object-position: 50% 50%" loading="lazy"></div>
           <figcaption>The center speaker in a member's home theater.</figcaption>
@@ -994,6 +996,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p data-renew-share>Whatever you're into, your know-how helps newer members.</p></div></div>
           </div>
         </div>
+        </div>
 
         <div class="notice on" id="renew-done" hidden></div>
 
@@ -1006,7 +1009,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="toggle-row" data-toggle-row>
-          <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>When you pay with your PayPal account. Turn off anytime.</span></div>
+          <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>Only when you pay with a PayPal account. Paying by card is a single 1-year payment.</span></div>
           <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="r-auto-lbl" id="r-auto" data-autorenew="renew"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
         </div>
         <div class="notice on" data-autorenew-note="renew" aria-live="polite"></div>
@@ -1016,7 +1019,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <button class="btn btn-paypal" type="button" data-paypal="renew">
             Renew $35.00 with PayPal
           </button>
-          <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal. Questions? Email the treasurer.</p>
+          <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal.</p>
+          <p class="secure-note" data-ask-club></p>
         </div>
         </div>
       </div>
@@ -1039,10 +1043,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <button class="btn btn-primary" type="button" data-goto="renew" data-status-cta>Renew now</button>
         </div>
 
-        <figure class="photo">
-          <div class="frame"><img alt="Bookshelf speakers and a turntable on a walnut mid-century credenza in front of a slatted wall" src="../assets/axpona-walnut-credenza.jpg" style="object-position: 45% 60%" loading="lazy"></div>
-          <figcaption>Soon you'll be able to add a photo of your own listening room here.</figcaption>
-        </figure>
 
         <div class="card" id="contact-card"></div>
         <div class="card" id="address-card"></div>
@@ -1062,7 +1062,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="card stack" id="share-card">
           <div class="section-title"><h3>What other members see</h3><p class="muted">Visitors, and new members waiting for their welcome call, never see your name.</p></div>
-          <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.</span></div>
+          <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span data-share-who>Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.</span></div>
 
           <div class="toggle-row" data-toggle-row>
             <div class="txt" id="s-email-lbl"><b>Share my email address</b><span>So members near you can write to you.</span></div>
@@ -1207,7 +1207,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <p style="color:var(--text-2)">Members within about 30 minutes of your Arizona home. Drive times are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
 
         <div class="card stack">
-          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">These buttons search for other members. Tap any that interest you, or pick none to see everyone nearby. Interests you share are highlighted on each member.</p></div>
+          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">Tap interests to narrow the list, or none to see everyone nearby.</p></div>
           <div class="pills" data-pills="finder"></div>
           <p class="pill-count" data-pill-count="finder" hidden></p>
           <div class="toggle-row" data-toggle-row>
@@ -1254,16 +1254,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <p class="muted">Prototype: the live button uses Google's own badge.</p>
         </div>
 
-        <div class="card stack">
-          <div class="section-title"><h2>Met someone today?</h2><p class="muted">Scan another member's card to remember who you met and what you talked about.</p></div>
-          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>No need to swap numbers</b><p>You'll see their name and interests right away, plus their email or phone if they've chosen to share them.</p></div></div>
-          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-pen"/></svg></div><div><b>Notes only you can see</b><p>Jot down a record they recommended, or plans to hear their system.</p></div></div>
-          <button class="btn btn-primary" type="button" id="scan-open"><svg aria-hidden="true"><use href="#i-scan"/></svg> Scan a member's card</button>
-        </div>
-
-        <div class="card stack">
-          <div class="section-title"><h3>People I've met</h3></div>
-          <ul class="members" id="met-list"></ul>
+        <!-- Scanning another member's card isn't built yet (2026-12-09: the mock-up showed the same
+             made-up "Denise Rowan" to everyone). Approved members only: it would show names. -->
+        <div class="card stack" id="met-card" hidden>
+          <div class="section-title"><h3>Coming soon: scan a member's card</h3><p class="muted">At a gathering, you'll be able to scan another member's card to see their name and interests, and keep a note that only you can see. Until then, the Members tab shows who lives near you.</p></div>
+          <a class="btn btn-secondary" href="#members"><svg aria-hidden="true"><use href="#i-people"/></svg> Members near me</a>
         </div>
       </div>
     </section>
@@ -1301,34 +1296,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   </div>
 </div>
 
-<!-- ============ SCAN ANOTHER MEMBER'S CARD (prototype stand-in for the camera) ============ -->
-<div class="scrim" id="scan-scrim" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scan-title">
-    <div class="grab" aria-hidden="true"></div>
-    <div class="stack" id="scan-step1">
-      <p class="muted">Prototype: in the live app, your phone's camera opens here.</p>
-      <h2 id="scan-title">Point your camera at their card</h2>
-      <div class="viewfinder" aria-hidden="true"><svg><use href="#i-scan"/></svg></div>
-      <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="scan-sim">Simulate scanning Gary's card</button>
-        <button class="btn btn-secondary" type="button" data-scan-cancel>Cancel</button>
-      </div>
-    </div>
-    <div class="stack" id="scan-step2" hidden>
-      <h2 id="scan-found">You met Gary Morales</h2>
-      <div class="share-preview" id="scan-card"></div>
-      <div class="field">
-        <label for="scan-note">A note for yourself <span class="optional">(optional)</span></label>
-        <textarea class="input" id="scan-note" rows="3" maxlength="280" placeholder="What did you talk about? Any plans?"></textarea>
-        <p class="help">Only you can see this note.</p>
-      </div>
-      <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="scan-save">Save to People I've met</button>
-        <button class="btn btn-secondary" type="button" data-scan-cancel>Cancel</button>
-      </div>
-    </div>
-  </div>
-</div>
 
 <!-- ============ FULL-SCREEN CHECK-IN CODE ============ -->
 <div class="qr-full" id="qr-full" role="dialog" aria-modal="true" aria-label="Your check-in code, full screen" tabindex="-1" hidden>
@@ -1507,11 +1474,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- Auto-renew notes ---------- */
   const autoText = {
     join: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, starting a year after you become a full member. We\'ll email you a reminder 2 weeks before. Cancel anytime in PayPal or by emailing the treasurer. Paying by card instead? Then it\'s a single 1-year payment, and we\'ll email you when it\'s time to renew.</span>',
+      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, and we\'ll email you 2 weeks before. You can turn it off anytime.</span>',
       off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $35.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
     },
     renew: {
-      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>. We'll email a reminder 2 weeks before. You can turn it off anytime. Paying by card instead? Then it's a single 1-year payment, and we'll email you when it's time to renew.</span>`,
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
       off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $35.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
@@ -1687,6 +1654,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (ME) renderRenewBenefits();
     if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
     if (SITE.pending) return renderPendingStatus();
+    $('#renew-pitch').hidden = false;
     $('#renew-pay').hidden = false;
     const s = statusOf(), end = membership.end, d = daysFrom(end);
     const graceEnd = addDays(end, GRACE_DAYS);
@@ -1721,7 +1689,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       : {
         current: `You're current through <span class="num">${fmtLong(end)}</span>. Nothing to do until we send a reminder in ${reminder}.`,
         soon: `Your renewal date is <span class="num">${fmtLong(end)}</span>. Renewing early doesn't shorten your year. Your next year still starts on <span class="num">${fmtMD(end)}</span>.`,
-        grace: `Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.`,
+        grace: `Your renewal was due <span class="num">${fmtLong(end)}</span>. You're still a member for now. Renew by <span class="num">${fmtLong(graceEnd)}</span> to keep your <span class="num">${fmtMD(end)}</span> renewal date.`,
         lapsed: `Your membership lapsed on <span class="num">${fmtLong(end)}</span>. Renew any time, and your new year starts the day you renew.`
       }[s];
     $('[data-status-cta]').hidden = membership.renewed || s === 'current';
@@ -1742,9 +1710,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const renderSpecialStatus = () => {
     const k = membership.kind;
+    $('#renew-pitch').hidden = k !== 'none';  // lifetime members and those awaiting their call have nothing to renew
     const [badgeKind, badgeText, line] = {
       lifetime: ['ok', 'Lifetime member', 'You\'re a lifetime member. There are no dues to pay, ever.'],
-      candidate: ['wait', 'Dues paid', 'Your dues are paid. A member of the Steering Committee will call you soon, and your 12 months start that day.'],
+      candidate: ['wait', 'Welcome call coming', 'Your dues are paid. A member of the Steering Committee will call you soon, and your 12 months start that day.'],
       none: ['due', 'Not a member yet', 'Your dues aren\'t paid yet. You can pay on the Join tab.']
     }[k];
     $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${badgeText}</span>`);
@@ -1785,7 +1754,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="row"><span class="k">Full name</span><span class="v">${esc(c.name)}</span></div>
           <div class="row"><span class="k">Nickname</span><span class="v">${esc(c.nickname) || '<span class="muted">None</span>'}</span></div>
           <div class="row"><span class="k">Email address</span><span class="v num">${esc(c.email)}</span></div>
-          <div class="row"><span class="k">Phone number</span><span class="v num">${esc(c.phone)}</span></div>
+          <div class="row"><span class="k">Phone number</span><span class="v num">${esc(c.phone) || '<span class="muted">None</span>'}</span></div>
         </div>${pendingEmailBox()}`;
     } else {
       el.innerHTML = `
@@ -1836,7 +1805,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const renderAddresses = () => {
     if (profile.addresses[0]) profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
     const el = $('#address-card');
-    const parts = [`<div class="card-head"><h3>Mailing addresses</h3><span class="muted num">${profile.addresses.length} of 2</span></div><div class="stack">`];
+    const parts = [`<div class="card-head"><h3>Mailing addresses</h3></div><div class="stack">`];
     profile.addresses.forEach((a, i) => {
       if (!editing.addr[i]) {
         parts.push(`
@@ -1995,8 +1964,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- MEMBERS NEAR YOU (sample members, all fictional) ---------- */
   // From /api/finder: approved members only, with each member's own sharing choices (DESIGN.md D13).
   let NEARBY_MEMBERS = [];
-  // The scan-a-card demo still shows one made-up member.
-  const SAMPLE_SCANNED = { name: 'Gary Morales', first: 'Gary', mins: 12, interests: ['Vintage Gear', 'Vinyl Collecting'], email: 'gary.morales@example.com', avail: 'Weekdays, afternoons' };
   const MISSING_HOME = {
     'no-address': `Add your Arizona address on the Profile tab to see members near you. Only drive times are ever shown, never your address.`,
     'not-found': `We couldn't find your Arizona address on the map, so we can't tell who lives near you. Check the house number and the direction, such as W or N.`,
@@ -2208,38 +2175,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     toast(`Your club card is in ${WALLET[walletPick].name}.`);
   });
 
-  const met = [
-    { name: 'Denise Rowan', when: 'Met Nov 19, 2026, at the Tempe shootout', note: 'Recommended the Analogue Productions pressing of Kind of Blue. Wants to hear my Heresys.' }
-  ];
-  const renderMet = () => {
-    $('#met-list').innerHTML = met.map(p => `<li><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span class="num">${esc(p.when)}</span>${p.note ? `<span>Your note: ${esc(p.note)}</span>` : ''}</div></li>`).join('');
-  };
-  const scanned = SAMPLE_SCANNED;
-  const closeScan = () => { $('#scan-scrim').hidden = true; };
-  $('#scan-open').addEventListener('click', () => {
-    $('#scan-step1').hidden = false;
-    $('#scan-step2').hidden = true;
-    $('#scan-note').value = '';
-    $('#scan-scrim').hidden = false;
-    $('#scan-sim').focus();
-  });
-  $$('[data-scan-cancel]').forEach(b => b.addEventListener('click', closeScan));
-  $('#scan-scrim').addEventListener('click', e => { if (e.target.id === 'scan-scrim') closeScan(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#scan-scrim').hidden) closeScan(); });
-  $('#scan-sim').addEventListener('click', () => {
-    $('#scan-card').innerHTML = finderCard(scanned, pillSel.profile);
-    $('#scan-step1').hidden = true;
-    $('#scan-step2').hidden = false;
-    $('#scan-note').focus();
-  });
-  $('#scan-save').addEventListener('click', () => {
-    const i = met.findIndex(p => p.name === scanned.name);
-    if (i >= 0) met.splice(i, 1);
-    met.unshift({ name: scanned.name, when: `Met today, ${fmtShort(TODAY)}`, note: $('#scan-note').value.trim() });
-    renderMet();
-    closeScan();
-    toast(`Saved. ${scanned.first} is in People I've met.`);
-  });
 
   document.addEventListener('view', e => {
     onCard = e.detail === 'card';
@@ -2275,6 +2210,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const p = ME;
     auth.signedIn = !!p;
     $('.tab[data-tab="join"]').hidden = !!p;  // a signed-in member has nothing to join
+    // The next meeting is a server setting (NEXT_MEETING), never made up in the page.
+    $$('[data-next-meeting]').forEach(el => { el.textContent = SITE.next_meeting || (el.tagName === 'P' ? '' : 'Every monthly gathering is open to you.'); if (el.tagName === 'P') el.hidden = !SITE.next_meeting; });
+    $('[data-ask-club]').innerHTML = SITE.club_email
+      ? `<span>Questions? <a href="mailto:${esc(SITE.club_email)}">Email the club</a>.</span>` : 'Questions? Any club officer can help.';
     if (!p) { CARD_CODE = ''; return; }
     const m = p.membership;
     membership.kind = m.status;
@@ -2291,7 +2230,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#av-busy').value = sh.busy || '';
     showNames();
     $$('[data-me-since]').forEach(el => el.textContent = m.member_since || TODAY.getFullYear());
-    $$('[data-me-sinceline]').forEach(el => el.textContent = `A member since ${m.member_since || TODAY.getFullYear()}`);
+    const joinedOnly = m.status === 'candidate';  // not a full member until the welcome call
+    $$('[data-me-sinceline]').forEach(el => el.textContent = `${joinedOnly ? 'Joined' : 'A member since'} ${m.member_since || TODAY.getFullYear()}`);
+    $('[data-since-label]').textContent = joinedOnly ? 'Joined' : 'Member since';
+    // Names, and the card scanner that will show them, are for approved members only (CLAUDE.md privacy rules).
+    const approved = ['current', 'soon', 'grace', 'lifetime'].includes(m.status);
+    $('#met-card').hidden = !approved;
+    $('[data-share-who]').textContent = m.status === 'lapsed'
+      ? "While your membership has lapsed, other members don't see you. Once you renew, they see your name, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee."
+      : 'Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.';
     $('#profile-title').textContent = `Hello, ${p.first}`;
     CARD_CODE = p.card_url;
     const sc = (p.roles || []).length > 0;
@@ -2799,7 +2746,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   renderSharePreview();
   renderFinder();
   renderNearby('join');
-  renderMet();
   countNote();
   boot();
 })();

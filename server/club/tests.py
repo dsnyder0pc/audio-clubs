@@ -439,6 +439,18 @@ class DriveTimeTests(Base):
         self.assertEqual([geo.rounded(m) for m in (0, 1, 5, 5.1, 22, 29.9)], [5, 5, 5, 10, 25, 30])
 
 
+class SiteSettingsTests(Base):
+    def test_the_page_gets_the_next_meeting_and_club_email_from_settings(self):
+        """The Join page once advertised a made-up shootout on Dec 12, the day of the SC demo (2026-12-09)."""
+        with override_settings(NEXT_MEETING="Our next meeting is on Tuesday, January 27.", CLUB_EMAIL="club@example.org"):
+            r = self.client.get("/api/me").json()
+        self.assertEqual(r["next_meeting"], "Our next meeting is on Tuesday, January 27.")
+        self.assertEqual(r["club_email"], "club@example.org")
+        with override_settings(NEXT_MEETING="", CLUB_EMAIL=""):
+            r = self.client.get("/api/me").json()
+        self.assertEqual((r["next_meeting"], r["club_email"]), ("", ""))
+
+
 class EmailChangeTests(Base):
     """A new email address takes effect only after the member types the code sent to it
     (DESIGN.md D14). A typo on Profile used to send every later sign-in code to nowhere (2026-12-09)."""

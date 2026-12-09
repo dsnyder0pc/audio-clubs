@@ -22,6 +22,10 @@ site or production with writes. To investigate something the owner saw there, re
 logs (`journalctl`), and the database through `manage.py shell` with scripts that print
 statuses and counts, not members' addresses, emails or other details.
 
+Start every run from a fresh seed (`manage.py flush --no-input && manage.py seed_demo`, plus
+any `grant_role` the script needs). A browser script that changes data, like an email or a
+check-in, makes the next run fail for reasons that aren't bugs.
+
 ## What to test
 
 1. **Round trips.** Change something, then reload and check it everywhere it shows up:
