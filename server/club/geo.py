@@ -10,6 +10,7 @@ import hashlib
 import logging
 import math
 import re
+import time
 
 import requests
 from django.conf import settings
@@ -62,9 +63,11 @@ def lookup(a):
         # Unit parts and periods made 7 of 61 real addresses unfindable (2026-12-09). If the
         # structured search still misses, one line of text sometimes matches.
         street, state = street_for_lookup(a.get("line1")), a.get("state") or "AZ"
-        return (_nominatim({"street": street, "city": a.get("city", ""), "state": state,
-                            "postalcode": a.get("zip", "")})
-                or _nominatim({"q": f"{street}, {a.get('city', '')}, {state} {a.get('zip', '')}"}))
+        hit = _nominatim({"street": street, "city": a.get("city", ""), "state": state, "postalcode": a.get("zip", "")})
+        if hit:
+            return hit
+        time.sleep(1.1)  # Nominatim's usage policy: at most one request a second
+        return _nominatim({"q": f"{street}, {a.get('city', '')}, {state} {a.get('zip', '')}"})
     r = requests.get(CENSUS, timeout=6, params={
         "street": a.get("line1", ""), "city": a.get("city", ""), "state": a.get("state") or "AZ",
         "zip": a.get("zip", ""), "benchmark": "Public_AR_Current", "format": "json"})
