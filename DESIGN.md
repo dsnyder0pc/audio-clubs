@@ -73,3 +73,11 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Until the April 2027 cutover:** azavclub.com stays on GoDaddy, so the apps launch on a subdomain of azavclub.com with the same paths. At cutover the subdomain 301s path for path to azavclub.com. Installed apps are tied to their address, so members reinstall once then; passkeys carry over because the RP ID is already `azavclub.com`. Sign-in links in old emails stop working after the move, but they expire within 7 days anyway.
 - **Old links:** the placeholder page at `/` forwards app hashes (`#link:`, `#card`, `#join` and so on) and `?next=` to `/members/`, and Nginx sends `/c/TOKEN` card codes to `/members/#card`, so codes already printed or saved keep working.
 - **Where it applies:** `members/index.html` and `members/manifest.webmanifest` (scope `/members/`); `settings.MEMBERS_URL` and `MEMBERS_PATH` for every link and redirect the server makes; `deploy.sh`; `ops/templates/nginx-https.conf`; `MembersPathTests` in `server/club/tests.py`. Keep `/privacy.html` at the root: Google's OAuth consent screen has that address on file.
+
+## D6. Steering Committee members check themselves in
+
+- **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
+- **Decision:** anyone holding an SC role can check themselves in to a meeting with one tap, from the Door tab or from Settings. "We trust them." Checking in anyone else still needs a door role (greeter, officers).
+- **Why:** the greeter is busy checking everyone else in and is the person most likely to be missed, and welcome callers have no Door tab at all. Attendance reports should count the people running the meeting.
+- **Where it applies:** `checkin_me` in `server/club/sc_views.py` (`/api/sc/checkin-me`, any role in `SC_ROLES`, audited as `door-checkin-self`); `sc/me` and `sc/checkins` report the caller's own check-in time; `CheckMyselfInTests`.
+- **Related door rule:** when the camera restarts after a scan, the card just read is ignored for 5 seconds ("That card was just scanned. Show the next card."). After that, scanning it again shows when that person already checked in, which is fine.
