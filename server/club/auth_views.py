@@ -103,7 +103,7 @@ def person_json(p):
     return {
         "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.email, "phone": p.phone,
         "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
-        "sharing": p.sharing, "newsletter": p.newsletter, "auto_renew": p.auto_renew,
+        "sharing": p.sharing, "auto_renew": p.auto_renew,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
         "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
         "email_pending": pending_email(p),

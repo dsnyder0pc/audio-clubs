@@ -33,7 +33,6 @@ class Person(models.Model):
     interests = models.JSONField(default=list, blank=True)
     system_note = models.CharField(max_length=280, blank=True)
     sharing = models.JSONField(default=dict, blank=True)  # {email, phone, avail}: all off by default
-    newsletter = models.BooleanField(default=True)
     # Map point of the Arizona home, for drive times only (club/geo.py). Never sent to a browser.
     home_lat = models.FloatField(null=True, blank=True)
     home_lon = models.FloatField(null=True, blank=True)

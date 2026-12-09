@@ -1825,7 +1825,7 @@ body.signed-out .tabbar { display: none; }
 
     const field = (id, label, value, extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(value ?? '')}" ${extra}></div>`;
     const addrFields = (a, i) => `
-      <h3>${i ? 'Second address <span class="muted">(optional)</span>' : 'Mailing address'}</h3>
+      <h3>${i ? 'Second address <span class="muted">(optional)</span>' : 'Home address'}</h3>
       ${field(`e-a${i}-1`, 'Street address', a.line1, 'autocomplete="off"')}
       ${field(`e-a${i}-2`, 'Apt, suite or unit <span class="muted">(optional)</span>', a.line2)}
       ${field(`e-a${i}-c`, 'City', a.city)}

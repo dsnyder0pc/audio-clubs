@@ -355,8 +355,6 @@ def profile_save(request):
         setattr(p, k, v)
     p.system_note = str(data.get("system_note", p.system_note))[:280]
     p.sharing = _clean_sharing(data.get("sharing", p.sharing))
-    if "newsletter" in data:
-        p.newsletter = bool(data["newsletter"])
     try:
         p.save()
     except IntegrityError:

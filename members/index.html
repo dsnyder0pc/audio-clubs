@@ -821,8 +821,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </fieldset>
 
           <fieldset class="card stack">
-            <legend class="sr-only">Mailing addresses</legend>
-            <div class="section-title"><h3>Mailing address</h3><p class="muted">Where we'll send your member card and newsletter.</p></div>
+            <legend class="sr-only">Home address</legend>
+            <div class="section-title"><h3>Home address</h3><p class="muted">For the club's records, and to find members near you. Other members never see it.</p></div>
 
             <div class="addr-card">
               <span class="addr-tag"><svg aria-hidden="true"><use href="#i-home"/></svg><span data-primary-tag>Home in Arizona</span></span>
@@ -928,7 +928,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card stack">
             <div class="section-title"><h2>Until then</h2></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter starts arriving right away.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter comes to your email, starting with the next issue.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names after your welcome call. Every new member is welcomed the same way, and it protects you too.</p></div></div>
           </div>
 
@@ -1033,7 +1033,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <div class="stack-lg">
         <div class="stack">
           <h1 id="profile-title">Hello</h1>
-          <p style="color:var(--text-2)">Keep your details current so invitations and the newsletter reach you, wherever you're spending the season. Each change saves as soon as you make it.</p>
+          <p style="color:var(--text-2)">Keep your details current, especially your email, so the newsletter and club news reach you. Each change saves as soon as you make it.</p>
         </div>
 
         <div class="card walnut stack" id="p-status">
@@ -1811,7 +1811,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const renderAddresses = () => {
     if (profile.addresses[0]) profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
     const el = $('#address-card');
-    const parts = [`<div class="card-head"><h3>Mailing addresses</h3></div><div class="stack">`];
+    const parts = [`<div class="card-head"><h3>Addresses</h3></div><div class="stack">`];
     profile.addresses.forEach((a, i) => {
       if (!editing.addr[i]) {
         parts.push(`
@@ -1820,7 +1820,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <p class="addr-text">${addrText(a)}</p>
             ${ME && HOME_NOTE[ME.home] && i === azIndex() && !dirty ? `<div class="notice" data-home-note><svg aria-hidden="true"><use href="#i-info"/></svg><span>${HOME_NOTE[ME.home]}</span></div>` : ''}
             ${i === 1 && editing.confirmRemove ? `
-              <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this address? Mail will only go to your primary address.</span></div>
+              <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this second address? Your Arizona address stays.</span></div>
               <div class="btn-row">
                 <button class="btn btn-danger" type="button" data-act="remove-yes">Yes, remove it</button>
                 <button class="btn btn-secondary" type="button" data-act="remove-no">Keep it</button>
@@ -1848,7 +1848,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       }
     });
     if (!profile.addresses.length) {
-      parts.push(`<p class="muted">The club doesn't have a mailing address for you yet.</p><button class="btn btn-secondary" type="button" data-act="add-home"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add your mailing address</button>`);
+      parts.push(`<p class="muted">The club doesn't have your address yet.</p><button class="btn btn-secondary" type="button" data-act="add-home"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add your address</button>`);
     } else if (profile.addresses.length < 2) {
       parts.push(`<button class="btn btn-secondary" type="button" data-act="add-addr"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add a second / snowbird address</button>`);
     }
