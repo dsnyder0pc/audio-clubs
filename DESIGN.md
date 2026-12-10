@@ -145,6 +145,13 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - The club never stores card numbers, so it stays out of PCI compliance. PayPal's own card vault (PayPal keeps the card, the club keeps only a token) is the only way card payers could ever auto-renew; it's tabled, not planned.
 - **Renewal reminders** (from the SC proposal): emails 30 days before a member's date, 7 days before, and on the day, plus one 30 days after it passes. Each one takes the member to the Members app's Renew tab. Undecided: a last reminder at 60 days, when the grace period ends; whether each email carries a sign-in code; and what auto-renew members get instead (suggested: one notice before PayPal charges them; the Join page now promises one 2 weeks before).
 - **Why:** PayPal's yearly plans need a PayPal account, and a yearly reminder costs a card payer about a minute.
+- **PayPal's docs, checked 2026-12-09** (Subscriptions API v1, webhooks, JS SDK):
+  - Subscriptions work in the sandbox and live. A Business account must be "enabled to accept PayPal Subscriptions"; check the club's live account.
+  - A subscription can start on a chosen future date (`start_time`), and a setup fee is charged at sign-up, so "pay today, then yearly from your renewal date" fits.
+  - Card subscriptions without a PayPal account exist only through the API with the card number in the request (US and Australia, non-3DS cards, Advanced Checkout sign-up). That would put card numbers through our server, which this decision rules out, and the subscribe button in the docs offers PayPal only. So card payers keep email reminders.
+  - Webhooks to handle: `PAYMENT.SALE.COMPLETED` (a yearly payment), `BILLING.SUBSCRIPTION.PAYMENT.FAILED`, `.CANCELLED`, `.SUSPENDED`, `.ACTIVATED`, `.EXPIRED`. Verify each with PayPal's verify-signature API. PayPal retries a failed delivery for 3 days. The merchant cancels with `POST /v1/billing/subscriptions/{id}/cancel`.
+  - Our page loads PayPal's v5 script with `intent=capture`; subscriptions need `intent=subscription&vault=true`, so the subscribe button needs its own script load (or the v6 SDK). Confirm in the sandbox.
+- **Target (owner, 2026-12-09):** auto-renew working before the end of December.
 
 ## D12. Catch typos in home addresses (partly superseded by D13)
 
