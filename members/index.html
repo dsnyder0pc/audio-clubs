@@ -721,6 +721,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <p class="eyebrow">Arizona Audio/Video Club</p>
             <h1 id="join-title">Pull up a chair. The music's better with company.</h1>
             <p style="color:var(--text-2)">We're a friendly group of Valley music lovers, tinkerers and home-theater fans who meet every month to listen, compare and learn from each other. No sales pitch, no gear snobbery.</p>
+            <!-- For someone who has already decided, say after a meeting (ux-review 2026-12-09). -->
+            <button class="btn btn-secondary" type="button" data-next>Ready to join? Start here <svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
           </div>
 
           <figure class="photo">
@@ -975,28 +977,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <p class="eyebrow">Your membership</p>
           <h2 style="margin:6px 0 10px" data-me-fullname></h2>
           <div class="row"><span class="k">Status</span><span class="v" data-status-badge></span></div>
-          <div class="row"><span class="k">Renewal date</span><span class="v num" data-status-date>January 15, 2027</span><span class="muted num" data-status-when>43 days from today</span></div>
+          <div class="row"><span class="k" data-status-date-label>Renewal date</span><span class="v num" data-status-date>January 15, 2027</span><span class="muted num" data-status-when>43 days from today</span></div>
           <div class="row"><span class="k" data-since-label>Member since</span><span class="v num" data-me-since></span></div>
         </div>
 
         <div class="notice" data-status-note hidden></div>
-
-        <div class="stack-lg" id="renew-pitch">
-        <figure class="photo">
-          <div class="frame"><img alt="Close-up of a large wood-veneer center channel speaker with two big woofers, a midrange driver and a ribbon tweeter" src="../assets/home-theater-center.jpg" style="object-position: 50% 50%" loading="lazy"></div>
-          <figcaption>The center speaker in a member's home theater.</figcaption>
-        </figure>
-
-        <div class="card">
-          <div class="card-head"><h3>Another year of good listening</h3></div>
-          <div class="stack">
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Free monthly gatherings</b><p>12 meetings a year, plus shootouts and room tours.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>Local peer connections</b><p data-renew-peers>Members across the Valley to listen, compare and learn with.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-knob"/></svg></div><div><b>Expert help</b><p>Acoustics, DSP, analog, streaming, DIY and home cinema.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p data-renew-share>Whatever you're into, your know-how helps newer members.</p></div></div>
-          </div>
-        </div>
-        </div>
 
         <div class="notice on" id="renew-done" hidden></div>
 
@@ -1021,6 +1006,24 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </button>
           <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal.</p>
           <p class="secure-note" data-ask-club></p>
+        </div>
+        </div>
+
+        <!-- Below the payment: people renewing already know the club (ux-review 2026-12-09). -->
+        <div class="stack-lg" id="renew-pitch">
+        <figure class="photo">
+          <div class="frame"><img alt="Close-up of a large wood-veneer center channel speaker with two big woofers, a midrange driver and a ribbon tweeter" src="../assets/home-theater-center.jpg" style="object-position: 50% 50%" loading="lazy"></div>
+          <figcaption>The center speaker in a member's home theater.</figcaption>
+        </figure>
+
+        <div class="card">
+          <div class="card-head"><h3>Another year of good listening</h3></div>
+          <div class="stack">
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Free monthly gatherings</b><p>12 meetings a year, plus shootouts and room tours.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>Local peer connections</b><p data-renew-peers>Members across the Valley to listen, compare and learn with.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-knob"/></svg></div><div><b>Expert help</b><p>Acoustics, DSP, analog, streaming, DIY and home cinema.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-share"/></svg></div><div><b>Share your expertise</b><p data-renew-share>Whatever you're into, your know-how helps newer members.</p></div></div>
+          </div>
         </div>
         </div>
       </div>
@@ -1206,7 +1209,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="stack-lg" id="mf-finder">
         <p style="color:var(--text-2)">Members within about 30 minutes of your Arizona home. Drive times are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
 
-        <div class="card stack">
+        <!-- The list comes first; the interest filter opens on request (ux-review 2026-12-09). -->
+        <p class="muted" id="mf-count" aria-live="polite"></p>
+        <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Narrow by interest</button>
+        <div class="card stack" id="mf-filter" hidden>
           <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">Tap interests to narrow the list, or none to see everyone nearby.</p></div>
           <div class="pills" data-pills="finder"></div>
           <p class="pill-count" data-pill-count="finder" hidden></p>
@@ -1216,7 +1222,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
         </div>
 
-        <p class="muted" id="mf-count" aria-live="polite"></p>
         <ul class="finder-list" id="mf-list"></ul>
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Other members see you here too. <a href="#profile" data-goto-share>See what they can see about you</a>.</span></div>
@@ -1243,6 +1248,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div data-status-badge></div>
           <p class="muted num" data-me-sinceline></p>
         </div>
+        <button class="btn btn-primary" type="button" data-goto="renew" id="card-renew" hidden>Renew now</button>
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span><span id="wake-note"></span>If the scanner has trouble, turn your screen brightness up, or just tell the greeter your name. The code only checks you in. It doesn't hold your address or any other details.</span></div>
 
@@ -1408,7 +1414,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#toast').hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $('#toast').hidden = true, 2800);
+    toastAt = Date.now();
   };
+  let toastAt = 0;
 
   /* ---------- Tabs ---------- */
   const views = ['join', 'renew', 'members', 'card', 'profile', 'link', 'passkey', 'signin'];
@@ -1436,7 +1444,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab, true)));
   $$('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto, true)));
-  window.addEventListener('hashchange', () => route());
+  // A message belongs to the screen it was shown on: moving on clears it, unless the move just made it.
+  window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 400) $('#toast').hidden = true; route(); });
 
   /* ---------- Switches ---------- */
   const setSwitch = (sw, on) => {
@@ -1661,7 +1670,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const graceEnd = addDays(end, GRACE_DAYS);
     const [badgeKind, badgeText] = membership.renewed ? ['ok', `Current through ${fmtShort(end)}`] : {
       current: ['ok', `Current through ${fmtShort(end)}`],
-      soon: ['wait', `Renews in ${plural(d, 'day')}`],
+      soon: ['wait', membership.auto ? `Renews in ${plural(d, 'day')}` : `Renewal due in ${plural(d, 'day')}`],  // "Renews" only when it happens by itself
       grace: ['due', `Renewal ${plural(-d, 'day')} overdue`],
       lapsed: ['due', `Lapsed since ${fmtShort(end)}`]
     }[s];
@@ -1669,6 +1678,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
     // Renew tab
     $('[data-status-date]').textContent = fmtLong(end);
+    $('[data-status-date-label]').textContent = s === 'lapsed' ? 'Ended' : s === 'grace' ? 'Was due' : 'Renewal date';
+    $('#card-renew').hidden = membership.renewed || !['soon', 'grace', 'lapsed'].includes(s);
+    $('#card-renew').textContent = s === 'lapsed' ? 'Renew my membership' : 'Renew now';
     $('[data-status-when]').textContent = d > 0 ? `${plural(d, 'day')} from today` : d === 0 ? 'Today' : `${plural(-d, 'day')} ago`;
     const note = $('[data-status-note]');
     const noteText = {
@@ -1709,14 +1721,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-status-when]').textContent = '';
     $('[data-status-note]').hidden = true;
     $('#renew-pay').hidden = true;
+    $('#renew-pitch').hidden = true;
     $('#renew-done').hidden = false;
+    $('#card-renew').hidden = true;
+    $('[data-status-date-label]').textContent = 'Renewal date';
     $('#renew-done').innerHTML = `<svg aria-hidden="true"><use href="#i-info"/></svg><span>${esc(line)}</span>`;
     $('[data-status-line]').textContent = line;
     $('[data-status-cta]').hidden = true;
   };
   const renderSpecialStatus = () => {
     const k = membership.kind;
-    $('#renew-pitch').hidden = k !== 'none';  // lifetime members and those awaiting their call have nothing to renew
+    $('#renew-pitch').hidden = k !== 'none';
+    $('#card-renew').hidden = true;
+    $('[data-status-date-label]').textContent = 'Renewal date';  // lifetime members and those awaiting their call have nothing to renew
     const [badgeKind, badgeText, line] = {
       lifetime: ['ok', 'Lifetime member', 'You\'re a lifetime member. There are no dues to pay, ever.'],
       candidate: ['wait', 'Welcome call coming', 'Your dues are paid. A member of the Steering Committee will call you soon, and your 12 months start that day.'],
@@ -1982,6 +1999,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const shown = matches.filter(m => !isOn('#mf-az') || !m.away);
     const away = matches.length - shown.length;
     const highlight = want.size ? want : pillSel.profile;
+    filterLabel();
     $('#mf-list').innerHTML = shown.map(m => `<li class="card">${finderCard(m, highlight)}</li>`).join('');
     $('#mf-count').textContent = !$('#mf-missing').hidden ? ''
       : !NEARBY_MEMBERS.length ? 'No other members live within about 30 minutes of you yet.'
@@ -1989,6 +2007,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       : `${plural(shown.length, 'member')} nearby.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
   };
   pillHooks.finder = renderFinder;
+  const filterLabel = () => {
+    const n = pillSel.finder.size, open = $('#mf-filter-btn').getAttribute('aria-expanded') === 'true';
+    $('#mf-filter-btn').textContent = open ? 'Close the interest list' : n ? `Narrow by interest (${n} picked)` : 'Narrow by interest';
+  };
+  $('#mf-filter-btn').addEventListener('click', () => {
+    const open = $('#mf-filter-btn').getAttribute('aria-expanded') !== 'true';
+    $('#mf-filter-btn').setAttribute('aria-expanded', String(open));
+    $('#mf-filter').hidden = !open;
+    filterLabel();
+  });
   // "A member in Peoria enjoys ...": cities and interests only, from /api/nearby (DESIGN.md D13).
   const renderNearby = async where => {
     let r;
@@ -2025,6 +2053,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       }
       NEARBY_MEMBERS = r.members || [];
       showMissing(r.missing);
+      // No map point yet: no list, so no filter or "others see you" either, only the message above.
+      $('#mf-finder').hidden = !!r.missing;
       return renderFinder();
     }
     let r = {};
@@ -2225,6 +2255,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     membership.kind = m.status;
     membership.end = m.term_end ? isoDate(m.term_end) : null;
     membership.calendar = !!m.calendar_term;
+    membership.auto = !!p.auto_renew;
     membership.renewed = false;
     profile.contact = { name: p.name, nickname: p.nickname, email: p.email, phone: p.phone };
     profile.addresses = (p.addresses || []).map((a, i) => ({ ...a, icon: i ? 'i-pine' : 'i-home', tag: i ? seasonTag(a.season) : 'Home in Arizona' }));
@@ -2250,7 +2281,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     CARD_CODE = p.card_url;
     const sc = (p.roles || []).length > 0;
     $('#poc-card').hidden = !SITE.poc;
-    $('#poc-note').textContent = 'Test data only. Names here are made up. ' + (SITE.paypal === 'sandbox'
+    $('#poc-note').textContent = (SITE.real_members
+      ? "This is the club's test site. The members are real, and the club emails only its testers. "
+      : 'Test data only. Names here are made up. ') + (SITE.paypal === 'sandbox'
       ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4005 5192 0000 0004, or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#poc-sc').hidden = !sc;
