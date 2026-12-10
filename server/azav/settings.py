@@ -144,6 +144,7 @@ GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")
 PAYPAL_MODE = env("PAYPAL_MODE", "pretend")
 PAYPAL_CLIENT_ID = env("PAYPAL_CLIENT_ID", "")
 PAYPAL_SECRET = env("PAYPAL_SECRET", "")
+PAYPAL_PLAN_ID = env("PAYPAL_PLAN_ID", "")  # the yearly auto-renew plan, from manage.py paypal_plan (DESIGN.md D11)
 
 # Proof-of-concept extras (sample data, test outbox, rule switches) are on
 # only where this is set. Never on in production.

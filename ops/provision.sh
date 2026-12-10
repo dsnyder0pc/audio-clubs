@@ -165,6 +165,7 @@ RP_ID=$DOMAIN
 MAIL_BACKEND=outbox
 MAIL_FROM="AZAVClub <noreply@$DOMAIN>"
 PAYPAL_MODE=pretend
+# PAYPAL_PLAN_ID=   (from manage.py paypal_plan, once PAYPAL_MODE is sandbox or live)
 DUES=35.00
 # Where members write with questions (Renew links to it). Defaults to MAIL_FROM unless that's no-reply.
 # CLUB_EMAIL=
