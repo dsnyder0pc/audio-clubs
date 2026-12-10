@@ -143,3 +143,47 @@ def check_capture(capture_id):
 def _usd(cap):
     amount = cap.get("amount") or {}
     return amount.get("value") if amount.get("currency_code") == "USD" else None
+
+
+# ---------- Subscriptions: auto-renew for members who pay with a PayPal account (DESIGN.md D11) ----------
+
+def _call(method, path, json=None, request_id=None):
+    pace("paypal", 0.5)
+    headers = {"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json"}
+    if request_id:
+        headers["PayPal-Request-Id"] = request_id
+    r = requests.request(method, f"{_base()}{path}", json=json, headers=headers, timeout=20)
+    if r.status_code >= 300:
+        raise PayPalError(f"PayPal {method} {path.split('?')[0]} failed ({r.status_code}): {r.text[:300]}")
+    return r.json() if r.content else {}
+
+
+PRODUCT_ID = "AZAVCLUB-MEMBERSHIP"
+
+
+def ensure_plan(amount):
+    """The club's yearly membership plan at this amount: found if it exists, else created.
+    Returns the plan id. Safe to run again; a new amount makes a new plan."""
+    try:
+        _call("GET", f"/v1/catalogs/products/{PRODUCT_ID}")
+    except PayPalError as e:
+        if "(404)" not in str(e):
+            raise
+        _call("POST", "/v1/catalogs/products", request_id=f"product-{PRODUCT_ID}",
+              json={"id": PRODUCT_ID, "name": "AZAVClub membership", "type": "SERVICE", "category": "MEMBERSHIP_CLUBS_AND_ORGANIZATIONS",
+                    "description": "Yearly membership in the Arizona Audio/Video Club"})
+    value = f"{amount:.2f}"
+    plans = _call("GET", f"/v1/billing/plans?product_id={PRODUCT_ID}&page_size=20").get("plans", [])
+    for p in plans:
+        if p.get("status") == "ACTIVE" and p.get("name") == f"Yearly membership, ${value}":
+            return p["id"]
+    plan = _call("POST", "/v1/billing/plans", request_id=f"plan-{PRODUCT_ID}-{value}", json={
+        "product_id": PRODUCT_ID, "name": f"Yearly membership, ${value}", "status": "ACTIVE",
+        "description": "Renews automatically each year on the member's renewal date.",
+        "billing_cycles": [{"frequency": {"interval_unit": "YEAR", "interval_count": 1}, "tenure_type": "REGULAR",
+                            "sequence": 1, "total_cycles": 0,
+                            "pricing_scheme": {"fixed_price": {"value": value, "currency_code": "USD"}}}],
+        # One failed charge suspends it; the member gets the usual renewal reminders instead.
+        "payment_preferences": {"auto_bill_outstanding": False, "payment_failure_threshold": 1},
+    })
+    return plan["id"]
