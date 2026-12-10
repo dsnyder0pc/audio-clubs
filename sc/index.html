@@ -1488,7 +1488,8 @@ body.signed-out .tabbar { display: none; }
     if (r.kind === 'member') {
       const p = r.data.person, v = r.data.verdict;
       tone = v.tone; top = badge(p.membership); name = p.name;
-      [verdict, line] = verdictText(p.membership, v);
+      if (v.pending) top = '<span class="badge wait"><span class="led"></span>Payment on its way</span>';
+      [verdict, line] = v.pending ? ['Welcome in', `Their payment by bank through PayPal is still clearing, so there's nothing to collect. It finishes by itself.`] : verdictText(p.membership, v);
       if (r.data.checked_in_at) note = r.data.already ? `Already checked in at ${r.data.checked_in_at}.` : `Checked in at ${r.data.checked_in_at}.`;
       renewFirst = v.renew === 'primary';
       const payable = !['lifetime', 'candidate'].includes(p.membership.status);
@@ -1731,7 +1732,7 @@ body.signed-out .tabbar { display: none; }
     const no = $('#check-no').value.trim();
     if (how === 'check' && !no) { $('#check-no').setAttribute('aria-invalid', 'true'); $('#check-no').focus(); return; }
     $('#check-no').removeAttribute('aria-invalid');
-    const data = { method: how, check_number: no };
+    const data = { method: how, check_number: no, ...(pay.again ? { again: true } : {}) };
     if (pay.join) data.join = { name: $('#pj-name').value, email: $('#pj-email').value };
     else data.person_id = pay.person.id;
     const b = $('#pay-ok'); b.disabled = true;
@@ -1743,6 +1744,10 @@ body.signed-out .tabbar { display: none; }
       if (then) then(r);
       render();
     } catch (e) {
+      // Already paid today: say so, and record a second year only if they really mean it.
+      if (e.data && e.data.again && await ask('Already recorded today', e.message, 'Record another year')) {
+        pay.again = true; setTimeout(() => $('#pay-ok').click()); return;  // after finally re-enables the button
+      }
       $('#pay-err').textContent = e.message; $('#pay-err').hidden = false;
     } finally { b.disabled = false; }
   });
@@ -1824,9 +1829,10 @@ body.signed-out .tabbar { display: none; }
 
     const view = () => {
       // The badge above says the status; this row gives the date it turns on (ux-review 2026-12-09).
-      const when = { current: ['Member through', fmtLong(m.term_end)], soon: ['Renewal date', fmtLong(m.term_end)],
-        grace: ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: ['Ended', fmtLong(m.term_end)],
-        candidate: ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: ['Dues', 'None paid yet'] }[m.status];
+      // Built only for this member's status: most dates are empty for new and lifetime members.
+      const when = ({ current: () => ['Member through', fmtLong(m.term_end)], soon: () => ['Renewal date', fmtLong(m.term_end)],
+        grace: () => ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: () => ['Ended', fmtLong(m.term_end)],
+        candidate: () => ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
       const rows = [...(when ? [[when[0], esc(when[1])]] : []), ['Member since', esc(p.since || 'New')]];
       rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
       if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
@@ -1885,7 +1891,7 @@ body.signed-out .tabbar { display: none; }
         ${addrFields(a[1] || {}, 1)}
         <h3>Membership</h3>
         ${field('e-since', 'Member since (year)', ed.since, 'inputmode="numeric" maxlength="4"')}
-        ${field('e-through', 'Member through', ed.term_end, 'type="date"')}
+        ${ed.awaiting_welcome ? '<p class="muted">Their 12 months start at the welcome call, from the Welcome tab.</p>' : field('e-through', 'Member through', ed.term_end, 'type="date"')}
         <div class="toggle-row">
           <div class="txt"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
           <button class="switch" type="button" role="switch" aria-checked="${ed.lifetime}" id="e-life" aria-label="Lifetime member"><span class="state on">ON</span><span class="state off">OFF</span></button>
@@ -1898,7 +1904,7 @@ body.signed-out .tabbar { display: none; }
     const collect = () => ({
       name: v('e-name'), nickname: v('e-nick'), email: v('e-email'), phone: v('e-phone'),
       addresses: [0, 1].map(i => ({ line1: v(`e-a${i}-1`), line2: v(`e-a${i}-2`), city: v(`e-a${i}-c`), state: v(`e-a${i}-s`), zip: v(`e-a${i}-z`), season: ((ed.addresses || [])[i] || {}).season || '' })),
-      since: v('e-since'), term_end: v('e-through'), lifetime: $('#e-life').getAttribute('aria-checked') === 'true',
+      since: v('e-since'), ...($('#e-through') ? { term_end: v('e-through') } : {}), lifetime: $('#e-life').getAttribute('aria-checked') === 'true',
     });
 
     const top = () => { const s = $('#member-body').closest('.sheet'); if (s) s.scrollTop = 0; };

@@ -52,9 +52,25 @@ def _my_checkin(p):
 
 # ---------- Door ----------
 
+def _bank_pending(p=None, email=None):
+    """A bank payment PayPal is still holding for this member (or this joiner's email), or None."""
+    qs = Checkout.waiting()
+    c = (qs.filter(person=p) if p else qs.filter(purpose="join", join_data__email=email)).order_by("pending_since").first()
+    return c
+
+
+def _pending_text(name, c):
+    d = timezone.localtime(c.pending_since).date()
+    return (f"PayPal is still processing a bank payment from {name}, made {d:%B} {d.day}. It finishes by itself "
+            "in a few business days, so please don't take another payment. Let them in.")
+
+
 def _checkin_json(p, request):
     today = rules.today()
     v = rules.door_verdict(p)
+    if _bank_pending(p) and not p.lifetime:
+        # They've paid; the bank just hasn't cleared. In, with nothing to collect (qa-test 2026-12-09).
+        v = {"tone": "ok", "enter": True, "renew": None, "pending": True}
     existing = CheckIn.objects.filter(day=today, person=p).first()
     if v["enter"] and not existing:
         c = CheckIn.objects.create(person=p, kind="member", by=request.person)
@@ -166,10 +182,28 @@ def payment(request):
         return err("Please enter the check number.", field="check_number")
     if not (can(request.person, "payments") or can(request.person, "door")):
         return err("Your role doesn't include this.", 403)
+    # Never a second payment by mistake: a bank payment still clearing, or the same renewal
+    # recorded twice (two people at the door, or a retry on bad Wi-Fi). qa-test 2026-12-09.
+    if data.get("join"):
+        c = _bank_pending(email=norm_email(data["join"].get("email")) if isinstance(data["join"], dict) else "")
+        if c:
+            return err(_pending_text(c.join_data["name"], c), 409)
+    else:
+        who = Person.objects.filter(pk=as_id(data.get("person_id"))).first()
+        c = who and _bank_pending(who)
+        if c:
+            return err(_pending_text(who.name, c), 409)
+        start = timezone.make_aware(datetime.combine(rules.today(), time.min))
+        done = who and who.payments.filter(paid_at__gte=start).select_related("recorded_by").order_by("-paid_at").first()
+        if done and data.get("again") is not True:
+            how = "PayPal" if done.method not in ("cash", "check") else done.get_method_display().lower()
+            by = f", by {done.recorded_by.name}" if done.recorded_by else ""
+            return err(f"{who.name}'s dues were already recorded today: ${done.amount} {how}{by} at {clock(done.paid_at)}. "
+                       "Recording another payment adds a second year.", 409, again=True)
     now = timezone.now()
     with transaction.atomic():
         if data.get("join"):
-            j = data["join"]
+            j = data["join"] if isinstance(data["join"], dict) else {}
             name = re.sub(r"\s+", " ", str(j.get("name", "")).strip())[:120]
             email = norm_email(j.get("email"))
             if len(name.split()) < 2:
@@ -438,6 +472,8 @@ def person_edit(request, pk):
                 return err("Please pick a date for Member through.")
             if not date(2000, 1, 1) <= changes["term_end"] <= rules.today().replace(year=rules.today().year + 5):
                 return err("Member through should be within the next five years.")
+    if p.awaiting_welcome and changes.get("term_end", p.term_end) != p.term_end:
+        return err("Their 12 months start at the welcome call. Approve them on the Welcome tab instead.")
     if "lifetime" in data:
         if not isinstance(data.get("lifetime"), bool):
             return err("Lifetime should be on or off.")

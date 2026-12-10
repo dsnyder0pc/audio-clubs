@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from club import mail, rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn
+from club.models import AuditEntry, CheckIn, Checkout, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn
 
 
 def last_mail():
@@ -1690,3 +1690,64 @@ class OwnWelcomeCallTests(Base):
         self.assertEqual(me.calls.count(), calls)
         other = Person.objects.filter(awaiting_welcome=True).exclude(pk=me.pk).first()
         self.assertEqual(self.post("/api/sc/approve", {"person_id": other.pk}).status_code, 200)
+
+
+class DoorPaymentGuardTests(Base):
+    """The door never takes a second payment by mistake (qa-test 2026-12-09)."""
+
+    def setUp(self):
+        super().setUp()
+        self.greeter = Person.objects.get(email="gary.morales@example.com")
+        Role.objects.create(person=self.greeter, role="greeter")
+        self.sign_in_as(self.greeter)
+
+    def test_the_same_renewal_twice_in_a_day_asks_first(self):
+        before = self.bob.term_end
+        self.assertEqual(self.post("/api/sc/payment", {"method": "cash", "person_id": self.bob.pk}).status_code, 200)
+        r = self.post("/api/sc/payment", {"method": "check", "check_number": "12", "person_id": self.bob.pk})
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(r.json()["again"])
+        self.assertIn("already recorded today", r.json()["error"])
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.term_end, before.replace(year=before.year + 1))
+        # Paying for a second year on purpose still works.
+        r = self.post("/api/sc/payment", {"method": "check", "check_number": "12", "person_id": self.bob.pk, "again": True})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.bob.payments.count(), 2)
+
+    def test_a_bank_payment_still_clearing_lets_them_in_and_takes_no_cash(self):
+        frank = Person.objects.get(email="frank.delgado@example.com")
+        Checkout.objects.create(purpose="renew", person=frank, amount=rules.dues(), pending_since=timezone.now())
+        r = self.post("/api/sc/checkin", {"person_id": frank.pk}).json()
+        self.assertTrue(r["verdict"]["enter"])
+        self.assertTrue(r["verdict"]["pending"])
+        self.assertIsNone(r["verdict"]["renew"])
+        self.assertTrue(r["checked_in_at"])
+        r = self.post("/api/sc/payment", {"method": "cash", "person_id": frank.pk})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("still processing", r.json()["error"])
+        self.assertFalse(frank.payments.exists())
+
+    def test_a_bank_join_still_clearing_is_not_joined_again_by_cash(self):
+        Checkout.objects.create(purpose="join", amount=rules.dues(), pending_since=timezone.now(),
+                                join_data={"name": "Nina Park", "email": "nina.park@example.com", "nickname": "",
+                                           "phone": "", "addresses": [], "interests": []})
+        r = self.post("/api/sc/payment", {"method": "cash", "join": {"name": "Nina Park", "email": "Nina.Park@example.com"}})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("still processing", r.json()["error"])
+        self.assertFalse(Person.objects.filter(email="nina.park@example.com").exists())
+
+
+class CandidateTermEditTests(Base):
+    def test_an_officer_cannot_set_member_through_before_the_welcome_call(self):
+        officer = Person.objects.get(email="sandra.liu@example.com")
+        Role.objects.create(person=officer, role="secretary")
+        tom = Person.objects.get(email="tom.reyes@example.com")
+        self.sign_in_as(officer)
+        r = self.post(f"/api/sc/person/{tom.pk}/edit", {"term_end": "2027-06-01"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("welcome call", r.json()["error"])
+        tom.refresh_from_db()
+        self.assertIsNone(tom.term_end)
+        # The edit form sends an empty Member through for them; that's no change, and other fields still save.
+        self.assertEqual(self.post(f"/api/sc/person/{tom.pk}/edit", {"term_end": "", "phone": "(480) 555-0000"}).status_code, 200)
