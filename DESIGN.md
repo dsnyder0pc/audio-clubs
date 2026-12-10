@@ -77,7 +77,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 ## D6. Steering Committee members check themselves in
 
 - **Status:** decided (dsnyder, 2026-12-08) and implemented in the proof of concept.
-- **Decision:** anyone holding an SC role can check themselves in to a meeting with one tap, from the Door tab or from Settings. "We trust them." Since D7, every SC role can also check others in, so this matters most for anyone whose role is outside the SC.
+- **Decision:** anyone holding an SC role can check themselves in to a meeting with one tap, from a full-size **Check myself in** button at the top of the Door tab, which gives way to "You checked in at 6:52 PM" (Settings no longer repeats it, ux-review 2026-12-09). "We trust them." Since D7, every SC role can also check others in, so this matters most for anyone whose role is outside the SC.
 - **Why:** the greeter is busy checking everyone else in and is the person most likely to be missed, and welcome callers have no Door tab at all. Attendance reports should count the people running the meeting.
 - **Where it applies:** `checkin_me` in `server/club/sc_views.py` (`/api/sc/checkin-me`, any role in `SC_ROLES`, audited as `door-checkin-self`); `sc/me` and `sc/checkins` report the caller's own check-in time; `CheckMyselfInTests`.
 - **Related door rule:** when the camera restarts after a scan, the card just read is ignored for 5 seconds ("That card was just scanned. Show the next card."). After that, scanning it again shows when that person already checked in, which is fine.
@@ -103,6 +103,8 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - The member sees "Your payment is on its way" and gets an email saying so. Joining or renewing again is refused with the same explanation, so nobody pays twice by accident.
   - `check_pending_payments` runs four times a day in Arizona daytime. When a payment clears it finishes the join or renewal, dated the day the member paid, and sends the usual welcome email or receipt. If the bank refuses it, the member gets an email saying nothing was charged, with a "Try again" button.
   - The SC Payments tab lists payments still waiting at PayPal.
+  - **The door knows (qa-test 2026-12-09).** A member whose bank payment is still clearing is let in at the door as "Payment on its way", with nothing to collect, and the SC app refuses cash or a check for them, or a cash join with the same email as a joiner's pending payment. Before this, the door said "Renew to come in" and the greeter could take cash, so the member paid twice.
+  - **The same dues twice in a day asks first.** Recording a second cash or check payment for a member on the same day (two people at the door, or a retry on bad Wi-Fi) shows who recorded the first and when, and records another year only on "Record another year" (`DoorPaymentGuardTests`).
   - If the member paid again some other way meanwhile (cash at the door, say), the late payment counts as one more year on their record. It never re-runs joining, which would undo a welcome-call approval.
 - **Planned:** a refund for that second payment, for a member who didn't want the extra year. Only the Treasurer would start it (one officer with the duty, so there is no confusion), from the SC Payments tab (PayPal's refund API for PayPal payments, cash or check back by hand), take the year off and log it. The extra year is the default until then. One case gets no extra year today: a candidate still waiting for the welcome call, whose year hasn't started (`rules.apply_renewal` changes nothing for them). That payment is recorded but grants nothing, so it needs the refund, or a second year added at approval.
 - **Why:** telling someone "Nothing was charged, please try again" while PayPal holds their money invites a second payment, and nothing would ever have finished the first.
@@ -110,7 +112,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D9. App health: real user monitoring, built in (planned)
 
-- **Status:** proposed to John, not built. To work on the week of 2026-12-07.
+- **Status:** proposed to John, not built or started as of 2026-12-09.
 - **Idea:** see where members get stuck or the apps fail, without a third-party service such as Sentry. The apps send small reports to a beacon endpoint, kept in one table.
   - **Errors:** script errors and failed API calls, with the screen and the browser.
   - **Funnels:** how far people get through joining, renewing, signing in and the door, and where they stop.
@@ -144,10 +146,10 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Renewal reminders** (from the SC proposal): emails 30 days before a member's date, 7 days before, and on the day, plus one 30 days after it passes. Each one takes the member to the Members app's Renew tab. Undecided: a last reminder at 60 days, when the grace period ends; whether each email carries a sign-in code; and what auto-renew members get instead (suggested: one notice before PayPal charges them; the Join page now promises one 2 weeks before).
 - **Why:** PayPal's yearly plans need a PayPal account, and a yearly reminder costs a card payer about a minute.
 
-## D12. Catch typos in mailing addresses (planned, free if possible)
+## D12. Catch typos in home addresses (partly superseded by D13)
 
-- **Status:** idea (dsnyder, 2026-12-08). Not built.
-- **Idea:** when a member types a mailing address on Join or My Profile, check it and offer a correction ("Did you mean 8742 W Calle Lejos, Peoria AZ 85383?"), never silently change it. The member's own text wins if they say so.
+- **Status:** idea (dsnyder, 2026-12-08). Revised 2026-12-09: the club sends nothing by postal mail, so an address is for the club's records and drive times only. The lookup half of this is built as part of D13 (Nominatim, with unit numbers stripped and a second, free-form try; an address the map can't place is kept and flagged for an officer). The Census geocoder refused requests from the test server. Offering a corrected spelling is not built.
+- **Idea:** when a member types a home address on Join or My Profile, check it and offer a correction ("Did you mean 8742 W Calle Lejos, Peoria AZ 85383?"), never silently change it. The member's own text wins if they say so.
 - **Free options to check:** the USPS's address API (free with a USPS developer account; check its limits and terms) and the US Census Bureau's geocoder (free, no account; matches an address to a known street and returns coordinates). The Census one could also give the coordinates the nearby-member finder needs for drive times (A7), so one lookup would serve both.
 - **Rules:** an address goes only to that service, over HTTPS, and nothing is kept there. Note it on the privacy page. A lookup that fails or is slow never blocks joining.
 
@@ -170,11 +172,12 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **How drive times work:**
   1. When a member saves an Arizona address (joining, on My Profile, or an officer's edit), the server sends that address, and nothing else (no name, email or member number), to OpenStreetMap's free Nominatim service, which returns map coordinates. Only a match to the house or its street counts; a match only to the ZIP code or town is treated as "not found". The member is told on My Profile, on the address itself and when saving, and at the top of the Members tab with a link back to the address (`geo.home_status`, `home` in `/api/me`). A lookup that times out is "unchecked", not "not found", and `geocode_members` tries again. Before the lookup, unit parts ("Apt 2", "Unit 14B") and periods are left out of the street, and if the structured search misses, the address is tried as one line of text; that took John's sheet from 44 to 53 of 61 Arizona addresses (2026-12-09).
   2. **An address the map can't place is always kept (owner, 2026-12-09).** The member is told politely that it's saved and a club officer will put it on the map soon. Officers see "Addresses to put on the map" at the top of the SC Members tab, collapsed to one line: they correct a typo with Edit, tap "Look it up again", or paste a map point copied from Google Maps (`sc/map-checks`, `sc/person/<id>/map-point`). A point placed by hand (`home_manual`) must be in Arizona, is never replaced by a later lookup, and is dropped when the member's address changes. Each placement is in the audit log. The US Census Bureau's geocoder was the first choice, but it refuses DigitalOcean servers. ZIP code centers were tried and rejected: the middle of 85383 is 18 minutes' drive from a real house in it.
-  2. The coordinates are stored on the member's record next to the address, with the same protection (database, encrypted backups). They are never sent to a browser or to anyone else.
-  3. Drive times are worked out on our own server by OSRM, a free routing engine, with the Arizona road map from OpenStreetMap (`ops/build-map.sh`, `ops/templates/osrm.service`). No outside service learns which members live near each other, or who looked.
-  4. Only rounded drive times ("Under 25 minutes away") and unnamed counts leave the server. Counts of 1 or 2, including the total within 30 minutes, show as "1 or 2 members", so a count can never single out one member (2026-12-09: an exact "1 member lives near you" beside "a few share Home Cinema" did). The rounding happens on the server, never in the page, so exact times can't be used to work out where someone lives. Blurring each home's map point was considered and dropped (dsnyder, 2026-12-08): server-side rounding does the job without the extra code.
-  5. If the routing engine is down, straight-line estimates stand in so the screens still work.
+  3. The coordinates are stored on the member's record next to the address, with the same protection (database, encrypted backups). They are never sent to a browser or to anyone else.
+  4. Drive times are worked out on our own server by OSRM, a free routing engine, with the Arizona road map from OpenStreetMap (`ops/build-map.sh`, `ops/templates/osrm.service`). No outside service learns which members live near each other, or who looked.
+  5. Only rounded drive times ("Under 25 minutes away") and unnamed counts leave the server. Counts of 1 or 2, including the total within 30 minutes, show as "1 or 2 members", so a count can never single out one member (2026-12-09: an exact "1 member lives near you" beside "a few share Home Cinema" did). The rounding happens on the server, never in the page, so exact times can't be used to work out where someone lives. Blurring each home's map point was considered and dropped (dsnyder, 2026-12-08): server-side rounding does the job without the extra code.
+  6. If the routing engine is down, straight-line estimates stand in so the screens still work.
 - **What an outside service sees:** Nominatim sees one address per lookup, from our server, with no name attached; a lookup happens only when an address is new or changed. Its usage policy limits us to one lookup a second. Every call to an outside service goes through `util.pace`, which spaces calls across all of the site's processes (Nominatim and Census 1.1 s and 1 s, Gmail and PayPal 0.5 s), so a bulk run can't get us banned; `PaceTests` checks each outside call is paced. Google's Geocoding API was considered again on 2026-12-09 and not used: its terms limit keeping its coordinates and using them with non-Google maps, and our drive times run on OpenStreetMap roads. The Census Bureau finds 58 of 61 but still rejects our server. Officers placing the rest by hand is simpler.
+- **The Members tab (ux-review 2026-12-09):** the list comes first, with "6 members nearby" above it; the interest filter and the "Only members in Arizona now" switch sit behind a **Narrow by interest** button. A member with no address, or one not yet on the map, sees only the message about it and its button, since no list, filter or "others see you here" applies to them.
 - **Credit:** the Members tab says "Drive times use map data from OpenStreetMap contributors", as OpenStreetMap's license requires.
 - **Where it applies:** `server/club/geo.py`; `nearby` and `finder` in `server/club/member_views.py`; `geocode_members`; `DriveTimeTests`.
 
@@ -234,3 +237,34 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **The public archive (Communications app):** an issue is listed once its send time has passed, never before; the emailed link doesn't depend on the archive. Issues stay public, as on GoDaddy today, until the SC decides otherwise (owner, 2026-12-09). The SC will discuss another club's approach: the public sees part of the current issue (summaries of club news and activities) and the archive is for signed-in members only. That would need a public excerpt for each issue (a short summary Jim writes, or a separate PDF) alongside the full one. Also open: letting Jim replace a sent issue to fix a typo without emailing it again (recorded in the audit log), loading the old GoDaddy issues as sent but never emailed, and making each cover image from the PDF's first page at upload.
 - **Later:** a newsletter-only list for non-members, if the SC approves: its own table (email, and a first name at most), a confirmation email, and a one-tap unsubscribe link in each issue that deletes the row.
 - **Where it applies:** `server/club/newsletter.py`, the `newsletter_*` views in `server/club/sc_views.py`, `newsletter_tick`, `ops/templates/newsletter.*` and the `/newsletters/` and upload locations in `ops/templates/nginx-https.conf`, the Newsletter tab in `sc/index.html`, `NewsletterTests`.
+
+## D17. Welcome calls and approval (A6)
+
+- **Status:** decided (dsnyder, 2026-12-08 and 2026-12-09) and built; switched on by config once members pass amendment A6 in the February ballot. On the test site it's on, with a note saying it shows how it will work "if members pass" A6 (the note is shown only on the test site).
+- **Decision:** someone who joins in the app pays, then waits for a friendly call from a welcome caller or officer. Their 12 months start the day they're approved, not the day they paid.
+  - The Welcome tab lists everyone waiting, oldest first, with their interests, phone, email and any earlier calls. Each card has one main button, **Log a call**.
+  - The call panel asks how it went (talked, left a message, no answer; nothing picked at first, so a voicemail is never saved as a talk) with optional notes. After "Talked with them" the same panel offers **Approve them now**, on by default, and says when their year will run.
+  - **Approve without a call** is a small link inside the call panel, for someone already welcomed in person; its confirmation says so (ux-review 2026-12-09). It used to be a full-size button on every card, which made skipping the call look as normal as making it.
+  - **No one logs their own welcome call or approves themselves (2026-12-09).** The server refuses it, and their own card says another caller will call them (`OwnWelcomeCallTests`).
+  - Approval emails the new member, and the audit log records who approved them.
+- **Members from John's sheet count as already welcomed (owner, 2026-12-09).** Only people who join in the app get the call (D15).
+- **Why:** the welcome call is how the club meets new people before they see other members' names (D13), so it should be the easy, obvious path, and the shortcut should be visible but deliberate.
+- **Where it applies:** `rules.apply_join_payment`, `rules.approve` and `rules.a6_on`; `candidates`, `log_call` and `approve` in `server/club/sc_views.py`; the Welcome tab and call panel in `sc/index.html`; `tools/qa_sc_review.py`.
+
+## D18. Each screen leads with what its person came to do
+
+- **Status:** decided through the ux-reviews of 2026-12-09 (owner asked for all findings fixed), across the Members and SC apps.
+- **Principle:** the thing the person came for, or anything they must fix, comes first. Anything they can't act on goes below it or goes away. The `ux-review` skill checks this on every screen and persona.
+- **Members app:**
+  - Renew puts the price, the auto-renew switch and the button right under the member's status; the photo and the list of benefits come after. A member whose bank payment is still clearing sees that message first and no sales pitch.
+  - "Renewal due in 22 days", never "Renews in", because nothing renews by itself yet: auto-renew records the choice but isn't built (D11). Once it is, "Renews in" can return for members with it on. A lapsed member's date row reads "Ended", one in grace "Was due".
+  - My Card has a Renew button when renewal is due, in grace or lapsed.
+  - Join has a "Ready to join? Start here" button under its opening lines, for someone who has already decided, as well as Continue at the end.
+  - A short message (toast) belongs to the screen it was shown on and clears when the member moves to another tab.
+  - On the test site, the "Proof of concept" card on Profile says the members are real and only testers get email; with sample data, that the names are made up.
+- **SC app:**
+  - The Roles card in Settings starts with "Give someone a role", then lists each role holder once with all their roles; End role is on the person's record (D7).
+  - A member's record shows the status once, as the badge, and a row with the date that matters for it (Renewal date, Member through, Ended, Paid).
+  - At the door, a member who is due but still current gets **Next person** as the main button and Renew as the second; members in grace or lapsed get **Renew now** first.
+  - "Member through" can't be set for someone waiting for their welcome call; the edit form says the call starts their year.
+- **Where it applies:** `members/index.html`, `sc/index.html`; checked by the `ux-review` and `qa-test` skills, `tools/qa_sc_review.py` and `tools/qa_profile_autosave.py`.

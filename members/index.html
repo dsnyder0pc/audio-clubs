@@ -1670,7 +1670,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const graceEnd = addDays(end, GRACE_DAYS);
     const [badgeKind, badgeText] = membership.renewed ? ['ok', `Current through ${fmtShort(end)}`] : {
       current: ['ok', `Current through ${fmtShort(end)}`],
-      soon: ['wait', membership.auto ? `Renews in ${plural(d, 'day')}` : `Renewal due in ${plural(d, 'day')}`],  // "Renews" only when it happens by itself
+      // "Renews in" would promise it happens by itself. Auto-renew records the choice but isn't built (DESIGN.md D11),
+      // so everyone sees "Renewal due" until it is; then membership.auto can bring "Renews in" back for them.
+      soon: ['wait', `Renewal due in ${plural(d, 'day')}`],
       grace: ['due', `Renewal ${plural(-d, 'day')} overdue`],
       lapsed: ['due', `Lapsed since ${fmtShort(end)}`]
     }[s];
