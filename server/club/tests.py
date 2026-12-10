@@ -1086,6 +1086,22 @@ class RosterImportTests(TestCase):
         self.assertEqual(timezone.localtime(pay.paid_at).date(), date(2026, 1, 9))
         self.assertTrue(AuditEntry.objects.filter(action="roster-import").exists())
 
+    def test_members_from_the_sheet_count_as_already_welcomed(self):
+        """Only people who join in the app get the welcome call (owner, 2026-12-09)."""
+        roster_book(self.path, [zoe()], rows_2021=[zoe(email="zoe.quill@example.com", date=datetime(2021, 2, 3))])
+        self.run_import("--apply")
+        p = Person.objects.get()
+        self.assertFalse(p.awaiting_welcome)
+        self.assertEqual(p.approved_on, date(2021, 1, 1), "January 1 of their first year on any tab")
+        # A member loaded before this rule gets it on the next import, once.
+        Person.objects.update(approved_on=None)
+        self.assertIn("welcomed (from the sheet)", self.run_import("--apply"))
+        self.assertIn("Unchanged: 1", self.run_import("--apply"))
+        # Someone who joined in the app and is waiting for their call is left waiting.
+        Person.objects.update(approved_on=None, awaiting_welcome=True)
+        self.run_import("--apply")
+        self.assertIsNone(Person.objects.get().approved_on)
+
     def test_importing_again_changes_nothing(self):
         roster_book(self.path, [zoe()])
         self.run_import("--apply")

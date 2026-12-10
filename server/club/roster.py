@@ -351,6 +351,16 @@ def merge(e, report):
             changes.append(f"member since {e.since}")
     if p.awaiting_welcome and paid_now:
         report.issues.append((p.name, "waiting for a welcome call in the app, but the sheet shows dues paid; left as is"))
+    elif not p.approved_on and not p.awaiting_welcome:
+        # Everyone on John's sheet was welcomed the old way; the welcome call (A6) is only
+        # for people who join in the app (owner, 2026-12-09). Recorded as approved on the
+        # first dues the roster tabs show, or January 1 of their first year on any tab if earlier.
+        dates = [x.paid for x in e.rows if x.paid]
+        if p.member_since:
+            dates.append(date(p.member_since, 1, 1))
+        p.approved_on = min(dates) if dates else date((start or rules.today()).year, 1, 1)
+        if not created:
+            changes.append("welcomed (from the sheet)")
 
     p.sheet_row = {k: v for k, v in sheet.items() if v}
     p.save()
