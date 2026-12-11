@@ -944,6 +944,21 @@ class RoleAssignmentTests(Base):
         self.assertEqual(self.post("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "president"}).status_code, 403)
 
 
+class SCRealMembersFlagTests(Base):
+    """The SC app's test tools card says the test site holds real members (MAIL_ONLY_TO set)."""
+    def setUp(self):
+        super().setUp()
+        Role.objects.create(person=self.bob, role="admin", start=date(2026, 1, 1))
+        self.sign_in_as(self.bob)
+
+    def test_sample_data_locally(self):
+        self.assertIs(self.client.get("/api/sc/me").json()["real_members"], False)
+
+    def test_real_members_on_the_test_site(self):
+        with override_settings(MAIL_ONLY_TO=["robert.hennessey@example.com"]):
+            self.assertIs(self.client.get("/api/sc/me").json()["real_members"], True)
+
+
 class SCJobsAndAuditTests(Base):
     """Every SC job can work the door; officers read the audit log, role changes included."""
     def test_every_sc_role_can_work_the_door(self):
