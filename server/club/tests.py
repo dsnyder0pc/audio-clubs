@@ -1876,6 +1876,19 @@ class RenewalReminderTests(Base):
         self.run_on(self.END - timedelta(days=6))
         self.assertEqual(len(self.mails()), 1)
 
+    def test_only_sends_just_that_members_and_the_rest_still_get_theirs(self):
+        from club import reminders
+        day = self.END - timedelta(days=7)
+        hal = Person.objects.get(email="hal.simmons@example.com")
+        hal.lifetime, hal.awaiting_welcome, hal.term_end = False, False, self.END
+        hal.save()
+        reminders.send_due(day, only=self.bob.email.upper())
+        self.assertEqual(len(self.mails()), 1)
+        self.assertFalse(OutboxEmail.objects.filter(to=hal.email).exists())
+        reminders.send_due(day)
+        self.assertEqual(len(self.mails()), 1)
+        self.assertEqual(OutboxEmail.objects.filter(to=hal.email).count(), 1)
+
     @override_settings(RENEWAL_REMINDERS=False)
     def test_switched_off_sends_nothing(self):
         from club import reminders

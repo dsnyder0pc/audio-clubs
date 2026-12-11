@@ -101,15 +101,19 @@ def waiting_ids():
     return set(Checkout.waiting().filter(person__isnull=False).values_list("person_id", flat=True))
 
 
-def send_due(today=None):
-    """Send every reminder that's due. Returns counts: sent, held (test site) and failed."""
+def send_due(today=None, only=None):
+    """Send every reminder that's due, or with only, just that member's (an email address), to
+    try it on one person. Returns counts: sent, held (test site) and failed."""
     today = today or rules.today()
     counts = {"sent": 0, "held": 0, "failed": 0}
     if not settings.RENEWAL_REMINDERS:
         return counts
     skip = waiting_ids()
     streak = 0
-    for p in Person.objects.filter(lifetime=False, awaiting_welcome=False, term_end__isnull=False).order_by("term_end", "name"):
+    people = Person.objects.filter(lifetime=False, awaiting_welcome=False, term_end__isnull=False)
+    if only:
+        people = people.filter(email=only.strip().lower())
+    for p in people.order_by("term_end", "name"):
         if p.pk in skip:
             continue
         stage = due_stage(p, today)
