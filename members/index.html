@@ -878,11 +878,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <p style="color:var(--text-2)">One simple yearly membership. Every monthly gathering is included, and there's never a door charge.</p>
           </div>
 
-          <figure class="photo">
-            <div class="frame"><img alt="Pair of wood-cabinet horn speakers with a tall cylindrical column between them" src="../assets/axpona-wood-horns.jpg" style="object-position: 50% 55%" loading="lazy"></div>
-            <figcaption>Wood horn speakers at AXPONA 2026.</figcaption>
-          </figure>
-
           <div class="card walnut">
             <p class="eyebrow">Membership summary</p>
             <h3 style="margin:6px 0 14px" data-join-name></h3>
@@ -907,6 +902,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <p class="secure-note" data-secure-note="join"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
             <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
           </div>
+
+          <figure class="photo">
+            <div class="frame"><img alt="Pair of wood-cabinet horn speakers with a tall cylindrical column between them" src="../assets/axpona-wood-horns.jpg" style="object-position: 50% 55%" loading="lazy"></div>
+            <figcaption>Wood horn speakers at AXPONA 2026.</figcaption>
+          </figure>
         </div>
 
         <!-- DONE -->
@@ -1491,11 +1491,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const autoText = {
     join: {
       on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge ${dues()} once a year, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
-      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of ${dues()}, and nothing more will be charged. About a month before your year ends, we'll email you a reminder to renew.</span>`
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a one-time payment for one year. About a month before your year ends, we'll email you a reminder to renew.</span>`
     },
     renew: {
       on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge ${dues()} each <span class="num">${fmtMD(newTerm()[1])}</span>, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
-      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of ${dues()}, and nothing more will be charged. We'll email you a reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a one-time payment for one year. We'll email you a reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
   $$('[data-auto-ready]').forEach(el => { el.hidden = !AUTO_RENEW_READY; });

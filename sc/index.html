@@ -789,6 +789,8 @@ body.signed-out .tabbar { display: none; }
       <div class="stack-lg">
         <div class="stack">
           <h1 id="door-title">Door check-in</h1>
+          <!-- Admins only, while the demo fallback is on, so it's never left on by accident. -->
+          <div class="notice on stack" id="pretend-on" hidden style="flex-direction:column;gap:10px"><span><b>Pretend payments are on.</b> Joining and renewing skip PayPal and record a pretend payment. Turn this off before real testers pay.</span><button class="btn btn-secondary" type="button" id="pretend-off">Turn off pretend payments</button></div>
           <p class="status-line" id="door-count" aria-live="polite"></p>
           <!-- Checking myself in is once a night; the door's real work (scan, search) comes first. -->
           <div class="stack" id="self-line" hidden style="gap:8px"><p class="status-line" id="self-line-text"></p><button class="btn btn-secondary" type="button" data-self-checkin id="self-line-btn">Check myself in</button></div>
@@ -946,6 +948,22 @@ body.signed-out .tabbar { display: none; }
     <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
       <div class="stack-lg">
         <h1 id="settings-title">Settings</h1>
+        <div class="card stack tour-card" id="poc-card" hidden>
+          <h3>Proof of concept</h3>
+          <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
+            <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
+            <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
+          </div>
+        </div>
 
         <div class="card stack">
           <div class="section-title"><h3>Signed in</h3></div>
@@ -1005,22 +1023,6 @@ body.signed-out .tabbar { display: none; }
           </div>
         </div>
 
-        <div class="card stack tour-card" id="poc-card" hidden>
-          <h3>Proof of concept</h3>
-          <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
-          <div class="toggle-row" data-toggle-row>
-            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
-          </div>
-          <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
-            <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
-            <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -2075,11 +2077,28 @@ body.signed-out .tabbar { display: none; }
       toast(on ? 'Welcome call step on, as it would be after A6 passes.' : 'Welcome call step off, as under the current bylaws.');
     } catch (e) { fail(e); }
   });
+  const renderPretend = () => {
+    const on = !!ME && ME.roles.includes('admin') && ME.paypal === 'pretend';
+    $('#pretend-on').hidden = !on;
+    $('#pretend-switch').setAttribute('aria-checked', String(on));
+  };
+  $('#pretend-off').addEventListener('click', async () => {
+    const b = $('#pretend-off');
+    b.disabled = true;
+    try {
+      const r = await api('sc/poc/pretend-pay', { on: false });
+      ME.paypal = r.paypal;
+      renderPretend();
+      toast("Pretend payments are off. New payments use PayPal's sandbox again.");
+    } catch (e) { fail(e); }
+    finally { b.disabled = false; }
+  });
   $('#pretend-switch').addEventListener('change', async () => {
     const sw = $('#pretend-switch'), on = sw.getAttribute('aria-checked') === 'true';
     try {
       const r = await api('sc/poc/pretend-pay', { on });
       ME.paypal = r.paypal;
+      renderPretend();
       toast(on ? 'Pretend payments on. New joins and renewals skip PayPal.' : "Back to PayPal's sandbox for new payments.");
     } catch (e) { sw.setAttribute('aria-checked', String(!on)); fail(e); }
   });
@@ -2325,7 +2344,7 @@ body.signed-out .tabbar { display: none; }
     $('#sim-card').hidden = !(ME.poc && admin);
     $('#a6-switch').setAttribute('aria-checked', String(ME.a6));
     $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
-    $('#pretend-switch').setAttribute('aria-checked', String(ME.paypal === 'pretend'));
+    renderPretend();
     if (ME.poc && admin) loadSamples().catch(() => {});
     applyRoles();
     showTab(location.hash.slice(1) || 'door');
