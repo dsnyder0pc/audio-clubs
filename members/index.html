@@ -893,7 +893,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <p class="muted" style="margin-top:6px" data-a6-dues>Your 12 months begin the day you're welcomed in as a full member, so the wait for your welcome call doesn't count against you.</p>
           </div>
 
-          <div class="toggle-row" data-toggle-row>
+          <div class="toggle-row" data-toggle-row data-auto-ready hidden>
             <div class="txt" id="j-auto-lbl"><b>Renew automatically each year</b><span>Only when you pay with a PayPal account. Paying by card is a single 1-year payment.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="j-auto-lbl" id="j-auto" data-autorenew="join"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
@@ -993,7 +993,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="dues-total"><span>Total</span><span class="amt">$35.00</span></div>
         </div>
 
-        <div class="toggle-row" data-toggle-row>
+        <div class="toggle-row" data-toggle-row data-auto-ready hidden>
           <div class="txt" id="r-auto-lbl"><b>Renew automatically each year</b><span>Only when you pay with a PayPal account. Paying by card is a single 1-year payment.</span></div>
           <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="r-auto-lbl" id="r-auto" data-autorenew="renew"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
         </div>
@@ -1482,25 +1482,29 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const newTerm = () => { const start = statusOf() === 'lapsed' || membership.calendar ? TODAY : membership.end; return [start, addYear(start)]; };
 
   /* ---------- Auto-renew notes ---------- */
+  // Auto-renew isn't built yet (DESIGN.md D11), so the switch stays hidden and every payment is a single year.
+  // Set AUTO_RENEW_READY to true when PayPal subscriptions work; the switch and its notes come back.
+  const AUTO_RENEW_READY = false;
   const autoText = {
     join: {
       on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, and we\'ll email you 2 weeks before. You can turn it off anytime.</span>',
-      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This will be a single 1-year payment of $35.00, and nothing more will be charged. Next fall we\'ll send you a friendly email reminder to renew.</span>'
+      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of $35.00, and nothing more will be charged. About a month before your year ends, we\'ll email you a reminder to renew.</span>'
     },
     renew: {
       on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
-      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span><b>Auto-renew is off.</b> This is a single 1-year payment of $35.00, and nothing more will be charged. We'll send you a friendly email reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of $35.00, and nothing more will be charged. We'll email you a reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
-  const autoState = { join: true, renew: true };
+  $$('[data-auto-ready]').forEach(el => { el.hidden = !AUTO_RENEW_READY; });
+  const autoState = { join: AUTO_RENEW_READY, renew: AUTO_RENEW_READY };
   const repaintAuto = {};
   $$('[data-autorenew]').forEach(sw => {
     const k = sw.dataset.autorenew;
     const note = $(`[data-autorenew-note="${k}"]`);
-    const paint = on => { autoState[k] = on; const t = autoText[k][on ? 'on' : 'off']; note.innerHTML = typeof t === 'function' ? t() : t; note.classList.toggle('on', on); };
+    const paint = on => { on = on && AUTO_RENEW_READY; autoState[k] = on; const t = autoText[k][on ? 'on' : 'off']; note.innerHTML = typeof t === 'function' ? t() : t; note.classList.toggle('on', on); };
     repaintAuto[k] = () => paint(autoState[k]);
     sw.addEventListener('switch', e => paint(e.detail));
-    paint(true);
+    paint(AUTO_RENEW_READY);
   });
 
   /* ---------- Interest pills ---------- */
