@@ -2293,7 +2293,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#poc-note').textContent = (SITE.real_members
       ? "This is the club's test site. The members are real, and the club emails only its testers. "
       : 'Test data only. Names here are made up. ') + (SITE.paypal === 'sandbox'
-      ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4005 5192 0000 0004, or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
+      ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4012 0000 7777 7777 (or 4005 5192 0000 0004 if that's declined), or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#poc-sc').hidden = !sc;
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
