@@ -902,7 +902,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="btn-row">
             <div class="pp-panel" data-pp-panel="join" hidden></div>
             <button class="btn btn-paypal" type="button" data-paypal="join">
-              Pay <span data-dues></span> with PayPal
+              <span>Pay <span data-dues></span> with PayPal</span>
             </button>
             <p class="secure-note" data-secure-note="join"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
             <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
@@ -1002,7 +1002,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="btn-row">
           <div class="pp-panel" data-pp-panel="renew" hidden></div>
           <button class="btn btn-paypal" type="button" data-paypal="renew">
-            Renew <span data-dues></span> with PayPal
+            <span>Renew <span data-dues></span> with PayPal</span>
           </button>
           <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal.</p>
           <p class="secure-note" data-ask-club></p>
@@ -1288,14 +1288,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     <div class="stack">
       <p class="eyebrow">Proof of concept</p>
       <h2 id="pp-title">Pretend PayPal</h2>
-      <p style="color:var(--text-2)">PayPal isn't connected yet. Tapping the button records a pretend payment in the club's test database, exactly as a real one would be recorded. No money moves.</p>
+      <p style="color:var(--text-2)">This is a pretend payment, for testing and demos. Tapping the button records it in the club's test database, exactly as a real one would be recorded. No money moves.</p>
       <div class="card" style="padding:16px">
         <div class="dues-line"><span>Amount</span><span class="amt num"><span data-dues></span></span></div>
         <div class="dues-line"><span>Billing</span><span class="amt" id="pp-billing">Yearly, auto-renew</span></div>
         <div class="dues-line"><span>Next charge</span><span class="amt num" id="pp-next">Dec 3, 2027</span></div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="pp-confirm">Pretend to pay <span data-dues></span></button>
+        <button class="btn btn-primary" type="button" id="pp-confirm"><span>Pretend to pay <span data-dues></span></span></button>
         <button class="btn btn-secondary" type="button" id="pp-cancel">Cancel</button>
       </div>
     </div>
