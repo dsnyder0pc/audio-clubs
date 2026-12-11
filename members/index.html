@@ -460,10 +460,10 @@ legend { padding: 0; }
 .secure-note svg { width: 18px; height: 18px; flex: none; }
 
 /* ============ DUES / STATUS ============ */
-.dues-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dues-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .dues-line:first-of-type { border-top: 0; }
 .dues-line > span:first-child { white-space: nowrap; }
-.dues-line .amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.dues-line .amt { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .dues-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 14px; margin-top: 6px; border-top: 1px solid var(--line-strong); }
 .dues-total .amt { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
