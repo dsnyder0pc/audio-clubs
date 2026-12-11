@@ -1767,3 +1767,129 @@ class CandidateTermEditTests(Base):
         self.assertIsNone(tom.term_end)
         # The edit form sends an empty Member through for them; that's no change, and other fields still save.
         self.assertEqual(self.post(f"/api/sc/person/{tom.pk}/edit", {"term_end": "", "phone": "(480) 555-0000"}).status_code, 200)
+
+
+class RenewalReminderTests(Base):
+    """Reminder emails 30 and 7 days before a member's date, on the day and 30 days after (DESIGN.md D11)."""
+    END = date(2027, 3, 15)
+
+    def setUp(self):
+        super().setUp()
+        self.bob.lifetime, self.bob.awaiting_welcome = False, False
+        self.bob.term_start, self.bob.term_end = date(2026, 3, 16), self.END
+        self.bob.save()
+
+    def run_on(self, day):
+        from club import reminders
+        with override_settings(MAIL_BACKEND="outbox"):
+            return reminders.send_due(day)
+
+    def mails(self):
+        return list(OutboxEmail.objects.filter(to=self.bob.email).order_by("id"))
+
+    def test_each_stage_goes_out_once_and_none_after_the_grace_period(self):
+        sent_on = []
+        d = self.END - timedelta(days=45)
+        while d <= self.END + timedelta(days=90):
+            before = len(self.mails())
+            self.run_on(d)
+            self.run_on(d)  # a second run the same day sends nothing more
+            if len(self.mails()) > before:
+                self.assertEqual(len(self.mails()), before + 1)
+                sent_on.append((d - self.END).days)
+            d += timedelta(days=1)
+        self.assertEqual(sent_on, [-30, -7, 0, 30])
+
+    def test_the_email_counts_the_days_and_links_to_renew(self):
+        self.run_on(self.END - timedelta(days=30))
+        m = self.mails()[-1]
+        self.assertEqual(m.subject, "Your AZAVClub membership is due for renewal on March 15")
+        self.assertIn("runs through Monday, March 15, 30 days from now", m.body)
+        self.assertIn("/members/#renew", m.body)
+        self.assertIn("$35.00 for another year, through Wednesday, March 15, 2028", m.body)
+        self.assertIn("cash or check", m.body)
+        self.run_on(self.END + timedelta(days=30))
+        m = self.mails()[-1]
+        self.assertEqual(m.subject, "Please renew your AZAVClub membership")
+        self.assertIn("ran through Monday, March 15", m.body)
+        self.assertIn("until Friday, May 14", m.body)
+        self.assertIn("so you keep your renewal date", m.body)
+        self.assertNotIn("early", m.body)
+
+    def test_a_missed_run_sends_only_the_latest_and_spaces_them_out(self):
+        self.run_on(self.END - timedelta(days=5))  # the server was down from day -30 to -6
+        self.assertEqual(len(self.mails()), 1)
+        self.assertIn("5 days from now", self.mails()[0].body)
+        self.run_on(self.END - timedelta(days=4))
+        self.run_on(self.END - timedelta(days=3))
+        self.assertEqual(len(self.mails()), 1)
+        self.run_on(self.END)
+        self.assertEqual(len(self.mails()), 2)
+
+    def test_after_renewing_the_old_years_reminders_stop(self):
+        self.run_on(self.END - timedelta(days=30))
+        rules.apply_renewal(self.bob, timezone.make_aware(datetime(2027, 2, 20, 10)))
+        self.bob.save()
+        for days in (-7, 0, 30):
+            self.run_on(self.END + timedelta(days=days))
+        self.assertEqual(len(self.mails()), 1)
+        self.run_on(date(2028, 2, 14))  # 30 days before the new date
+        self.assertEqual(len(self.mails()), 2)
+
+    def test_no_reminders_for_lifetime_candidates_lapsed_or_payments_on_their_way(self):
+        day = self.END - timedelta(days=7)
+        self.bob.lifetime = True
+        self.bob.save()
+        self.run_on(day)
+        self.bob.lifetime, self.bob.awaiting_welcome = False, True
+        self.bob.save()
+        self.run_on(day)
+        self.bob.awaiting_welcome = False
+        self.bob.save()
+        Checkout.objects.create(purpose="renew", person=self.bob, amount=35, pending_since=timezone.now())
+        self.run_on(day)
+        Checkout.objects.all().delete()
+        self.run_on(self.END + timedelta(days=61))  # lapsed
+        self.assertEqual(self.mails(), [])
+
+    def test_a_calendar_year_member_hears_that_the_day_they_pay_becomes_their_date(self):
+        self.bob.term_end, self.bob.sheet_row = date(2026, 12, 31), {"name": self.bob.name}
+        self.bob.save()
+        self.run_on(date(2026, 12, 1))
+        self.assertIn("that day becomes your club anniversary", self.mails()[-1].body)
+
+    @override_settings(MAIL_ONLY_TO=["someone.else@example.com"])
+    def test_the_test_site_holds_them_and_does_not_retry(self):
+        from club.models import RenewalReminder
+        self.run_on(self.END - timedelta(days=7))
+        self.run_on(self.END - timedelta(days=7))
+        self.assertEqual([m.status for m in self.mails()], ["held"])
+        self.assertEqual(RenewalReminder.objects.get(person=self.bob).result, "held")
+
+    def test_a_failed_email_is_tried_again_next_run(self):
+        from unittest import mock
+        from club import reminders
+        with mock.patch("club.mail.send", side_effect=mail.MailError("down")):
+            c = reminders.send_due(self.END - timedelta(days=7))
+        self.assertGreaterEqual(c["failed"], 1)
+        self.assertLessEqual(c["failed"], reminders.OUTAGE, "it stops once the club's email looks down")
+        self.run_on(self.END - timedelta(days=6))
+        self.assertEqual(len(self.mails()), 1)
+
+    @override_settings(RENEWAL_REMINDERS=False)
+    def test_switched_off_sends_nothing(self):
+        from club import reminders
+        self.assertEqual(reminders.send_due(self.END - timedelta(days=7)), {"sent": 0, "held": 0, "failed": 0})
+        self.assertEqual(self.mails(), [])
+
+    def test_the_command_runs_and_audits(self):
+        with mock_today(self.END - timedelta(days=7)):
+            out = io.StringIO()
+            call_command("renewal_reminders", stdout=out)
+        self.assertIn("Renewal reminders:", out.getvalue())
+        self.assertTrue(AuditEntry.objects.filter(action="renewal-reminders").exists())
+
+
+def mock_today(d):
+    from unittest import mock
+    return mock.patch("club.rules.today", return_value=d)

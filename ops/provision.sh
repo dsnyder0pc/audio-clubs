@@ -84,12 +84,15 @@ configs() {
   render pending.timer /etc/systemd/system/azavclub-pending-$SITE.timer 644 root:root >/dev/null
   render newsletter.service /etc/systemd/system/azavclub-newsletter-$SITE.service 644 root:root >/dev/null
   render newsletter.timer /etc/systemd/system/azavclub-newsletter-$SITE.timer 644 root:root >/dev/null
+  render reminders.service /etc/systemd/system/azavclub-reminders-$SITE.service 644 root:root >/dev/null
+  render reminders.timer /etc/systemd/system/azavclub-reminders-$SITE.timer 644 root:root >/dev/null
   ln -sfn "$site" /etc/nginx/sites-enabled/azavclub-$SITE
   install -m 755 "$HERE/backup.sh" /usr/local/sbin/azavclub-backup
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
   systemctl daemon-reload
   systemctl enable --now -q azavclub-pending-$SITE.timer
   systemctl enable --now -q azavclub-newsletter-$SITE.timer
+  systemctl enable --now -q azavclub-reminders-$SITE.timer
   # Drive times: one routing engine per server, once the map has been copied in (DESIGN.md D13).
   local map=${MAP_DIR:-/srv/azavclub-map}
   local image=ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e  # as ops/build-map.sh
@@ -175,6 +178,8 @@ DUES=35.00
 # only: leave it unset on staging, so the real editor isn't nagged from two sites.
 # NEWSLETTER_START=2027-01
 EOF
+  # Production emails no renewal reminders until the dues records are loaded (ops/README.md step 6).
+  [[ $SITE == prod ]] && echo "RENEWAL_REMINDERS=off" >>"$ENVF"
   [[ $SITE == prod ]] || echo "POC=1" >>"$ENVF"
   chown root:azavclub "$ENVF"; chmod 640 "$ENVF"
   echo "Review it before members use the site: RP_ID is permanent once anyone sets up fingerprint or face."

@@ -29,7 +29,7 @@ One server can hold several sites (for example `staging` and `prod`). For a site
 | uWSGI | `/etc/azavclub/SITE.uwsgi.ini`, socket `/run/azavclub-SITE/uwsgi.sock` |
 | Code, Python, pages, uploads | `/srv/azavclub/SITE/app`, `venv`, `www`, `media` |
 | Database | `azavclub_SITE`, user `azavclub_SITE@localhost` |
-| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run) |
+| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run), `azavclub-newsletter-SITE.timer` (every 15 minutes) and `azavclub-reminders-SITE.timer` (renewal reminder emails, each morning at 9:30 Arizona time) |
 | Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
 | Maintenance switch | `/var/lib/azavclub/SITE.maintenance`: while it exists, the API answers "moving to a new server, try again in a few minutes" |
 | Nightly backups | `/var/backups/azavclub/` (encrypted, last 14 kept) |
@@ -172,6 +172,7 @@ The steps above, with these differences:
    - `PAYPAL_MODE=live` with live credentials from the **club's** PayPal Business account, where the club has added you as a limited-role user, and its return and webhook addresses set to the production subdomain. Check that the club's account accepts PayPal Subscriptions, then run `manage.py paypal_plan` and put the plan id it prints in `PAYPAL_PLAN_ID` (auto-renew, `DESIGN.md` D11)
    - `DUES` as the SC approves, and `NEXT_MEETING`
    - `NEWSLETTER_START` as the first month the app sends the newsletter (such as `2027-01`), so the editor and officers get reminders on production only (`DESIGN.md` D16). Give the editor the Newsletter editor role, and tell them to stop sending from their own Gmail from that month.
+   - `RENEWAL_REMINDERS=off` until the dues records are loaded and the SC is ready for members to get renewal reminder emails (`DESIGN.md` D11); then remove the line and restart. The first morning after, everyone within 30 days of their date gets one.
    - Bring over members' names and contact details from staging: the tool for this isn't built yet (it should copy name, nickname, email, phone, addresses, interests and sharing choices, and the sheet values `import_roster` compares against, for real members only, never `+tag` test accounts, payments or terms).
    - Load the dues records: copy John's latest workbook to the server, run `manage.py import_roster SHEET` and read the report, then again with `--apply` (`DESIGN.md` D15). Delete the copy afterward. Run it again whenever John sends a newer sheet, until the app is the club's only record.
    - Restart (`sudo systemctl restart azavclub-prod`), deploy with `migrate.sh`'s settings or `server/deploy.sh` and `deploy.sh` pointed at `prod`, then give the officers their roles with `manage.py grant_role`. Set up nightly backups and do a restore test (below) before the first real payment.
@@ -250,9 +251,9 @@ ssh blog "sudo $D/backup.sh --env /etc/azavclub/poc.env --app /srv/azavclub/app 
 Then, on the blog server, remove each piece that was added:
 
 ```sh
-# The app service and the pending-payment timer
-sudo systemctl disable --now azavclub-poc azavclub-pending-poc.timer
-sudo rm -f /etc/systemd/system/azavclub-poc.service /etc/systemd/system/azavclub-pending-poc.{service,timer}
+# The app service and its timers
+sudo systemctl disable --now azavclub-poc azavclub-pending-poc.timer azavclub-newsletter-poc.timer azavclub-reminders-poc.timer
+sudo rm -f /etc/systemd/system/azavclub-poc.service /etc/systemd/system/azavclub-{pending,newsletter,reminders}-poc.{service,timer}
 
 # Drive times: the routing engine, its container image and the map (podman itself stays installed)
 sudo systemctl disable --now azavclub-osrm

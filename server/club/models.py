@@ -279,3 +279,16 @@ class AuditEntry(models.Model):
                 broken = e.pk
             prev = e.hash
         return n, broken, prev
+
+
+class RenewalReminder(models.Model):
+    """One renewal reminder email (club/reminders.py), so each goes out once per member and year.
+    term_end ties it to the year being renewed: after a renewal the next year's reminders start fresh."""
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="reminders")
+    term_end = models.DateField()
+    stage = models.SmallIntegerField()  # days from term_end, as in REMINDER_DAYS
+    at = models.DateTimeField(default=timezone.now)
+    result = models.CharField(max_length=10)  # sent, or held (test site)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["person", "term_end", "stage"], name="one_reminder_per_stage")]

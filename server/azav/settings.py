@@ -89,6 +89,10 @@ X_FRAME_OPTIONS = "DENY"
 DUES = env("DUES", "35.00")
 GRACE_DAYS = int(env("GRACE_DAYS", "60"))
 SOON_DAYS = int(env("SOON_DAYS", "60"))
+# Renewal reminder emails (club/reminders.py, DESIGN.md D11): this many days from a member's
+# renewal date, negative before it. "off" stops them all, such as before production's first day.
+REMINDER_DAYS = [int(d) for d in env("REMINDER_DAYS", "-30,-7,0,30").split(",") if d.strip()]
+RENEWAL_REMINDERS = env("RENEWAL_REMINDERS", "on") != "off"
 # How the public pages name the club's area when a member's city is too small to name.
 CLUB_REGION = env("CLUB_REGION", "the West Valley")
 # Drive times (DESIGN.md D13): our own routing engine, and how far counts as "near you".

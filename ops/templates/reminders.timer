@@ -1,0 +1,12 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub renewal reminders, site "@SITE@"
+
+[Timer]
+# Once each morning, Arizona time, so reminders arrive at a sensible hour.
+OnCalendar=*-*-* 09:30 America/Phoenix
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
