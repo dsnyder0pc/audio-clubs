@@ -801,7 +801,7 @@ body.signed-out .tabbar { display: none; }
         <div class="card stack" id="scan-card">
           <div class="card-head" style="margin-bottom:0"><h3>Scan a club card</h3></div>
           <div class="scanner" id="scanner" hidden>
-            <video id="video" playsinline muted></video>
+            <video id="video" playsinline muted autoplay></video>
             <div class="aim" aria-hidden="true"></div>
           </div>
           <p class="muted" id="scan-hint">The member shows the code on their My Card screen. Hold it inside the frame.</p>
@@ -1655,9 +1655,16 @@ body.signed-out .tabbar { display: none; }
       if (current !== 'door') { stream.getTracks().forEach(t => t.stop()); return; }
       scan.stream = stream;
       const video = $('#video');
+      scanUI(true);  // show the frame before the stream arrives: a hidden video's first play() is often interrupted
       video.srcObject = stream;
-      scanUI(true);
-      await video.play();
+      try { await video.play(); }
+      catch (e) {
+        // Chrome on Android can interrupt the first play() (AbortError) while the stream settles, and the
+        // camera then looked like it quit, so the greeter had to tap twice. The muted autoplay video
+        // starts by itself; nudge it once more, and only give up on a real error.
+        if (!e || e.name !== 'AbortError') throw e;
+        setTimeout(() => { if (scan.stream === stream && video.paused) video.play().catch(() => {}); }, 300);
+      }
       tick();
     } catch (e) {
       stopScan();
