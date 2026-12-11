@@ -41,6 +41,7 @@ def sc_me(request):
     return ok({"name": p.name, "first": p.first, "roles": roles,
                "can": {area: can(p, area) for area in CAN}, "a6": rules.a6_on(),
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
+               "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
                "paypal": paypal.mode(), "paypal_configured": paypal.configured_mode(),
                "mail": mail.health() if can(p, "links") else None, "checked_in_at": _my_checkin(p)})
 

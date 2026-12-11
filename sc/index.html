@@ -1007,7 +1007,7 @@ body.signed-out .tabbar { display: none; }
 
         <div class="card stack tour-card" id="poc-card" hidden>
           <h3>Proof of concept</h3>
-          <p style="color:var(--text-2)">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
+          <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
           <div class="toggle-row" data-toggle-row>
             <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
             <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
@@ -2321,6 +2321,7 @@ body.signed-out .tabbar { display: none; }
     const admin = ME.roles.includes('admin');
     $('#role-card').hidden = !admin;
     $('#poc-card').hidden = !(ME.poc && admin);
+    if (ME.real_members) $('#poc-text').textContent = "These are the club's real members. The test site emails only its testers, and nothing here carries over to the live app. These tools are for demos.";
     $('#sim-card').hidden = !(ME.poc && admin);
     $('#a6-switch').setAttribute('aria-checked', String(ME.a6));
     $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
