@@ -886,10 +886,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card walnut">
             <p class="eyebrow">Membership summary</p>
             <h3 style="margin:6px 0 14px" data-join-name></h3>
-            <div class="dues-line"><span>Annual membership</span><span class="amt">$35.00</span></div>
+            <div class="dues-line"><span>Annual membership</span><span class="amt num"><span data-dues></span></span></div>
             <div class="dues-line"><span>Monthly gatherings &amp; shootouts</span><span class="amt">Included</span></div>
             <div class="dues-line"><span>Expert help &amp; members near you</span><span class="amt">Included</span></div>
-            <div class="dues-total"><span>Due today</span><span class="amt">$35.00</span></div>
+            <div class="dues-total"><span>Due today</span><span class="amt num"><span data-dues></span></span></div>
             <p class="muted" style="margin-top:6px" data-a6-dues>Your 12 months begin the day you're welcomed in as a full member, so the wait for your welcome call doesn't count against you.</p>
           </div>
 
@@ -902,7 +902,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="btn-row">
             <div class="pp-panel" data-pp-panel="join" hidden></div>
             <button class="btn btn-paypal" type="button" data-paypal="join">
-              Pay $35.00 with PayPal
+              Pay <span data-dues></span> with PayPal
             </button>
             <p class="secure-note" data-secure-note="join"><svg aria-hidden="true"><use href="#i-lock"/></svg>You'll finish securely on PayPal. You can also pay by card without a PayPal account.</p>
             <button class="btn btn-secondary" type="button" data-back><svg aria-hidden="true"><use href="#i-arrow-l"/></svg> Back</button>
@@ -988,9 +988,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="stack-lg" id="renew-pay">
         <div class="card walnut">
           <p class="eyebrow">Renewal</p>
-          <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt">$35.00</span></div>
+          <div class="dues-line" style="margin-top:8px"><span>Annual membership</span><span class="amt num"><span data-dues></span></span></div>
           <div class="dues-line"><span>New term</span><span class="amt num" data-new-term>Jan 15, 2027 to Jan 15, 2028</span></div>
-          <div class="dues-total"><span>Total</span><span class="amt">$35.00</span></div>
+          <div class="dues-total"><span>Total</span><span class="amt num"><span data-dues></span></span></div>
         </div>
 
         <div class="toggle-row" data-toggle-row data-auto-ready hidden>
@@ -1002,7 +1002,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="btn-row">
           <div class="pp-panel" data-pp-panel="renew" hidden></div>
           <button class="btn btn-paypal" type="button" data-paypal="renew">
-            Renew $35.00 with PayPal
+            Renew <span data-dues></span> with PayPal
           </button>
           <p class="secure-note" data-secure-note="renew"><svg aria-hidden="true"><use href="#i-lock"/></svg>Secure checkout on PayPal.</p>
           <p class="secure-note" data-ask-club></p>
@@ -1290,12 +1290,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <h2 id="pp-title">Pretend PayPal</h2>
       <p style="color:var(--text-2)">PayPal isn't connected yet. Tapping the button records a pretend payment in the club's test database, exactly as a real one would be recorded. No money moves.</p>
       <div class="card" style="padding:16px">
-        <div class="dues-line"><span>Amount</span><span class="amt">$35.00</span></div>
+        <div class="dues-line"><span>Amount</span><span class="amt num"><span data-dues></span></span></div>
         <div class="dues-line"><span>Billing</span><span class="amt" id="pp-billing">Yearly, auto-renew</span></div>
         <div class="dues-line"><span>Next charge</span><span class="amt num" id="pp-next">Dec 3, 2027</span></div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="pp-confirm">Pretend to pay $35.00</button>
+        <button class="btn btn-primary" type="button" id="pp-confirm">Pretend to pay <span data-dues></span></button>
         <button class="btn btn-secondary" type="button" id="pp-cancel">Cancel</button>
       </div>
     </div>
@@ -1485,14 +1485,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   // Auto-renew isn't built yet (DESIGN.md D11), so the switch stays hidden and every payment is a single year.
   // Set AUTO_RENEW_READY to true when PayPal subscriptions work; the switch and its notes come back.
   const AUTO_RENEW_READY = false;
+  // Dues come from the server (the DUES setting), never typed into the page.
+  let duesAmount = '';  // set by refreshMe from the server's answer
+  const dues = () => duesAmount ? `$${Number(duesAmount).toFixed(2)}` : '';
   const autoText = {
     join: {
-      on: '<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 once a year, and we\'ll email you 2 weeks before. You can turn it off anytime.</span>',
-      off: '<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of $35.00, and nothing more will be charged. About a month before your year ends, we\'ll email you a reminder to renew.</span>'
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge ${dues()} once a year, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of ${dues()}, and nothing more will be charged. About a month before your year ends, we'll email you a reminder to renew.</span>`
     },
     renew: {
-      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge $35.00 each <span class="num">${fmtMD(newTerm()[1])}</span>, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
-      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of $35.00, and nothing more will be charged. We'll email you a reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
+      on: () => `<svg aria-hidden="true"><use href="#i-renew"/></svg><span><b>Auto-renew is on.</b> PayPal will charge ${dues()} each <span class="num">${fmtMD(newTerm()[1])}</span>, and we'll email you 2 weeks before. You can turn it off anytime.</span>`,
+      off: () => `<svg aria-hidden="true"><use href="#i-mail"/></svg><span>This is a single 1-year payment of ${dues()}, and nothing more will be charged. We'll email you a reminder in ${monthName(addDays(newTerm()[1], -30))} to renew.</span>`
     }
   };
   $$('[data-auto-ready]').forEach(el => { el.hidden = !AUTO_RENEW_READY; });
@@ -2307,7 +2310,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const refreshMe = async () => {
     const r = await api('me');
     SITE = r; TODAY = isoDate(r.today); ME = r.person;
+    duesAmount = r.dues || '';
+    $$('[data-dues]').forEach(el => { el.textContent = dues(); });
     applyMe();
+    Object.values(repaintAuto).forEach(f => f());
     return r;
   };
 
