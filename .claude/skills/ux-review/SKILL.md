@@ -45,6 +45,9 @@ Cover the **persona matrix**. A screen that's right for one person is often wron
 | Lifetime | `walt.brenner@example.com` |
 | SC roles (`--app sc`) | give one with `grant_role`, then sign in as that member |
 
+Also look at each screen as a **computer** user (1280 wide, no touch) and a **tablet** user,
+not only a phone: the words, the layout and what's offered should fit each one.
+
 Also vary the state: no address, an address the map can't find (`home_lat` empty with
 `home_key` matching the address; run the server with `GEOCODER=nominatim` so `/api/me`
 reports it), no interests picked, nothing shared, a payment pending, a long name.
@@ -86,6 +89,19 @@ do**. Then check:
 11. **Changes take effect when made** (`DESIGN.md` D14). No page-level Save button and no
     change lost by leaving the screen. Confirmation only for risky changes, in plain words.
 12. **One app per subject.** Nothing SC-only in the Members app, ever.
+13. **The same thing in the same place, in every app.** These members are mostly in their
+    sixties and find things by where they found them last time. A setting or action that
+    exists in more than one app (Display, Install, Sign out, help) sits in the matching
+    place in each: the Members app's Profile matches the SC app's Settings, and the order
+    of cards there matches too. Make a table of every such item and where it sits in each
+    app, and flag any row that differs. Something added to one app's settings screen
+    belongs in the other's at the same time. Example (2026-12-11): the Install card was
+    on SC Settings, but only on My Card in the Members app; the owner looked in Profile,
+    didn't find it, and called it "very confusing".
+14. **Reachable from where the person is.** Check every way into a screen, not just the
+    tab bar: signed out, from a link in an email, from inside another installed app (the
+    Members app's Profile opens the SC app in its own window, where installing isn't
+    possible), and after an app has been uninstalled.
 
 ## 3. Report
 

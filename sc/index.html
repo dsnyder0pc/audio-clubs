@@ -9,6 +9,17 @@
 <link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
 <link rel="apple-touch-icon" href="../assets/azav-sc-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+  // Chrome says this app can be installed. Keep the offer for our own "Install" card, which
+  // works even when Chrome decides not to show its own pop-up (owner, 2026-12-11). Caught here,
+  // in the head, because Chrome can say so before the page's main script runs.
+  window.azavInstall = null;
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    window.azavInstall = e;
+    document.dispatchEvent(new Event('azav-installable'));
+  });
+</script>
 <meta name="apple-mobile-web-app-title" content="AZAVClub SC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -420,7 +431,8 @@ legend { padding: 0; }
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 19px; font-weight: 700; letter-spacing: .01em;
   border-radius: 14px; border: 1px solid transparent;
-  cursor: pointer; padding: 0 20px;
+  cursor: pointer; padding: 10px 20px;
+  line-height: 1.25; text-align: center;  /* a label that wraps stays snug, with room above and below (owner, 2026-12-11) */
   transition: transform .08s, box-shadow .12s, filter .12s;
   -webkit-tap-highlight-color: transparent;
 }
@@ -831,6 +843,13 @@ body.signed-out .tabbar { display: none; }
           <ul class="rows" id="checkin-list"></ul>
         </div>
 
+        <!-- Also here, not only in Settings: Settings can sit behind More (owner, 2026-12-11). -->
+        <div class="card stack" data-install-card hidden>
+          <div class="section-title"><h3>Put this app on this <span data-device>device</span></h3><p class="muted">The Steering Committee app gets its own brass icon, separate from the Members app, and opens full screen. No app store needed.</p></div>
+          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install this app</button>
+          <p data-install-manual hidden></p>
+        </div>
+
         <div class="card stack tour-card" id="sim-card" hidden>
           <h3>Proof of concept: try a card</h3>
           <p style="color:var(--text-2)">No camera handy? Pick a sample member and send their card's code, just as the camera would.</p>
@@ -1012,6 +1031,12 @@ body.signed-out .tabbar { display: none; }
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="treasurer"><span class="dot"></span><span><b>Treasurer</b><span class="sub">Door, members, cash and checks</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="true" data-role="all"><span class="dot"></span><span><b>Every screen</b><span class="sub">For trying out the prototype</span></span></button>
           </div>
+        </div>
+
+        <div class="card stack" data-install-card hidden>
+          <div class="section-title"><h3>Put this app on this <span data-device>device</span></h3><p class="muted">The Steering Committee app gets its own brass icon, separate from the Members app, and opens full screen. No app store needed.</p></div>
+          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install this app</button>
+          <p data-install-manual hidden></p>
         </div>
 
         <div class="card stack">
@@ -1272,6 +1297,50 @@ body.signed-out .tabbar { display: none; }
   /* ---------- Small helpers ---------- */
   const toTop = () => { const m = $('#main'), behavior = calm() ? 'auto' : 'smooth'; if (m.scrollHeight > m.clientHeight) m.scrollTo({ top: 0, behavior }); window.scrollTo({ top: 0, behavior }); };
   let toastTimer;
+  /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const showInstall = () => {
+    const can = !!window.azavInstall && !standalone();
+    // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
+    // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
+    const inMembersApp = fromMembersApp && !can;
+    const manual = inMembersApp || (!can && installWaited && !installAsked && !standalone()) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    document.querySelectorAll('[data-install-card]').forEach(c => {
+      c.hidden = !can && !manual;
+      c.querySelector('[data-install]').hidden = !can;
+      const m = c.querySelector('[data-install-manual]');
+      m.hidden = !manual;
+      m.textContent = inMembersApp
+        ? "You opened this from inside the Members app, which can't install a second app. Tap \u22EE at the top right and choose Open in Chrome. The Install button is there."
+        : matchMedia('(pointer: coarse)').matches
+        ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
+        : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
+    });
+  };
+  // Opened from the installed Members app's Profile button (it adds ?from=members-app). Remembered for this tab.
+  let fromMembersApp = false;
+  try {
+    if (new URLSearchParams(location.search).get('from') === 'members-app') {
+      sessionStorage.setItem('azav-from-members-app', '1');
+      // Take it out of the address, so "Open in Chrome" opens plain /sc/ and Chrome's tab doesn't think it's in the app.
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+    fromMembersApp = sessionStorage.getItem('azav-from-members-app') === '1';
+  } catch (e) {}
+  let installWaited = false, installAsked = false;  // asked: Chrome's install was shown; wait for a new offer
+  setTimeout(() => { installWaited = true; showInstall(); }, 4000);
+  document.addEventListener('azav-installable', () => { installAsked = false; showInstall(); });
+  addEventListener('appinstalled', () => { window.azavInstall = null; showInstall(); });
+  document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async () => {
+    const offer = window.azavInstall;
+    if (!offer) return showInstall();
+    window.azavInstall = null;  // Chrome's offer can be used once
+    installAsked = true;
+    showInstall();
+    offer.prompt();
+    try { await offer.userChoice; } catch (e) {}
+  }));
+  showInstall();
   const toast = msg => {
     $('#toast-msg').textContent = msg;
     $('#toast').hidden = false;

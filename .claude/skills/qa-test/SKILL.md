@@ -51,6 +51,70 @@ check-in, makes the next run fail for reasons that aren't bugs.
    clears.
 7. **Hostile input.** Every new or changed endpoint gets a `HostileInputTests` case
    (`DESIGN.md` D4). Check that nothing private leaks in API replies, not just on screen.
+8. **Every kind of device, not only a phone.** Run each flow as a phone (`is_mobile`,
+   `has_touch`, 390 wide), a tablet (touch, 800 wide, `screen` 800 by 1280) and a computer
+   (no touch, 1280 wide). The words must fit the device: "phone", "tablet" or "computer"
+   come from the device check and sit in `data-device` spans; "Tap" reads "Click" without
+   a touch screen (`data-tap`, `TAP`). Grep the page's visible text on a computer for
+   "phone" and "tap" and justify every hit. Example (2026-12-11): the owner, on a laptop,
+   saw "Match my phone" and "then tap I already have a code".
+9. **State the browser can lose.** Members clear an app's data, uninstall and reinstall,
+   or get a new phone, while the server and the phone itself keep what they had. After
+   each test that sets something up, run `localStorage.clear()` (and clear
+   `sessionStorage`), reload, and check that nothing contradicts the server or the
+   device. Use a virtual authenticator for fingerprint or face (below). Example
+   (2026-12-11): after "Clear data", Profile said "Not set up on this phone", and Set up
+   answered "This phone already has fingerprint or face sign-in" while the button stayed.
+10. **Signed out, and on a first visit.** Tap every tab signed out. Each screen says what
+    it's for and how to get there, never the same bare screen for every tab, and a
+    visitor can always find Join. Settings a person needs before signing in (Display)
+    must be reachable signed out. Example (2026-12-11): Renew, Members, My Card and
+    Profile all showed one identical sign-in screen, and light or dark could only be
+    changed in Profile, which needs sign-in.
+11. **Controls that can't work yet, or are done.** A button that needs input stays
+    greyed out until it has it (Email me a code with an empty box). A button whose job
+    is done, or that the device refuses, goes away or changes. Never leave a button
+    whose only result is an error message.
+12. **Installing.** Ask Chrome itself: in a persistent (not incognito) Chromium profile
+    with an Android user agent, `Page.getInstallabilityErrors` must be empty for
+    `/members/` and `/sc/`, and `Page.getAppManifest` must parse. Chrome's own install
+    pop-up can't be relied on (it holds back for weeks after an uninstall), so check the
+    app's Install card three ways: no offer (directions appear after a few seconds), a
+    fake `beforeinstallprompt` (the button appears and calls `prompt()` once), and
+    `display-mode: standalone` (no card).
+13. **The same fact everywhere.** When a rule shows up in more than one place (dues and
+    terms on the public Join page, the Members app, emails and the SC app), compare the
+    text of each. Example (2026-12-11): the public Join page still showed quarterly
+    calendar-year dues after the apps moved to 35 dollars a year from the day you join (written without a dollar sign here, because the skill loader treats "$" and a digit as an argument).
+14. **Email that "sent".** An `OutboxEmail` with status `sent` only means Gmail accepted
+    it. Yahoo-run mailboxes (yahoo.com, cox.net) filter or silently drop the club's mail
+    (`memory`: yahoo-cox-deliverability). When a tester says an email never came, check
+    the outbox status first, then the recipient's provider, before suspecting the code.
+
+### Tools for 8 to 12
+
+Playwright and the server's packages can share a venv in the scratchpad
+(`python -m venv`, then `pip install playwright -r server/requirements.txt`). Useful pieces:
+
+```python
+# A fingerprint reader that says yes (WebAuthn), for setup and sign-in:
+cdp = context.new_cdp_session(page)
+cdp.send("WebAuthn.enable")
+cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {"protocol": "ctap2", "transport": "internal",
+    "hasResidentKey": True, "hasUserVerification": True, "isUserVerified": True,
+    "automaticPresenceSimulation": True}})
+
+# Chrome offering to install, without Chrome's own rules about when:
+page.evaluate("""(() => { const e = new Event('beforeinstallprompt', {cancelable: true});
+  window.__prompted = 0; e.prompt = () => { window.__prompted++; return Promise.resolve(); };
+  e.userChoice = Promise.resolve({outcome: 'accepted'}); dispatchEvent(e); })()""")
+
+# Is the app installable? (needs launch_persistent_context: incognito always says no)
+cdp.send("Page.getInstallabilityErrors"); cdp.send("Page.getAppManifest")
+```
+
+A hash change (`#profile` to `#card`) doesn't reload the page, so timers and state carry
+over. Call `page.reload()` when a test needs a fresh page.
 
 ## Report and fix
 
@@ -65,6 +129,13 @@ the bug happened, then fix it, then run the full suite:
 ```sh
 cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club
 ```
+
+After any edit to a page's markup, check that its tags still balance (every `<div>`,
+`<section>`, `<main>` opened in the body closes in order; a short Python script over the
+HTML does it), and that each screen still sits inside `main` (its top and bottom fall
+within `main`'s box). Example (2026-12-11): a scripted copy of a card took two extra
+closing tags with it, which closed `main` early and pushed the fingerprint offer screen
+below the page, with its Not now button under the tab bar.
 
 Check page scripts with `node --check` on the extracted `<script>` blocks, and re-shoot
 the screens involved. Report what you ran and its actual output; never say "should work".

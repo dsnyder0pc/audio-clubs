@@ -8,6 +8,17 @@
 <link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
 <link rel="apple-touch-icon" href="../assets/azav-logo-256.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+  // Chrome says this app can be installed. Keep the offer for our own "Install" card, which
+  // works even when Chrome decides not to show its own pop-up (owner, 2026-12-11). Caught here,
+  // in the head, because Chrome can say so before the page's main script runs.
+  window.azavInstall = null;
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    window.azavInstall = e;
+    document.dispatchEvent(new Event('azav-installable'));
+  });
+</script>
 <meta name="apple-mobile-web-app-title" content="AZAVClub">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -419,7 +430,8 @@ legend { padding: 0; }
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 19px; font-weight: 700; letter-spacing: .01em;
   border-radius: 14px; border: 1px solid transparent;
-  cursor: pointer; padding: 0 20px;
+  cursor: pointer; padding: 10px 20px;
+  line-height: 1.25; text-align: center;  /* a label that wraps stays snug, with room above and below (owner, 2026-12-11) */
   text-decoration: none;  /* link buttons (Email Gary, Members near me) aren't underlined */
   transition: transform .08s, box-shadow .12s, filter .12s;
   -webkit-tap-highlight-color: transparent;
@@ -622,6 +634,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .wallet-btn { background: #000; color: #fff; border-color: #000; }
 .wallet-btn svg { width: 24px; height: 24px; }
 .wallet-btn[disabled] { opacity: .7; cursor: default; }
+/* A button that can't do anything yet, such as Email me a code before there's an address. */
+.btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
 .pass {
   background: #1A1D22; color: #F3EFE8; border-radius: 18px; padding: 18px;
   display: flex; flex-direction: column; gap: 10px;
@@ -945,6 +959,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="section-title"><h2>Sign in the easy way</h2><p class="muted">Next time you open the app, use your fingerprint or face. No email needed.</p></div>
             <button class="btn btn-primary" type="button" data-passkey-setup><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>
           </div>
+          <div class="card stack" data-install-card hidden>
+            <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
+            <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
+          <p data-install-manual hidden></p>
+          </div>
           <div class="btn-row">
             <button class="btn btn-secondary" type="button" data-goto="card">See my club card</button>
           </div>
@@ -1097,6 +1116,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="card stack" id="security-card"></div>
+
+        <!-- Same place as the SC app's Settings: above Display (owner, 2026-12-11). Also on My Card and after joining. -->
+        <div class="card stack" data-install-card hidden>
+          <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
+          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
+          <p data-install-manual hidden></p>
+        </div>
 
         <div class="card stack" id="display-card">
           <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this <span data-device>device</span>. Nothing to save.</p></div>
@@ -1255,6 +1281,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span><span id="wake-note"></span>If the scanner has trouble, turn your screen brightness up, or just tell the greeter your name. The code only checks you in. It doesn't hold your address or any other details.</span></div>
 
+        <div class="card stack" data-install-card hidden>
+          <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
+          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
+          <p data-install-manual hidden></p>
+        </div>
+
         <div class="card stack" id="wallet-card">
           <div class="section-title"><h3>Keep your card in your phone's wallet</h3><p class="muted">Your wallet app turns the brightness up when it shows the code, works without a signal, and can show your card on your watch.</p></div>
           <div class="btn-row">
@@ -1262,6 +1294,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
           <p class="muted">Prototype: the live button uses Google's own badge.</p>
         </div>
+
 
         <!-- Scanning another member's card isn't built yet (2026-12-09: the mock-up showed the same
              made-up "Denise Rowan" to everyone). Approved members only: it would show names. -->
@@ -1409,6 +1442,37 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const hostWatch = new MutationObserver(applyRoom);
   hostWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   applyRoom();
+  /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const showInstall = () => {
+    const can = !!window.azavInstall && !standalone();
+    // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
+    // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
+    const manual = !can && installWaited && !installAsked && !standalone() && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    document.querySelectorAll('[data-install-card]').forEach(c => {
+      c.hidden = !can && !manual;
+      c.querySelector('[data-install]').hidden = !can;
+      const m = c.querySelector('[data-install-manual]');
+      m.hidden = !manual;
+      m.textContent = matchMedia('(pointer: coarse)').matches
+        ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
+        : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
+    });
+  };
+  let installWaited = false, installAsked = false;  // asked: Chrome's install was shown; wait for a new offer
+  setTimeout(() => { installWaited = true; showInstall(); }, 4000);
+  document.addEventListener('azav-installable', () => { installAsked = false; showInstall(); });
+  addEventListener('appinstalled', () => { window.azavInstall = null; showInstall(); });
+  document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async () => {
+    const offer = window.azavInstall;
+    if (!offer) return showInstall();
+    window.azavInstall = null;  // Chrome's offer can be used once
+    installAsked = true;
+    showInstall();
+    offer.prompt();
+    try { await offer.userChoice; } catch (e) {}
+  }));
+  showInstall();
   /* ---------- Image fallback ---------- */
   $$('.photo img').forEach(img => {
     const fail = () => img.parentElement.classList.add('noimg');
@@ -2315,6 +2379,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4012 0000 7777 7777 (or 4005 5192 0000 0004 if that's declined), or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#poc-sc').hidden = !sc;
+    // From inside the installed Members app, /sc/ opens in the app's own window, which can't install
+    // another app. Tell the SC app, so its Install card can say how to get to Chrome (owner, 2026-12-11).
+    $('#poc-sc').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
     dirty = false; $('#p-note-save').hidden = true;
     renderContact(); renderAddresses(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
@@ -2541,6 +2608,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const PK_KEY = 'azav-passkey';  // which of my passkeys lives on this phone
   const hasPasskeyHere = () => {
     let id = null; try { id = localStorage.getItem(PK_KEY); } catch (e) {}
+    // 'here': the phone said it already holds one of this member's passkeys, but not which (its
+    // storage was cleared). The next fingerprint or face sign-in stores the real one.
+    if (id === 'here') return !!(ME && ME.passkeys.length);
     return !!(ME && id && ME.passkeys.some(k => k.credential === id));
   };
   const deviceName = () => {
@@ -2569,7 +2639,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       $('#join-passkey').hidden = true;
       toast('All set. Next time, sign in with your fingerprint or face.');
       if (then) then();
-    } catch (e) { toast(passkeyError(e)); }
+    } catch (e) {
+      if (e && e.name === 'InvalidStateError') {
+        // The phone already holds a passkey the club knows about (we listed them all as excluded).
+        // It's set up; remember that here so the app stops offering it (owner, 2026-12-11).
+        try { localStorage.setItem(PK_KEY, 'here'); } catch (err) {}
+        $('#join-passkey').hidden = true;
+        renderSecurity();
+        toast(`This ${DEVICE} already has fingerprint or face sign-in for the club, so you're all set.`);
+        if (then) then();
+        return;
+      }
+      toast(passkeyError(e));
+    }
   };
   const passkeySignIn = async () => {
     if (!canPasskey) { toast("This browser can't use fingerprint or face sign-in. Use an emailed code instead."); return; }
@@ -2587,7 +2669,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       } });
       try { localStorage.setItem(PK_KEY, cred.id); } catch (e) {}
       await afterSignIn(auth.after, true);
-    } catch (e) { toast(passkeyError(e)); }
+    } catch (e) {
+      // Cancelled looks the same as "this phone no longer has it" (removed in Google Passwords or iCloud Keychain).
+      toast(e && e.name === 'NotAllowedError'
+        ? `That didn't work. Try again, or use an emailed code. If fingerprint or face was removed from this ${DEVICE}, sign in with a code, then turn it off and set it up again in Profile.`
+        : passkeyError(e));
+    }
   };
 
   /* ---------- After any sign-in ---------- */
@@ -2612,17 +2699,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#signin-bio').hidden = !canPasskey;
 
   /* ---------- Email: a 6-digit code (the main way in) and a link ---------- */
+  // The two email buttons stay greyed out until the box holds something that looks like an address (owner, 2026-12-11).
+  const looksLikeEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());
   let sentTo = null, haveCode = false;  // haveCode: typing a code from an email already received (welcome, officer)
   const renderEmailCard = (to = sentTo, error = '', have = false) => {
     sentTo = to; haveCode = have;
     const el = $('#email-link-card');
     if (!to) {
       el.innerHTML = `
-        <div class="section-title"><h3>Email me a sign-in code</h3><p class="muted">For a new phone, or if fingerprint or face isn't set up yet.</p></div>
+        <div class="section-title"><h3>Email me a sign-in code</h3><p class="muted">For a new ${DEVICE}, or if fingerprint or face isn't set up yet.</p></div>
         <div class="field"><label for="si-email">Email address</label><input class="input" id="si-email" type="email" inputmode="email" autocomplete="email" value="${esc((ME && ME.email) || '')}"></div>
         <p class="error" id="si-email-err" ${error ? '' : 'hidden'}>${esc(error || 'Please enter the email address the club has for you.')}</p>
-        <button class="btn btn-primary" type="button" data-si="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a code</button>
-        <button class="btn btn-secondary" type="button" data-si="have">I already have a code</button>
+        <button class="btn btn-primary" type="button" data-si="send" ${looksLikeEmail((ME && ME.email) || '') ? '' : 'disabled'}><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a code</button>
+        <button class="btn btn-secondary" type="button" data-si="have" ${looksLikeEmail((ME && ME.email) || '') ? '' : 'disabled'}>I already have a code</button>
         <p class="muted">Your welcome email, and any email from a club officer, has a code in it. Enter your email address above, then ${TAP.toLowerCase()} <b>I already have a code</b>.</p>`;
     } else {
       el.innerHTML = `
@@ -2651,6 +2740,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       if (sentTo) { toast(e.message); } else renderEmailCard(null, e.message);
     }
   };
+  const syncEmailButtons = () => {
+    const box = $('#si-email'); if (!box) return;
+    const ok = looksLikeEmail(box.value);
+    $$('#email-link-card [data-si="send"], #email-link-card [data-si="have"]').forEach(b => { b.disabled = !ok; });
+    if (ok) { $('#si-email-err').hidden = true; box.removeAttribute('aria-invalid'); }
+  };
+  $('#email-link-card').addEventListener('input', e => { if (e.target.id === 'si-email') syncEmailButtons(); });
   $('#email-link-card').addEventListener('click', async e => {
     const act = e.target.closest('[data-si]')?.dataset.si;
     if (!act) return;
@@ -2727,7 +2823,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     finally { b.disabled = false; }
   });
   $('#link-new').addEventListener('click', () => { auth.after = 'profile'; renderEmailCard(null); showTab('signin', true); });
-  $$('[data-signin-renew]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); auth.after = 'renew'; renderEmailCard(null); $('#si-email').value = $('#j-email').value; showTab('signin', true); }));
+  $$('[data-signin-renew]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); auth.after = 'renew'; renderEmailCard(null); $('#si-email').value = $('#j-email').value; syncEmailButtons(); showTab('signin', true); }));
 
   /* ---------- My Profile: signing in ---------- */
   const renderSecurity = () => {
@@ -2751,7 +2847,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (act === 'on') setUpPasskey();
     if (act === 'off') {
       let id = null; try { id = localStorage.getItem(PK_KEY); } catch (err) {}
-      const k = ME.passkeys.find(x => x.credential === id);
+      const k = ME.passkeys.find(x => x.credential === id) || (id === 'here' && ME.passkeys.length === 1 ? ME.passkeys[0] : null);
       try {
         if (k) await api(`passkey/${k.id}/delete`, {});
         try { localStorage.removeItem(PK_KEY); } catch (err) {}
