@@ -1098,9 +1098,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card stack" id="security-card"></div>
 
         <div class="card stack">
-          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this phone or computer. Nothing to save.</p></div>
+          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this <span data-device>device</span>. Nothing to save.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
-            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
           </div>
@@ -1170,7 +1170,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <img class="hero-logo" src="../assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
         <div class="stack">
           <h1 id="signin-title">Sign in</h1>
-          <p style="color:var(--text-2)">Welcome back. There's no password to remember.</p>
+          <p style="color:var(--text-2)" id="signin-sub">Welcome back. There's no password to remember.</p>
         </div>
         <div class="notice on" id="si-paid" role="status" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="si-paid-text"></span></div>
         <div class="btn-row">
@@ -1178,6 +1178,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
         <div class="or-divider">or</div>
         <div class="card stack" id="email-link-card"></div>
+        <p id="signin-join" hidden>Not a member yet? <a href="#join">Join the club</a>.</p>
         <p class="muted">Need a hand? Any club officer can help at a monthly gathering, or send you a sign-in link.</p>
       </div>
     </section>
@@ -1371,7 +1372,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-  /* ---------- Theme: "Match my phone" by default, or a member's own choice ---------- */
+  /* ---------- Theme: "Match my device" (phone, tablet or computer) by default, or a member's own choice ---------- */
   const root = document.documentElement;
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let pref = 'auto';
@@ -1433,6 +1434,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }
     if (needsSignIn.includes(name) && !auth.signedIn) { auth.after = name; name = 'signin'; }
     if (name === 'signin' && auth.signedIn) name = auth.after;
+    if (name === 'signin') {
+      // Say what signing in is for, so each tab doesn't look like the same screen (owner, 2026-12-11).
+      const why = { renew: 'Sign in to renew your membership.', members: 'Sign in to see members near you.',
+                    card: 'Sign in to show your club card.', profile: 'Sign in to see and change your profile.' }[auth.after];
+      $('#signin-sub').textContent = (why || 'Welcome back.') + " There's no password to remember.";
+      $('#signin-join').hidden = !why;
+    }
     if (name !== 'profile' && !$('#view-profile').hidden) leaveProfile();
     document.dispatchEvent(new CustomEvent('view', { detail: name }));
     views.forEach(v => $('#view-' + v).hidden = v !== name);
@@ -2517,6 +2525,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const DEVICE = !TOUCH ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
   const TAP = TOUCH ? 'Tap' : 'Click';
+  document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });  // Display card, and any other device words in the page
   const PK_KEY = 'azav-passkey';  // which of my passkeys lives on this phone
   const hasPasskeyHere = () => {
     let id = null; try { id = localStorage.getItem(PK_KEY); } catch (e) {}

@@ -1005,7 +1005,7 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack" id="role-card" hidden>
-          <div class="section-title"><h3 id="role-title">Preview a role</h3><p class="muted">Each role sees only what it needs. This changes only what this phone shows you; the server still checks your real roles.</p></div>
+          <div class="section-title"><h3 id="role-title">Preview a role</h3><p class="muted">Each role sees only what it needs. This changes only what this <span data-device>device</span> shows you; the server still checks your real roles.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="role-title" id="role-choice">
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="greeter"><span class="dot"></span><span><b>Greeter</b><span class="sub">Door check-in: names and status only</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="caller"><span class="dot"></span><span><b>Welcome caller</b><span class="sub">Welcome calls only</span></span></button>
@@ -1015,9 +1015,9 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack">
-          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Shared with the Members app on this phone.</p></div>
+          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Shared with the Members app on this <span data-device>device</span>.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
-            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
           </div>
@@ -1244,6 +1244,9 @@ body.signed-out .tabbar { display: none; }
   const root = document.documentElement;
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let pref = 'auto';
+  // Say phone, tablet or computer as the Members app does (pointer type, then screen size); "device" until then.
+  const DEVICE = !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+  document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });
   try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
   const deviceRoom = () => {
     const host = root.dataset.theme;

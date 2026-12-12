@@ -125,7 +125,8 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - `dim`: "Dimmed Listening Room", charcoal with a brass accent.
   - `light`: a warm gallery look.
 - Keep `data-room` separate from `data-theme`, which the claude.ai artifact viewer sets.
-- The display preference (`auto`, `dim` or `light`) is stored in localStorage under `azav-display`. `auto` follows the phone or viewer setting.
+- The display preference (`auto`, `dim` or `light`) is stored in localStorage under `azav-display`. `auto` follows the device or viewer setting, and its label reads "Match my phone", "tablet" or "computer" from the device check (a coarse pointer, then screen size).
+- Never assume a phone in copy (owner, 2026-12-11). Words that depend on the device go in a `data-device` span, which says "device" until the script fills in phone, tablet or computer.
 - The choice lives in a **Display** card in My Profile, not in the header. A header switch clipped the club name on phones.
 - Key dim tokens:
   - surfaces: `--surface #121417`, `--card #1A1D22`

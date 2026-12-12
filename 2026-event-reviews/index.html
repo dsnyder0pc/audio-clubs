@@ -73,9 +73,9 @@
     </nav>
     <div class="display">
       <h2 id="display-title">Display</h2>
-      <p>Changes right away on this phone or computer, here and in the Members app.</p>
+      <p>Changes right away on this <span data-device>device</span>, here and in the Members app.</p>
       <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
-        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
         <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
         <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
       </div>
@@ -87,6 +87,9 @@
     var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
     var pref = window.azavPref || 'auto';
     var buttons = document.querySelectorAll('#display-choice [data-pref]');
+    // Phone, tablet or computer, worked out as the Members app does; "device" if the script can't run.
+    var device = !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+    document.querySelectorAll('[data-device]').forEach(function (s) { s.textContent = device; });
     function apply() {
       var room = pref === 'auto' ? (dark.matches ? 'dim' : 'light') : pref;
       root.dataset.room = room;
