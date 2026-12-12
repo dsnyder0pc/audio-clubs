@@ -45,8 +45,9 @@ NEWSLETTERS = [  # (month number, file on GoDaddy)
     (11, "NOVEMBER%202026%20AAVC%20Newsletter-38b6d73.pdf"),
 ]
 
-REVIEWS = {  # key: (title, date or None, file on GoDaddy)
-    "cameras": ("Cameras for Filming Audio Shows", None, "Cameras%20for%20Filming%20Audio%20Shows.pdf"),
+REVIEWS = {  # key: (title, date, file on GoDaddy[, caption in place of the date])
+    "cameras": ("Cameras for Filming Audio Shows", date(2026, 1, 24), "Cameras%20for%20Filming%20Audio%20Shows.pdf",
+                "A buying guide, January 2026"),
     "member-music-night": ("Member Music Night", date(2026, 2, 25), "Member%20Music%20Night.pdf"),
     "lmc-momentum-z": ("LMC Scottsdale Momentum Z Debut", date(2026, 3, 5), "LMC%20Momentum%20Z%20Debut%20Event.pdf"),
     "trinaural": ("The SST Trinaural Processor", date(2026, 3, 25), "The%20SST%20Trinaural%20Processor.pdf"),
@@ -54,7 +55,7 @@ REVIEWS = {  # key: (title, date or None, file on GoDaddy)
     "vinyl-vino": ("Cinematic Home A/V Vinyl and Vino", date(2026, 5, 1), "Cinematic%20Home%20AV%20Vinyl%20%26%20Vino%20Event.pdf"),
     "ravenscroft": ("Chamber @ Ravenscroft: The Power of Six", date(2026, 5, 9), "Chamber%20%40%20Ravenscroft%20-%20The%20Power%20of%20Six.pdf"),
     "lmc-wilson": ("LMC Wilson Audio Autobiography", date(2026, 5, 22), "LMC%20Wilson%20Audio%20Autobiography%20Event-e04d705.pdf"),
-    "lmc-tempe-amps": ("LMC Tempe Amp Comparison", date(2026, 6, 18), "LMC%20Tempe%20Amp%20Comparison%20Event.pdf"),
+    "lmc-tempe-amps": ("LMC Tempe Amp Comparison: Tube vs. Solid-State", date(2026, 6, 18), "LMC%20Tempe%20Amp%20Comparison%20Event.pdf"),
     "final-m35": ("Final Model M35+ Demo", date(2026, 7, 18), "Final%20Model%2035%20Demo%20Event-7bf4649.pdf"),
     "speaker-cables": ("Speaker Cable Comparison", date(2026, 8, 22), "Speaker%20Cable%20Comparison%20Event.pdf"),
     "cinematic-speakers": ("Cinematic Home A/V Speaker Comparison", date(2026, 9, 23), "Cinematic%20Home%20AV%20Speaker%20Comparison%20Event.pdf"),
@@ -77,7 +78,7 @@ EVENTS = [  # (date, time, title, where, description, review key)
      "A blind comparison of eight speaker cables, cheap and expensive, using Paul Johnson's ABX comparator switch.", "speaker-cables"),
     (date(2026, 7, 18), "2 to 6 PM", "Final Model M35+ demo", FAITH,
      "The flagship Final M35+ electrostatics against the M15, driven by Coda Class A amplification.", "final-m35"),
-    (date(2026, 6, 18), "6 to 8:30 PM", "Tube vs. solid-state at LMC Tempe", "LMC Tempe, 1705 W Ruby Dr, Suite 109, Tempe", "", "lmc-tempe-amps"),
+    (date(2026, 6, 18), "6 to 8:30 PM", "Amp comparison at LMC Tempe: tube vs. solid-state", "LMC Tempe, 1705 W Ruby Dr, Suite 109, Tempe", "", "lmc-tempe-amps"),
     (date(2026, 5, 22), "", "Wilson Audio Autobiography at LMC", "LMC Home Entertainment", "", "lmc-wilson"),
     (date(2026, 5, 9), "7 PM", "Chamber @ Ravenscroft: The Power of Six", "Ravenscroft Hall, Scottsdale",
      "String sextets by Brahms and Glière, with a club gathering in the lobby before and after.", "ravenscroft"),
@@ -110,13 +111,14 @@ def page(path, title, body, description=""):
     links = "\n".join(f'      <a href="{href}"{cur if href == path else ""}>{label}</a>' for href, label in NAV)
     doc_title = "Arizona Audio/Video Club" if path == "/" else f"{title}, Arizona Audio/Video Club"
     forward = FORWARD if path == "/" else ""
+    THEME, DISPLAY = THEME_JS, DISPLAY_JS
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121417">
-<meta name="robots" content="noindex, nofollow">
+{THEME}<meta name="robots" content="noindex, nofollow">
 <title>{escape(doc_title)}</title>
 <meta name="description" content="{escape(description or 'A friendly club of music lovers, tinkerers and home-theater fans in the Phoenix area, meeting every month to listen, compare and learn.')}">
 {forward}<link rel="icon" type="image/png" href="/assets/azav-logo-96.png">
@@ -157,12 +159,58 @@ def page(path, title, body, description=""):
       <a href="/sc/">Steering Committee app</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
+    <div class="display">
+      <h2 id="display-title">Display</h2>
+      <p>Changes right away on this phone or computer, here and in the Members app.</p>
+      <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+      </div>
+    </div>
   </div>
 </footer>
-</body>
+{DISPLAY}</body>
 </html>
 """
 
+
+THEME_JS = """<script>
+  // Display: the visitor's choice (shared with the Members app), or the phone's setting.
+  // Runs before the page draws, so it never flashes the wrong palette.
+  (function () {
+    var pref = 'auto';
+    try { var s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+    var room = pref === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dim' : 'light') : pref;
+    document.documentElement.dataset.room = room;
+    window.azavPref = pref;
+  })();
+</script>
+"""
+
+DISPLAY_JS = """<script>
+  (function () {
+    var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+    var pref = window.azavPref || 'auto';
+    var buttons = document.querySelectorAll('#display-choice [data-pref]');
+    function apply() {
+      var room = pref === 'auto' ? (dark.matches ? 'dim' : 'light') : pref;
+      root.dataset.room = room;
+      document.querySelector('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+      buttons.forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.pref === pref)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pref = b.dataset.pref;
+        try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+        apply();
+      });
+    });
+    dark.addEventListener('change', apply);
+    apply();
+  })();
+</script>
+"""
 
 FORWARD = """<script>
   // Links from before the Members app moved to /members/ (sign-in links, card codes,
@@ -241,7 +289,7 @@ def build():
     <div class="card">
       <h2>Come as a guest</h2>
       <p>Your first visit is free. Tell the greeter at the door it's your first time.</p>
-      <p class="muted">Dues are $35 a year, less if you join later in the year. One membership covers your household.</p>
+      <p class="muted">Dues are $35 a year, and your year starts the day you join. One membership covers your household.</p>
       <div class="row"><a class="btn btn-primary" href="/join">How to join</a></div>
     </div>
   </section>
@@ -288,13 +336,8 @@ def build():
   <section>
     <h2>Dues</h2>
     <div class="card" style="margin-top:20px">
-      <p>Membership runs for the calendar year. The dues get smaller as the year goes on.</p>
-      <div class="roles">
-        <div><span>Join January to March</span><span class="num">$35</span></div>
-        <div><span>Join April to June</span><span class="num">$25</span></div>
-        <div><span>Join July to September</span><span class="num">$15</span></div>
-        <div><span>Join October to December</span><span class="num">$35, and that covers next year too</span></div>
-      </div>
+      <p>Dues are <b class="num">$35</b> a year. Your year starts the day you join, so there's no wrong time to sign up.</p>
+      <p>We'll email you before your year is up, and renewing keeps the same date.</p>
       <p class="muted">One membership covers your household: your spouse, partner or family at home.</p>
     </div>
   </section>
@@ -302,7 +345,7 @@ def build():
     <h2>Other ways to pay</h2>
     <div class="grid two" style="margin-top:20px">
       <div class="card"><h3>At a meeting</h3><p>Pay the Treasurer by cash or check at any meeting.</p></div>
-      <div class="card"><h3>By mail</h3><p>Make your check payable to Arizona Audio Video Club and mail it to:</p><p>Paul Johnson<br>801 East Camelback Road<br>Phoenix, Arizona 85014</p></div>
+      <div class="card"><h3>Away from Arizona?</h3><p>Join or renew in the Members app from anywhere, with PayPal or a card. It takes about five minutes.</p><div class="row"><a class="btn btn-ghost" href="/members/">Open the Members app</a></div></div>
     </div>
   </section>""", "How to join the Arizona Audio/Video Club: dues, guest visits and ways to pay.")
 
@@ -317,10 +360,10 @@ def build():
   <section><div class="card"><p>Events from 2020 to 2025, with photos, are still on the <a href="https://azavclub.com/past-events">current club site</a>. They move here before it closes.</p></div></section>""",
         "Club events in 2026, with links to the full reviews.")
 
-    rv = sorted(REVIEWS.items(), key=lambda kv: kv[1][1] or date(2026, 1, 1), reverse=True)
+    rv = sorted(REVIEWS.items(), key=lambda kv: kv[1][1], reverse=True)
     pages["/2026-event-reviews"] = ("2026 event reviews", f"""  <h1 class="title">2026 event reviews</h1>
   <p class="lede">Write-ups and photos from each event, by David Das, the club's event reviewer. Tap one to open it.</p>
-  <section><div class="covers">{"".join(cover(GD + f, f"/assets/reviews/2026-{k}.jpg", t, day(d) if d else "") for k, (t, d, f) in rv)}</div></section>
+  <section><div class="covers">{"".join(cover(GD + r[2], f"/assets/reviews/2026-{k}.jpg", r[0], r[3] if len(r) > 3 else day(r[1])) for k, r in rv)}</div></section>
   <section><div class="card"><p>Reviews from 2024 and 2025 are on the <a href="https://azavclub.com/2025-event-reviews">current club site</a> for now.</p></div></section>""",
         "Reviews of 2026 club events, with photos.")
 

@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121417">
+<script>
+  // Display: the visitor's choice (shared with the Members app), or the phone's setting.
+  // Runs before the page draws, so it never flashes the wrong palette.
+  (function () {
+    var pref = 'auto';
+    try { var s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+    var room = pref === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dim' : 'light') : pref;
+    document.documentElement.dataset.room = room;
+    window.azavPref = pref;
+  })();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <title>2026 newsletters, Arizona Audio/Video Club</title>
 <meta name="description" content="The Arizona Audio/Video Club&#x27;s 2026 newsletters.">
@@ -60,7 +71,38 @@
       <a href="/sc/">Steering Committee app</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
+    <div class="display">
+      <h2 id="display-title">Display</h2>
+      <p>Changes right away on this phone or computer, here and in the Members app.</p>
+      <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+      </div>
+    </div>
   </div>
 </footer>
+<script>
+  (function () {
+    var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+    var pref = window.azavPref || 'auto';
+    var buttons = document.querySelectorAll('#display-choice [data-pref]');
+    function apply() {
+      var room = pref === 'auto' ? (dark.matches ? 'dim' : 'light') : pref;
+      root.dataset.room = room;
+      document.querySelector('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+      buttons.forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.pref === pref)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pref = b.dataset.pref;
+        try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+        apply();
+      });
+    });
+    dark.addEventListener('change', apply);
+    apply();
+  })();
+</script>
 </body>
 </html>

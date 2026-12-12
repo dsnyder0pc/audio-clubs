@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121417">
+<script>
+  // Display: the visitor's choice (shared with the Members app), or the phone's setting.
+  // Runs before the page draws, so it never flashes the wrong palette.
+  (function () {
+    var pref = 'auto';
+    try { var s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+    var room = pref === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dim' : 'light') : pref;
+    document.documentElement.dataset.room = room;
+    window.azavPref = pref;
+  })();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <title>Join, Arizona Audio/Video Club</title>
 <meta name="description" content="How to join the Arizona Audio/Video Club: dues, guest visits and ways to pay.">
@@ -64,13 +75,8 @@
   <section>
     <h2>Dues</h2>
     <div class="card" style="margin-top:20px">
-      <p>Membership runs for the calendar year. The dues get smaller as the year goes on.</p>
-      <div class="roles">
-        <div><span>Join January to March</span><span class="num">$35</span></div>
-        <div><span>Join April to June</span><span class="num">$25</span></div>
-        <div><span>Join July to September</span><span class="num">$15</span></div>
-        <div><span>Join October to December</span><span class="num">$35, and that covers next year too</span></div>
-      </div>
+      <p>Dues are <b class="num">$35</b> a year. Your year starts the day you join, so there's no wrong time to sign up.</p>
+      <p>We'll email you before your year is up, and renewing keeps the same date.</p>
       <p class="muted">One membership covers your household: your spouse, partner or family at home.</p>
     </div>
   </section>
@@ -78,7 +84,7 @@
     <h2>Other ways to pay</h2>
     <div class="grid two" style="margin-top:20px">
       <div class="card"><h3>At a meeting</h3><p>Pay the Treasurer by cash or check at any meeting.</p></div>
-      <div class="card"><h3>By mail</h3><p>Make your check payable to Arizona Audio Video Club and mail it to:</p><p>Paul Johnson<br>801 East Camelback Road<br>Phoenix, Arizona 85014</p></div>
+      <div class="card"><h3>Away from Arizona?</h3><p>Join or renew in the Members app from anywhere, with PayPal or a card. It takes about five minutes.</p><div class="row"><a class="btn btn-ghost" href="/members/">Open the Members app</a></div></div>
     </div>
   </section>
 </main>
@@ -91,7 +97,38 @@
       <a href="/sc/">Steering Committee app</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
+    <div class="display">
+      <h2 id="display-title">Display</h2>
+      <p>Changes right away on this phone or computer, here and in the Members app.</p>
+      <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+      </div>
+    </div>
   </div>
 </footer>
+<script>
+  (function () {
+    var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+    var pref = window.azavPref || 'auto';
+    var buttons = document.querySelectorAll('#display-choice [data-pref]');
+    function apply() {
+      var room = pref === 'auto' ? (dark.matches ? 'dim' : 'light') : pref;
+      root.dataset.room = room;
+      document.querySelector('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+      buttons.forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.pref === pref)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pref = b.dataset.pref;
+        try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+        apply();
+      });
+    });
+    dark.addEventListener('change', apply);
+    apply();
+  })();
+</script>
 </body>
 </html>

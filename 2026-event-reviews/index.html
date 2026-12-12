@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121417">
+<script>
+  // Display: the visitor's choice (shared with the Members app), or the phone's setting.
+  // Runs before the page draws, so it never flashes the wrong palette.
+  (function () {
+    var pref = 'auto';
+    try { var s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
+    var room = pref === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dim' : 'light') : pref;
+    document.documentElement.dataset.room = room;
+    window.azavPref = pref;
+  })();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <title>2026 event reviews, Arizona Audio/Video Club</title>
 <meta name="description" content="Reviews of 2026 club events, with photos.">
@@ -48,7 +59,7 @@
 <main class="wrap">
   <h1 class="title">2026 event reviews</h1>
   <p class="lede">Write-ups and photos from each event, by David Das, the club's event reviewer. Tap one to open it.</p>
-  <section><div class="covers"><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Multichannel%20Final%20Speaker%20Demo%20Event.pdf"><img src="/assets/reviews/2026-multichannel-final.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Multichannel Final Speaker Demo</span><span class="s">Saturday, October 24, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cinematic%20Home%20AV%20Speaker%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-cinematic-speakers.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cinematic Home A/V Speaker Comparison</span><span class="s">Wednesday, September 23, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Speaker%20Cable%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-speaker-cables.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Speaker Cable Comparison</span><span class="s">Saturday, August 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Final%20Model%2035%20Demo%20Event-7bf4649.pdf"><img src="/assets/reviews/2026-final-m35.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Final Model M35+ Demo</span><span class="s">Saturday, July 18, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Tempe%20Amp%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-lmc-tempe-amps.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Tempe Amp Comparison</span><span class="s">Thursday, June 18, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Wilson%20Audio%20Autobiography%20Event-e04d705.pdf"><img src="/assets/reviews/2026-lmc-wilson.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Wilson Audio Autobiography</span><span class="s">Friday, May 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Chamber%20%40%20Ravenscroft%20-%20The%20Power%20of%20Six.pdf"><img src="/assets/reviews/2026-ravenscroft.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Chamber @ Ravenscroft: The Power of Six</span><span class="s">Saturday, May 9, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cinematic%20Home%20AV%20Vinyl%20%26%20Vino%20Event.pdf"><img src="/assets/reviews/2026-vinyl-vino.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cinematic Home A/V Vinyl and Vino</span><span class="s">Friday, May 1, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/AXPONA%202026%20Summary%20Event.pdf"><img src="/assets/reviews/2026-axpona-2026.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">AXPONA 2026 Summary</span><span class="s">Wednesday, April 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/The%20SST%20Trinaural%20Processor.pdf"><img src="/assets/reviews/2026-trinaural.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">The SST Trinaural Processor</span><span class="s">Wednesday, March 25, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Momentum%20Z%20Debut%20Event.pdf"><img src="/assets/reviews/2026-lmc-momentum-z.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Scottsdale Momentum Z Debut</span><span class="s">Thursday, March 5, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Member%20Music%20Night.pdf"><img src="/assets/reviews/2026-member-music-night.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Member Music Night</span><span class="s">Wednesday, February 25, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cameras%20for%20Filming%20Audio%20Shows.pdf"><img src="/assets/reviews/2026-cameras.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cameras for Filming Audio Shows</span></a></div></section>
+  <section><div class="covers"><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Multichannel%20Final%20Speaker%20Demo%20Event.pdf"><img src="/assets/reviews/2026-multichannel-final.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Multichannel Final Speaker Demo</span><span class="s">Saturday, October 24, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cinematic%20Home%20AV%20Speaker%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-cinematic-speakers.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cinematic Home A/V Speaker Comparison</span><span class="s">Wednesday, September 23, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Speaker%20Cable%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-speaker-cables.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Speaker Cable Comparison</span><span class="s">Saturday, August 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Final%20Model%2035%20Demo%20Event-7bf4649.pdf"><img src="/assets/reviews/2026-final-m35.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Final Model M35+ Demo</span><span class="s">Saturday, July 18, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Tempe%20Amp%20Comparison%20Event.pdf"><img src="/assets/reviews/2026-lmc-tempe-amps.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Tempe Amp Comparison: Tube vs. Solid-State</span><span class="s">Thursday, June 18, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Wilson%20Audio%20Autobiography%20Event-e04d705.pdf"><img src="/assets/reviews/2026-lmc-wilson.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Wilson Audio Autobiography</span><span class="s">Friday, May 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Chamber%20%40%20Ravenscroft%20-%20The%20Power%20of%20Six.pdf"><img src="/assets/reviews/2026-ravenscroft.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Chamber @ Ravenscroft: The Power of Six</span><span class="s">Saturday, May 9, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cinematic%20Home%20AV%20Vinyl%20%26%20Vino%20Event.pdf"><img src="/assets/reviews/2026-vinyl-vino.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cinematic Home A/V Vinyl and Vino</span><span class="s">Friday, May 1, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/AXPONA%202026%20Summary%20Event.pdf"><img src="/assets/reviews/2026-axpona-2026.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">AXPONA 2026 Summary</span><span class="s">Wednesday, April 22, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/The%20SST%20Trinaural%20Processor.pdf"><img src="/assets/reviews/2026-trinaural.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">The SST Trinaural Processor</span><span class="s">Wednesday, March 25, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/LMC%20Momentum%20Z%20Debut%20Event.pdf"><img src="/assets/reviews/2026-lmc-momentum-z.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">LMC Scottsdale Momentum Z Debut</span><span class="s">Thursday, March 5, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Member%20Music%20Night.pdf"><img src="/assets/reviews/2026-member-music-night.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Member Music Night</span><span class="s">Wednesday, February 25, 2026</span></a><a class="cover" href="https://img1.wsimg.com/blobby/go/98f371a9-0161-4be0-b668-85bde512384d/Cameras%20for%20Filming%20Audio%20Shows.pdf"><img src="/assets/reviews/2026-cameras.jpg" alt="" loading="lazy" width="480" height="621"><span class="t">Cameras for Filming Audio Shows</span><span class="s">A buying guide, January 2026</span></a></div></section>
   <section><div class="card"><p>Reviews from 2024 and 2025 are on the <a href="https://azavclub.com/2025-event-reviews">current club site</a> for now.</p></div></section>
 </main>
 
@@ -60,7 +71,38 @@
       <a href="/sc/">Steering Committee app</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
+    <div class="display">
+      <h2 id="display-title">Display</h2>
+      <p>Changes right away on this phone or computer, here and in the Members app.</p>
+      <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
+        <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my phone</b><span class="sub">Uses the light or dark setting on your device</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
+      </div>
+    </div>
   </div>
 </footer>
+<script>
+  (function () {
+    var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+    var pref = window.azavPref || 'auto';
+    var buttons = document.querySelectorAll('#display-choice [data-pref]');
+    function apply() {
+      var room = pref === 'auto' ? (dark.matches ? 'dim' : 'light') : pref;
+      root.dataset.room = room;
+      document.querySelector('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
+      buttons.forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.pref === pref)); });
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        pref = b.dataset.pref;
+        try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
+        apply();
+      });
+    });
+    dark.addEventListener('change', apply);
+    apply();
+  })();
+</script>
 </body>
 </html>
