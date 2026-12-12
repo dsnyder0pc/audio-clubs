@@ -1206,10 +1206,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <p style="color:var(--text-2)" id="signin-sub">Welcome back. There's no password to remember.</p>
         </div>
         <div class="notice on" id="si-paid" role="status" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span id="si-paid-text"></span></div>
-        <div class="btn-row">
-          <button class="btn btn-primary" type="button" id="signin-bio"><svg aria-hidden="true"><use href="#i-finger"/></svg>Sign in with fingerprint or face</button>
+        <!-- Fingerprint or face comes first only on a device where it's been set up. Elsewhere the emailed
+             code leads, so a first-timer doesn't try a fingerprint the club has never seen (Jim, 2026-12-12). -->
+        <div class="stack" id="signin-bio-wrap">
+          <div class="btn-row">
+            <button class="btn btn-primary" type="button" id="signin-bio"><svg aria-hidden="true"><use href="#i-finger"/></svg>Sign in with fingerprint or face</button>
+          </div>
+          <p class="muted" id="signin-bio-note" hidden>Only if you've set it up before. The first time, use an emailed code.</p>
+          <div class="notice" id="signin-bio-err" role="alert" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span></span></div>
         </div>
-        <div class="or-divider">or</div>
+        <div class="or-divider" id="signin-or">or</div>
         <div class="card stack" id="email-link-card"></div>
         <p id="signin-join" hidden>Not a member yet? <a href="#join">Join the club</a>.</p>
         <p class="muted">Need a hand? Any club officer can help at a monthly gathering, or send you a sign-in link.</p>
@@ -1491,8 +1497,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
   /* ---------- Toast ---------- */
   let toastTimer;
-  const toast = msg => {
+  // kind 'info' for anything that didn't work, so a failure never shows a check mark.
+  const toast = (msg, kind) => {
     $('#toast-msg').textContent = msg;
+    $('#toast use').setAttribute('href', kind === 'info' ? '#i-info' : '#i-check');
     $('#toast').hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $('#toast').hidden = true, 2800);
@@ -1521,6 +1529,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
                     card: 'Sign in to show your club card.', profile: 'Sign in to see and change your profile.' }[auth.after];
       $('#signin-sub').textContent = (why || 'Welcome back.') + " There's no password to remember.";
       $('#signin-join').hidden = !why;
+      orderSignIn();
     }
     if (name !== 'profile' && !$('#view-profile').hidden) leaveProfile();
     document.dispatchEvent(new CustomEvent('view', { detail: name }));
@@ -2619,6 +2628,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (id === 'here') return !!(ME && ME.passkeys.length);
     return !!(ME && id && ME.passkeys.some(k => k.credential === id));
   };
+  // Signed out, the server's list isn't known: this device has signed in with fingerprint or face before
+  // (or set it up) if it remembers one. Sign out keeps it; only Remove in Profile clears it.
+  const passkeyRemembered = () => { try { return !!localStorage.getItem(PK_KEY); } catch (e) { return false; } };
   const deviceName = () => {
     const u = navigator.userAgent;
     return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android phone' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows computer' : 'This device';
@@ -2656,11 +2668,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         if (then) then();
         return;
       }
-      toast(passkeyError(e));
+      toast(passkeyError(e), 'info');
     }
   };
   const passkeySignIn = async () => {
-    if (!canPasskey) { toast("This browser can't use fingerprint or face sign-in. Use an emailed code instead."); return; }
+    if (!canPasskey) { toast("This browser can't use fingerprint or face sign-in. Use an emailed code instead.", 'info'); return; }
+    bioError('');
     try {
       const o = await api('passkey/login/options', {});
       const cred = await navigator.credentials.get({ publicKey: {
@@ -2676,9 +2689,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       try { localStorage.setItem(PK_KEY, cred.id); } catch (e) {}
       await afterSignIn(auth.after, true);
     } catch (e) {
-      // Cancelled looks the same as "this phone no longer has it" (removed in Google Passwords or iCloud Keychain).
-      toast(e && e.name === 'NotAllowedError'
-        ? `That didn't work. Try again, or use an emailed code. If fingerprint or face was removed from this ${DEVICE}, sign in with a code, remove it under Phones and computers in Profile, and set it up again.`
+      // Cancelled looks the same as "this device doesn't have it" (never set up here, or removed in
+      // Google Passwords or iCloud Keychain). Said on the screen, not in a toast that vanishes before it's read.
+      bioError(e && e.name === 'NotAllowedError'
+        ? (passkeyRemembered()
+          ? `That didn't work. Try again, or use an emailed code. If fingerprint or face was removed from this ${DEVICE}, sign in with a code, remove it under Phones and computers in Profile, and set it up again.`
+          : `Fingerprint or face isn't set up for the club on this ${DEVICE} yet. Use an emailed code instead. Once you're signed in, the app offers to set it up.`)
         : passkeyError(e));
     }
   };
@@ -2701,6 +2717,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#passkey-yes').addEventListener('click', () => setUpPasskey(() => passkeyThen ? passkeyThen() : showTab('profile', true)));
   $('#passkey-no').addEventListener('click', () => passkeyThen ? passkeyThen() : showTab('profile', true));
   $$('[data-passkey-setup]').forEach(b => b.addEventListener('click', () => setUpPasskey()));
+  const bioError = msg => { const n = $('#signin-bio-err'); n.querySelector('span').textContent = msg; n.hidden = !msg; };
+  // Fingerprint first where it's been set up on this device; otherwise the emailed code first.
+  function orderSignIn() {
+    const here = passkeyRemembered(), wrap = $('#signin-bio-wrap'), or = $('#signin-or'), card = $('#email-link-card');
+    const btn = $('#signin-bio');
+    btn.classList.toggle('btn-primary', here); btn.classList.toggle('btn-secondary', !here);
+    $('#signin-bio-note').hidden = here;
+    bioError('');
+    if (here) { card.before(wrap); wrap.after(or); } else { wrap.before(card); card.after(or); }
+  }
   $('#signin-bio').addEventListener('click', passkeySignIn);
   $('#signin-bio').hidden = !canPasskey;
 

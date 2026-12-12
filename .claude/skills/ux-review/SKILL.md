@@ -44,6 +44,12 @@ Cover the **persona matrix**. A screen that's right for one person is often wron
 | Lapsed | `frank.delgado@example.com` |
 | Lifetime | `walt.brenner@example.com` |
 | SC roles (`--app sc`) | give one with `grant_role`, then sign in as that member |
+| First time on this device, arriving from an email button | no `--as`, empty localStorage, open the link the email uses (such as `/members/#renew`) |
+| Back on a device they've used before, signed out | no `--as`, with the localStorage a past sign-in leaves (such as `azav-passkey`) |
+
+The first-timer matters most and is the easiest to miss, because the developer's browser
+always remembers something. Walk every sign-in and payment flow as that person, starting
+from the email, and actually press the button the screen puts first.
 
 Also look at each screen as a **computer** user (1280 wide, no touch) and a **tablet** user,
 not only a phone: the words, the layout and what's offered should fit each one.
@@ -102,6 +108,24 @@ do**. Then check:
     tab bar: signed out, from a link in an email, from inside another installed app (the
     Members app's Profile opens the SC app in its own window, where installing isn't
     possible), and after an app has been uninstalled.
+
+15. **The first thing offered works for this person, on this device, now.** The biggest,
+    first button should be the one most likely to succeed for this person in their
+    current state, not the one that's best once everything is set up. Something that
+    can only work after setup (fingerprint or face, a saved card, auto-renew, a scan) goes
+    second, says when to use it, or is hidden until it can work. Ask of every primary
+    button: "what happens if a first-timer presses this?" If the honest answer is "it
+    fails", the screen is wrong, even if the error message is clear. Example (2026-12-12):
+    Jim came from a renewal reminder email to a Sign in screen led by a big "Sign in with
+    fingerprint or face" button. He'd never set it up, pressed it anyway, and it failed.
+    The emailed code now leads on any device that has never used fingerprint or face.
+16. **Failure messages fit the likely cause and stay long enough to read.** A message
+    written for one cause ("if fingerprint or face was removed from this phone") confuses
+    the person it doesn't fit (someone who never set it up). Use what the app knows
+    (this device's history, signed in or not) to pick the message. Anything longer than
+    one short sentence, and every error, belongs on the screen next to the button, not
+    in a toast that vanishes after a few seconds. Never show a check mark on a failure.
+    Time each toast: an older reader needs about a second per 4 words.
 
 ## 3. Report
 
