@@ -92,7 +92,7 @@ check-in, makes the next run fail for reasons that aren't bugs.
     calendar-year dues after the apps moved to 35 dollars a year from the day you join (written without a dollar sign here, because the skill loader treats "$" and a digit as an argument).
 14. **Email that "sent".** An `OutboxEmail` with status `sent` only means Gmail accepted
     it. Yahoo-run mailboxes (yahoo.com, cox.net) filter or silently drop the club's mail
-    (`memory`: yahoo-cox-deliverability). When a tester says an email never came, check
+    (`STATUS.md`, Watching). When a tester says an email never came, check
     the outbox status first, then the recipient's provider, before suspecting the code.
 
 ### Tools for 8 to 12

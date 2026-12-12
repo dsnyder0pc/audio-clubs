@@ -250,7 +250,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D17. Welcome calls and approval (A6)
 
-- **Status:** decided (dsnyder, 2026-12-08 and 2026-12-09) and built; switched on by config once members pass amendment A6 in the February ballot. On the test site it's on, with a note saying it shows how it will work "if members pass" A6 (the note is shown only on the test site).
+- **Status:** decided (dsnyder, 2026-12-08 and 2026-12-09) and built; switched on by config once members pass amendment A6 in the February ballot. The owner now favours replacing A6 with the informal welcome of D19 (2026-12-12), pending John and the SC. On the test site it's on, with a note saying it shows how it will work "if members pass" A6 (the note is shown only on the test site).
 - **Decision:** someone who joins in the app pays, then waits for a friendly call from a welcome caller or officer. Their 12 months start the day they're approved, not the day they paid.
   - The Welcome tab lists everyone waiting, oldest first, with their interests, phone, email and any earlier calls. Each card has one main button, **Log a call**.
   - The call panel asks how it went (talked, left a message, no answer; nothing picked at first, so a voicemail is never saved as a talk) with optional notes. After "Talked with them" the same panel offers **Approve them now**, on by default, and says when their year will run.
@@ -278,3 +278,21 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - At the door, a member who is due but still current gets **Next person** as the main button and Renew as the second; members in grace or lapsed get **Renew now** first.
   - "Member through" can't be set for someone waiting for their welcome call; the edit form says the call starts their year.
 - **Where it applies:** `members/index.html`, `sc/index.html`; checked by the `ux-review` and `qa-test` skills, `tools/qa_sc_review.py` and `tools/qa_profile_autosave.py`.
+
+## D19. Names unlock after a welcome call or the first meeting check-in (proposed)
+
+- **Status:** proposed (dsnyder, 2026-12-12), after John's markup of the bylaw draft. Not built. It waits until the owner has agreed it with John and the SC.
+- **Proposal:**
+  - Drop or defer amendment A6. A new member is a full member from the day they pay: the vote, the door, the newsletter and their 12 months all start then (`rules.apply_join_payment` with A6 off).
+  - The welcome call stays, as informal club practice rather than a bylaw. The SC app keeps the Welcome tab and "Talked with them" (D17).
+  - Other members' names (the named finder, and any email or phone they share) stay hidden until the new member has been welcomed. Until then they see what candidates see now: counts and drive times, no names (D13).
+  - "Welcomed" is set by whichever comes first: a welcome call logged as "Talked with them", or the member's first check-in at a meeting. Owner: "At that moment, we'll know that an SC member has locked eyes on them."
+  - Nothing unlocks after a set number of days (owner, 2026-12-12). A member who can't get to a meeting waits for a call, which gives the welcome caller a reason to make it.
+- **Why:** John found A6 too complex for a club that has never needed it, and asked who would train callers and make the calls. The owner agrees the formal stage can go, but wants each new member welcomed personally, and the member directory protected, before they see other members' names. Seeing names is a privacy rule, so it belongs in the privacy rules of the SC proposal, not in the bylaws.
+- **How it would be built:** a separate `welcomed` flag on the member, apart from `awaiting_welcome` and the term dates, set by `log_call` and by the first door check-in. The member finder checks `welcomed` instead of candidate status. Members from the spreadsheet count as welcomed (D15). Tests for both unlock paths, and that only a call or check-in recorded by someone else counts (D6, D17).
+
+## D20. Tablets keep the single column for now
+
+- **Status:** decided (dsnyder, 2026-12-08), until the SC has given feedback on the proof of concept.
+- **Decision:** both apps keep the single column, at most 600px wide, on tablets in both orientations. No wider columns, side navigation or two-pane landscape layouts without the owner asking.
+- **If the SC asks for more:** the Members app stays one column, perhaps slightly wider with larger type on tablets. The SC app's Door tab (and perhaps Members and Welcome) could go two-pane in landscape after launch. That changes the single-column rule in `CLAUDE.md`, so record it here first.

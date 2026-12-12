@@ -2,6 +2,17 @@
 
 A members web app for the Arizona Audio/Video Club (AZAVClub). Members use it to join, renew dues and keep their profile current. It runs as a proof of concept with a real backend (see "Current state"). Each app has its own path: the public site at `/`, Members at `/members/`, SC at `/sc/` (`DESIGN.md` D5).
 
+## Working on this project
+
+This file is for any coding agent or person, not only Claude Code; `AGENTS.md` points here. `DESIGN.md` records each decision, and `STATUS.md` holds open work, open questions and the test site's current state.
+
+- **Keep the context in the repo.** A decision, a plan or a finding that the next person needs goes into `CLAUDE.md`, `DESIGN.md`, `STATUS.md`, `ops/README.md` or a skill, not into an agent's private memory. An outside review before launch reads only what's here. Keep out of the repo what the public repo can't hold (Repository rules below): secrets, members' details, the owner's personal domain and private links.
+- **Write tool-neutral.** Docs and the skills in `.claude/skills/` give plain steps and commands any agent can follow. Where a step needs a tool only one agent has, say what it does so another agent can do it its own way.
+- **Ship by trying it live first.** Pass the local checks (tests, the `qa-test` skill), deploy to the test site, and say what to try. The owner tries it on their own devices, then says when to commit and push. Their devices have found real problems local checks missed.
+- **Devices.** The owner tests on Android (a Pixel phone and an Android tablet, in Chrome) and a Linux computer, with no iPhone, iPad or Safari. In headless browser tests, set an Android user agent for phones (a desktop user agent once hid an Android-only QR bug). Say plainly when something meant for iPhone is untested, and ask an SC member with one to try it.
+- **Read before you describe.** Before summarizing or quoting a document (the bylaws, the SC proposal, an email), read it, or say plainly that you haven't.
+- **Club documents outside the repo.** The SC proposal ("Building Member Engagement") is a shared document, edited only as suggestions the owner accepts. The current bylaws are the February 2026 revision, a Word file from John; older copies in circulation are the 2024 text.
+
 ## Who it's for
 
 Most members are older men, many with less-than-perfect eyesight, and many split the year between Arizona and a summer home ("snowbirds"). Readability and calm, predictable behavior come before density or cleverness.
