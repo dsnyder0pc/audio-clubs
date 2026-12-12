@@ -788,6 +788,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="btn-row">
             <button class="btn btn-primary" type="button" data-next>Continue <svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
           </div>
+          <div data-display-slot></div>
         </div>
 
         <!-- STEP 2 -->
@@ -860,7 +861,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
           <fieldset class="card stack">
             <legend class="sr-only">Areas of interest</legend>
-            <div class="section-title"><h3>What do you enjoy?</h3><p class="muted">Tap all that apply. We'll use these to suggest events and members to meet.</p></div>
+            <div class="section-title"><h3>What do you enjoy?</h3><p class="muted"><span data-tap>Tap</span> all that apply. We'll use these to suggest events and members to meet.</p></div>
             <div class="pills" data-pills="join"></div>
             <p class="pill-count" data-pill-count="join"></p>
           </fieldset>
@@ -1051,7 +1052,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card" id="address-card"></div>
 
         <div class="card stack">
-          <div class="section-title"><h3>Areas of interest</h3><p class="muted">Tap to turn on or off.</p></div>
+          <div class="section-title"><h3>Areas of interest</h3><p class="muted"><span data-tap>Tap</span> to turn on or off.</p></div>
           <div class="pills" data-pills="profile"></div>
           <p class="pill-count" data-pill-count="profile"></p>
           <hr class="divider">
@@ -1097,9 +1098,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="card stack" id="security-card"></div>
 
-        <div class="card stack">
+        <div class="card stack" id="display-card">
           <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this <span data-device>device</span>. Nothing to save.</p></div>
-          <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
+          <div class="seg-stack display-choice" role="radiogroup" aria-labelledby="display-title">
             <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
@@ -1180,6 +1181,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card stack" id="email-link-card"></div>
         <p id="signin-join" hidden>Not a member yet? <a href="#join">Join the club</a>.</p>
         <p class="muted">Need a hand? Any club officer can help at a monthly gathering, or send you a sign-in link.</p>
+        <div data-display-slot></div>
       </div>
     </section>
 
@@ -1214,7 +1216,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <p class="muted" id="mf-count" aria-live="polite"></p>
         <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Narrow by interest</button>
         <div class="card stack" id="mf-filter" hidden>
-          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted">Tap interests to narrow the list, or none to see everyone nearby.</p></div>
+          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted"><span data-tap>Tap</span> interests to narrow the list, or none to see everyone nearby.</p></div>
           <div class="pills" data-pills="finder"></div>
           <p class="pill-count" data-pill-count="finder" hidden></p>
           <div class="toggle-row" data-toggle-row>
@@ -1244,7 +1246,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card walnut stack club-card center">
           <div class="club-card-head"><img src="../assets/azav-logo-96.png" width="44" height="44" alt=""><span class="brand-name">AZAVClub</span></div>
           <button type="button" class="qr-frame" id="qr-open" aria-label="Show the code full screen"><div id="qr" role="img" aria-label="Your check-in code"></div></button>
-          <p class="qr-hint">Tap the code to make it bigger.</p>
+          <p class="qr-hint"><span data-tap>Tap</span> the code to make it bigger.</p>
           <h2 class="club-card-name" data-me-cardname></h2>
           <div data-status-badge></div>
           <p class="muted num" data-me-sinceline></p>
@@ -1308,7 +1310,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 <div class="qr-full" id="qr-full" role="dialog" aria-modal="true" aria-label="Your check-in code, full screen" tabindex="-1" hidden>
   <div id="qr-full-code"></div>
   <p class="qr-full-name" data-me-cardname></p>
-  <p class="qr-full-hint">Tap anywhere to close</p>
+  <p class="qr-full-hint"><span data-tap>Tap</span> anywhere to close</p>
 </div>
 
 <!-- ============ ADD TO WALLET (prototype stand-in) ============ -->
@@ -1387,9 +1389,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const room = pref === 'auto' ? deviceRoom() : pref;
     root.dataset.room = room;
     $('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
-    $$('#display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
+    $$('.display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
   };
-  $$('#display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
+  // The Display card lives in My Profile. Visitors and signed-out members can't reach Profile,
+  // so Join and Sign in carry a copy at the bottom (owner, 2026-12-11). All copies stay in step.
+  $$('[data-display-slot]').forEach((slot, i) => {
+    const c = $('#display-card').cloneNode(true);
+    c.removeAttribute('id');
+    c.querySelector('#display-title').id = 'display-title-' + i;
+    c.querySelector('.display-choice').setAttribute('aria-labelledby', 'display-title-' + i);
+    slot.replaceWith(c);
+  });
+  $$('.display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
     pref = b.dataset.pref;
     try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
     applyRoom();
@@ -2525,6 +2536,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const DEVICE = !TOUCH ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
   const TAP = TOUCH ? 'Tap' : 'Click';
+  document.querySelectorAll('[data-tap]').forEach(s => { s.textContent = TAP; });  // "Click" on a computer
   document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });  // Display card, and any other device words in the page
   const PK_KEY = 'azav-passkey';  // which of my passkeys lives on this phone
   const hasPasskeyHere = () => {
@@ -2611,7 +2623,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <p class="error" id="si-email-err" ${error ? '' : 'hidden'}>${esc(error || 'Please enter the email address the club has for you.')}</p>
         <button class="btn btn-primary" type="button" data-si="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email me a code</button>
         <button class="btn btn-secondary" type="button" data-si="have">I already have a code</button>
-        <p class="muted">Your welcome email, and any email from a club officer, has a code in it. Enter your email address above, then tap <b>I already have a code</b>.</p>`;
+        <p class="muted">Your welcome email, and any email from a club officer, has a code in it. Enter your email address above, then ${TAP.toLowerCase()} <b>I already have a code</b>.</p>`;
     } else {
       el.innerHTML = `
         <div class="section-title"><h3>${have ? 'Type your code' : 'Check your email'}</h3></div>
