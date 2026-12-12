@@ -22,7 +22,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D2. Deliverable: three responsive web apps, not app-store apps
 
-- **Status:** decided (dsnyder, 2026-12-05). This reflects the existing direction in `CLAUDE.md` ("Planned production stack").
+- **Status:** decided (dsnyder, 2026-12-05). This reflects the planned production stack in `ops/README.md`.
 - **Decision:** the Members, Steering Committee and Communications apps are web apps served from the club's domain. They're mobile-first, work on Android and iOS phones and tablets, and adapt to desktop browsers. Members can add them to their Home Screen. **Nothing is published to the Google Play Store or Apple's App Store.**
 - **Why:** no store fees (the $99/yr Apple Developer fee was already rejected for Apple Wallet), no store review delays, one codebase, and no store accounts required of members.
 - **Known limits on iOS:** there's no install prompt, so show members "Share, then Add to Home Screen" with a picture. Push notifications work only after the app is added to the Home Screen (iOS 16.4 or later), so use email for anything that must reach the member. Sign-in storage is separate from Safari (see D1).
@@ -296,3 +296,23 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 - **Status:** decided (dsnyder, 2026-12-08), until the SC has given feedback on the proof of concept.
 - **Decision:** both apps keep the single column, at most 600px wide, on tablets in both orientations. No wider columns, side navigation or two-pane landscape layouts without the owner asking.
 - **If the SC asks for more:** the Members app stays one column, perhaps slightly wider with larger type on tablets. The SC app's Door tab (and perhaps Members and Welcome) could go two-pane in landscape after launch. That changes the single-column rule in `CLAUDE.md`, so record it here first.
+
+## D21. Audit log of member-data access, and least privilege
+
+- **Status:** required, because the SC proposal promises it. The log and its hash-chain check are built in the proof of concept, and officers read it in SC Settings; the production database permissions are still to do (`ops/README.md`, Before production).
+- **The audit log:**
+  - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: approximate location (city and region, derived from the IP address and stored at the time of access, since geolocation data changes), the IP address itself, app, device or browser, and the passkey or sign-in session used. Officers see the location first; the IP is there for incidents.
+  - Append-only. The app's database user gets INSERT and SELECT on the audit table, never UPDATE or DELETE.
+  - Hash-chain each entry to the previous one, so any later tampering is detectable. Copy the log off the droplet nightly with the backups.
+  - Give officers a simple quarterly review screen in the SC app. The log records from the Members app's first day; the first review is due about three months after launch.
+- **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
+
+## D22. Wallet passes for the club card
+
+- **Status:** Google Wallet planned, Apple Wallet on hold (2026-12-04).
+- The My Card wallet card shows only on Android (2026-12-12). iPhones get the Home Screen tip; computers get neither.
+- Google Wallet: a Generic pass saved through a signed "Save to Google Wallet" JWT link. Needs a free Google Wallet API issuer account, a service account, and Google's approval for publishing access. Update the pass object through the API when membership status changes.
+- Apple Wallet: **on hold** (2026-12-04) for cost reasons; the $99/yr Apple Developer fee isn't justified yet. iPhone users get an "Add to Home Screen" tip on My Card instead. If it's revived: a `.pkpass` signed with a Pass Type ID certificate (Apple Developer Program, $99/yr), served as `application/vnd.apple.pkpass`. Implement the pass web service and push updates over APNs so the status refreshes after renewal.
+- The barcode holds the same opaque card token as the in-app QR. Keep it stable per member and revocable, because wallets cache it.
+- Use Google's official "Add to Google Wallet" badge.
+- Wake lock (`navigator.wakeLock`) keeps the screen on while My Card is open. Web apps cannot set brightness; the wallet apps do.

@@ -301,3 +301,40 @@ Test any script change with a rehearsal or a restore test before relying on it.
 - **MariaDB upgrades.** After a major MariaDB upgrade, run `sudo mariadb-upgrade`. The blog server had skipped it after 10.3 to 10.6, which broke `mysqldump --routines` until the owner ran it on 2026-12-08. `backup.sh` skips stored routines anyway, since the app has none.
 - **The club's real email address.** The test site sends from, and members write to, the testing Gmail account: `MAIL_FROM="AZAVClub <azavclub.testing@gmail.com>"` and `CLUB_EMAIL=azavclub.testing@gmail.com` in `/etc/azavclub/poc.env` (set 2026-12-09). The real site uses the club's own account: set both to `azavclub@gmail.com` in the production settings file, and make the Gmail API token for that account (`server/tools/gmail_token.py`). Staging can keep the testing account.
 - **The next meeting.** `NEXT_MEETING` is one sentence on the Join page, for example `NEXT_MEETING="Our next meeting is the general meeting on Tuesday, January 27."`. Update it after each meeting and restart the app, or clear it so the line is left out. The Communications app will take this over.
+
+## The planned production stack
+
+- **Server:** a DigitalOcean droplet running Nginx, uWSGI (Python) and MariaDB, matching the owner's existing "blog" server. Certificates from Certbot.
+  - Size (decided 2026-12-04): Ubuntu 24.04 LTS, 1 vCPU, 2 GB RAM, 30 GB NVMe, about $0.028/hr ($20.45/month). Memory matters more than CPU at this scale. Resize up if needed; CPU and RAM can grow later, but the disk can't shrink.
+  - Fitting in 2 GB: run OSRM with `osrm-routed --mmap`, so the Arizona map is read from disk rather than held in RAM. Keep the MariaDB buffer pool small (about 256 MB). Add a 2 GB swap file as a safety net. Production and staging share the box.
+  - Backups: DO weekly droplet backups, keeping 4 weeks, at $0.04/GiB-month of retained data (about $1 to $2/month at under 10 GB used). Nightly encrypted `mysqldump`s are only a few MB each, so they can go to the club's Google Drive at no cost. Restore-test both.
+- **Framework:** Django, for its migrations, sessions and CSRF protection. The proof of concept is built on it (`APPS.md`).
+- **DNS:** until the April cutover, the apps run on a subdomain of azavclub.com with the same paths (`/members/`, `/sc/`, `/api/`); see `DESIGN.md` D5. The domain is registered at GoDaddy, and the subdomain is either delegated to DigitalOcean DNS with NS records or pointed at the droplet with a single A record.
+- **Hardening:**
+  - SSH keys only, `ufw`, unattended upgrades.
+  - MariaDB listens on localhost only, and uWSGI talks to Nginx over a unix socket.
+  - The app runs under its own systemd service and user.
+  - Nginx rate-limits the "email me a link" endpoint.
+  - Encrypted nightly `mysqldump` backups stored off the droplet, with regular restore tests.
+- **Staging:** a second site on the same droplet with its own database, the PayPal sandbox and a test mailbox. Use it before any real member data goes in.
+- **Payments: the club's existing PayPal Business account.**
+  - A REST app with separate sandbox and live credentials.
+  - A yearly subscription plan for auto-renew, on by default with an honest opt-out. A one-time payment for members who opt out.
+  - Dues aren't decided. They are $35 today. The SC discussed $40 or $45 the week of 2026-11-30 without deciding. Take the amount from config, never hard-code it. The prototype uses $35.00 until the SC approves a change.
+  - Webhooks, with their signatures verified, update memberships.
+  - Store only PayPal's IDs, never card data.
+  - The club owns the credentials. Add developers as limited-role users instead of sharing the main login.
+- **Email: the club's Gmail account through the Gmail API** (HTTPS, `gmail.send` scope only). DigitalOcean blocks SMTP ports.
+  - Publish the Google Cloud app as "In production"; tokens for apps left in "Testing" expire every 7 days.
+  - A Gmail password change revokes the token. The SC app should show a clear "Club email is disconnected" state.
+  - Put sending behind one small interface, so switching to Postmark or SES is only a config change.
+
+
+## The April cutover checklist
+
+When the Communications app takes over azavclub.com from GoDaddy (roadmap in `CLAUDE.md`):
+
+- Today's newsletter and writeup PDFs are hosted on GoDaddy's file server (`img1.wsimg.com`) and die with the account. Download and rehost them all before cancelling.
+- Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
+- Pages still to decide: `/gallery`, `/music`, `/for-sale`, `/community-1`, `/archives-2020-2021`.
+- Keep the domain registered, check for GoDaddy mailboxes or forwarding, and get the itemized bill.
