@@ -1181,12 +1181,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="big-icon"><svg aria-hidden="true"><use href="#i-finger"/></svg></div>
         <div class="stack">
           <h1 id="passkey-title">Use your fingerprint or face to sign in next time?</h1>
-          <p style="color:var(--text-2)">Next time, just touch the sensor or look at your phone. No email link, no password.</p>
+          <p style="color:var(--text-2)">Next time, just touch the fingerprint sensor or look at the camera. No code to type, no password.</p>
         </div>
         <div class="card stack">
-          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>It stays on your phone</b><p>Your fingerprint or face never leaves your phone. The club never sees it.</p></div></div>
-          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></div><div><b>It comes with you to a new phone</b><p>If your phone is signed in to an Apple or Google account, this moves with you.</p></div></div>
-          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-info"/></svg></div><div><b>You can change your mind</b><p>Turn it off any time in My Profile. Email links will always work too.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>It stays on your <span data-device>device</span></b><p>Your fingerprint or face never leaves this <span data-device>device</span>. The club never sees it.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></div><div><b>It can come with you to a new <span data-device>device</span></b><p>If this <span data-device>device</span> is signed in to an Apple or Google account, it moves with you.</p></div></div>
+          <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-info"/></svg></div><div><b>You can change your mind</b><p>Remove it any time in My Profile. An emailed code always works too.</p></div></div>
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" type="button" id="passkey-yes"><svg aria-hidden="true"><use href="#i-finger"/></svg>Yes, set it up</button>
@@ -1564,7 +1564,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const fmtLong = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const fmtShort = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const fmtMD = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  const monthName = d => d.toLocaleDateString('en-US', { month: 'long' });
+  // With the year: "a reminder in December" read as this December when it meant next year's (2026-12-12).
+  const monthName = d => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const membership = { end: null, renewed: false, kind: 'none' };  // filled from /api/me
   const statusOf = () => {
@@ -1766,6 +1767,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     } catch (e) {}
   };
   const renderStatus = () => {
+    $('#renew-title').textContent = 'Renew your membership';
     if (ME) renderRenewBenefits();
     if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
     if (SITE.pending) return renderPendingStatus();
@@ -1838,6 +1840,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const renderSpecialStatus = () => {
     const k = membership.kind;
+    $('#renew-title').textContent = k === 'none' ? 'Renew your membership' : 'Your membership';
     $('#renew-pitch').hidden = k !== 'none';
     $('#card-renew').hidden = true;
     $('[data-status-date-label]').textContent = 'Renewal date';  // lifetime members and those awaiting their call have nothing to renew
@@ -2281,6 +2284,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const ua = navigator.userAgent;
   const platform = /Android/i.test(ua) ? 'google' : /iPhone|iPad|iPod/i.test(ua) ? 'apple' : null;
   // Apple Wallet is on hold (it needs a $99/year Apple Developer account). iPhones get a Home Screen tip instead.
+  // A computer has no wallet app: no card at all, rather than a button that can't work (owner, 2026-12-12).
+  if (!platform) $('#wallet-card').remove();
   if (platform === 'apple') {
     $('#wallet-card').innerHTML = '<div class="section-title"><h3>Open your card with one tap</h3><p class="muted">In Safari, tap the Share button, then Add to Home Screen. Your club card is then one tap away at the door.</p></div>';
   }
@@ -2293,7 +2298,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (membership.kind === 'candidate') return 'New member';
     const s = statusOf(), end = fmtShort(membership.end);
     if (membership.renewed || s === 'current') return `Current through ${end}`;
-    if (s === 'soon') return `Renews ${end}`;
+    if (s === 'soon') return `Renewal due ${end}`;
     return s === 'grace' ? `Renewal overdue since ${end}` : `Lapsed ${end}`;
   };
   const closeWallet = () => { $('#wallet-scrim').hidden = true; };
@@ -2551,7 +2556,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $$('[data-no-a6-step]').forEach(el => el.hidden = a6);
     if (membership.end) $('[data-join-end]').textContent = fmtLong(membership.end);
     pillSel.join = new Set(ME.interests);
-    $('#join-passkey').hidden = !canPasskey || hasPasskeyHere();
+    $('#join-passkey').hidden = !canBio || hasPasskeyHere();
     loadCounts();
     goStep(4);
   };
@@ -2610,6 +2615,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
   /* ---------- Fingerprint or face (passkeys) ---------- */
   const canPasskey = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+  // canBio: the device itself has a fingerprint reader, face unlock or the like (a "platform
+  // authenticator"). A desktop with neither, like Firefox on a Linux tower, says no, so the app
+  // doesn't offer something that can't work there (owner, 2026-12-12). A device that has used it
+  // before (passkeyRemembered) still sees the sign-in button.
+  let canBio = false;
+  const bioReady = (canPasskey && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable
+    ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)
+    : Promise.resolve(false)).then(v => { canBio = !!v; return canBio; });
   const b64u = {
     dec: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer,
     enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -2710,7 +2723,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       showTab(target, true);
       toast(`You're signed in, ${ME.first}.`);
     };
-    if (!viaPasskey && canPasskey && !hasPasskeyHere()) { passkeyThen = go; showTab('passkey', true); }
+    await bioReady;
+    if (!viaPasskey && canBio && !hasPasskeyHere()) { passkeyThen = go; showTab('passkey', true); }
     else go();
   };
   let passkeyThen = null;
@@ -2722,6 +2736,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   function orderSignIn() {
     const here = passkeyRemembered(), wrap = $('#signin-bio-wrap'), or = $('#signin-or'), card = $('#email-link-card');
     const btn = $('#signin-bio');
+    // No reader and never used here: no fingerprint button at all, only the emailed code.
+    const show = canPasskey && (canBio || here);
+    wrap.hidden = or.hidden = !show;
     btn.classList.toggle('btn-primary', here); btn.classList.toggle('btn-secondary', !here);
     $('#signin-bio-note').hidden = here;
     bioError('');
@@ -2729,6 +2746,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   }
   $('#signin-bio').addEventListener('click', passkeySignIn);
   $('#signin-bio').hidden = !canPasskey;
+  bioReady.then(() => { orderSignIn(); if (ME) renderSecurity(); if (ME && $('#join-passkey')) $('#join-passkey').hidden = !canBio || hasPasskeyHere(); });
 
   /* ---------- Email: a 6-digit code (the main way in) and a link ---------- */
   // The two email buttons stay greyed out until the box holds something that looks like an address (owner, 2026-12-11).
@@ -2883,9 +2901,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <div class="section-title"><h3>Signing in</h3><p class="muted">You never need a password for the club.</p></div>
       <div class="kv"><div class="row"><span class="k">Fingerprint or face sign-in</span>
         <span class="v">${here ? `<span class="badge ok"><span class="led"></span>On for this ${DEVICE}</span>` : `<span class="badge muted"><span class="led"></span>Not set up on this ${DEVICE}</span>`}</span></div></div>
+      ${!here && !canBio ? `<p class="muted">This ${DEVICE} doesn't have a fingerprint reader or face sign-in the club can use, so sign in here with an emailed code.</p>` : ''}
       ${devices.length ? `<div class="stack"><h4>Phones and computers set up</h4><ul class="device-list">${devices.join('')}</ul></div>` : ''}
       <div class="btn-row">
-        ${!here && canPasskey ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
+        ${!here && canBio ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
         <button class="btn btn-secondary" type="button" data-sec="out">Sign out</button>
       </div>`;
   };

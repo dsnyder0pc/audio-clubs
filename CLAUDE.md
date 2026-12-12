@@ -152,6 +152,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
   - Officer links expire after 7 days. Self-requested links expire after 30 minutes.
   - Links are tap-to-confirm, so email security scanners that "click" links don't use them up.
 - **Fingerprint or face (passkeys / WebAuthn):** offered after the first link sign-in, and used for everyday sign-in.
+  - Offered only where the device has a reader or face unlock (`isUserVerifyingPlatformAuthenticatorAvailable`), never on a desktop without one (2026-12-12). The Sign in screen puts the emailed code first on any device that hasn't used fingerprint or face before (`azav-passkey` in localStorage), and shows the fingerprint button only where it can work.
   - Officers must use passkeys.
   - Use the `py_webauthn` library. Never write custom crypto.
 - **Email-link fallback:** for a new phone, or for members who haven't set up fingerprint or face.
@@ -193,6 +194,7 @@ Passwords are hard for this audience to remember and type, so the app has none.
 - **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
 
 - **Wallet passes (club card):**
+  - The My Card wallet card shows only on Android (2026-12-12). iPhones get the Home Screen tip; computers get neither.
   - Google Wallet: a Generic pass saved through a signed "Save to Google Wallet" JWT link. Needs a free Google Wallet API issuer account, a service account, and Google's approval for publishing access. Update the pass object through the API when membership status changes.
   - Apple Wallet: **on hold** (2026-12-04) for cost reasons; the $99/yr Apple Developer fee isn't justified yet. iPhone users get an "Add to Home Screen" tip on My Card instead. If it's revived: a `.pkpass` signed with a Pass Type ID certificate (Apple Developer Program, $99/yr), served as `application/vnd.apple.pkpass`. Implement the pass web service and push updates over APNs so the status refreshes after renewal.
   - The barcode holds the same opaque card token as the in-app QR. Keep it stable per member and revocable, because wallets cache it.

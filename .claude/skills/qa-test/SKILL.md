@@ -56,7 +56,11 @@ check-in, makes the next run fail for reasons that aren't bugs.
    (no touch, 1280 wide). The words must fit the device: "phone", "tablet" or "computer"
    come from the device check and sit in `data-device` spans; "Tap" reads "Click" without
    a touch screen (`data-tap`, `TAP`). Grep the page's visible text on a computer for
-   "phone" and "tap" and justify every hit. Example (2026-12-11): the owner, on a laptop,
+   "phone" and "tap" and justify every hit. Run each sign-in flow twice on a computer: with
+   a virtual authenticator (it has a fingerprint reader) and without one (a desktop with
+   none, where fingerprint or face must never be offered). Example (2026-12-12): the owner,
+   on Firefox on a Linux tower with no reader or camera, was asked to "look at your phone"
+   to set up fingerprint or face. `tools/qa_device.py` and `tools/qa_signin.py` cover these. Example (2026-12-11): the owner, on a laptop,
    saw "Match my phone" and "then tap I already have a code".
 9. **State the browser can lose.** Members clear an app's data, uninstall and reinstall,
    or get a new phone, while the server and the phone itself keep what they had. After
