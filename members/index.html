@@ -634,6 +634,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .wallet-btn { background: #000; color: #fff; border-color: #000; }
 .wallet-btn svg { width: 24px; height: 24px; }
 .wallet-btn[disabled] { opacity: .7; cursor: default; }
+/* Phones and computers with fingerprint or face sign-in (Profile, Signing in). */
+.device-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.device-row { padding: 14px 0; border-top: 1px solid var(--line); }
+.device-row p.muted { margin: 2px 0 0; }
+.device-row .badge { margin-left: 6px; vertical-align: middle; }
+#security-card h4 { margin: 8px 0 0; font-size: 18px; font-weight: 700; }
 /* A button that can't do anything yet, such as Email me a code before there's an address. */
 .btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
 .pass {
@@ -2672,7 +2678,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     } catch (e) {
       // Cancelled looks the same as "this phone no longer has it" (removed in Google Passwords or iCloud Keychain).
       toast(e && e.name === 'NotAllowedError'
-        ? `That didn't work. Try again, or use an emailed code. If fingerprint or face was removed from this ${DEVICE}, sign in with a code, then turn it off and set it up again in Profile.`
+        ? `That didn't work. Try again, or use an emailed code. If fingerprint or face was removed from this ${DEVICE}, sign in with a code, remove it under Phones and computers in Profile, and set it up again.`
         : passkeyError(e));
     }
   };
@@ -2826,35 +2832,56 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $$('[data-signin-renew]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); auth.after = 'renew'; renderEmailCard(null); $('#si-email').value = $('#j-email').value; syncEmailButtons(); showTab('signin', true); }));
 
   /* ---------- My Profile: signing in ---------- */
+  let removingKey = null;  // the device whose Remove is waiting for "Yes, remove it"
   const renderSecurity = () => {
     const el = $('#security-card');
     if (!ME) { el.innerHTML = ''; return; }
     const here = hasPasskeyHere();
-    const others = ME.passkeys.length - (here ? 1 : 0);
+    let mineId = null; try { mineId = localStorage.getItem(PK_KEY); } catch (e) {}
+    // Every phone or computer with fingerprint or face sign-in, each with Remove: for one that's
+    // gone, or whose sign-in was deleted on the device itself (owner, 2026-12-11).
+    const day = iso => fmtLong(isoDate(iso));
+    const devices = ME.passkeys.map(k => {
+      const thisOne = k.credential === mineId || (mineId === 'here' && ME.passkeys.length === 1);
+      const when = `Set up ${day(k.created)}.` + (k.last_used ? ` Last used ${day(k.last_used)}.` : '');
+      const body = removingKey === k.id ? `
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove fingerprint or face sign-in for ${thisOne ? `this ${DEVICE}` : `this ${esc(k.device || 'device')}`}? It will stop working there, and you can still sign in with an emailed code. The device may still list the club in its saved passwords, and you can delete it there.</span></div>
+          <div class="btn-row">
+            <button class="btn btn-danger" type="button" data-sec="remove-yes" data-key="${k.id}">Yes, remove it</button>
+            <button class="btn btn-secondary" type="button" data-sec="remove-no">Keep it</button>
+          </div>` : `
+          <button class="btn btn-secondary" type="button" data-sec="remove" data-key="${k.id}">Remove</button>`;
+      return `<li class="device-row stack"><div><b>${esc(k.device || 'A phone or computer')}</b>${thisOne ? ` <span class="badge ok"><span class="led"></span>This ${DEVICE}</span>` : ''}<p class="muted">${when}</p></div>${body}</li>`;
+    });
     el.innerHTML = `
       <div class="section-title"><h3>Signing in</h3><p class="muted">You never need a password for the club.</p></div>
       <div class="kv"><div class="row"><span class="k">Fingerprint or face sign-in</span>
-        <span class="v">${here ? `<span class="badge ok"><span class="led"></span>On for this ${DEVICE}</span>` : `<span class="badge muted"><span class="led"></span>Not set up on this ${DEVICE}</span>`}</span></div>
-        ${others ? `<div class="row"><span class="k">Other phones and computers</span><span class="v">${others === 1 ? 'One more is set up' : `${others} more are set up`}</span></div>` : ''}</div>
+        <span class="v">${here ? `<span class="badge ok"><span class="led"></span>On for this ${DEVICE}</span>` : `<span class="badge muted"><span class="led"></span>Not set up on this ${DEVICE}</span>`}</span></div></div>
+      ${devices.length ? `<div class="stack"><h4>Phones and computers set up</h4><ul class="device-list">${devices.join('')}</ul></div>` : ''}
       <div class="btn-row">
-        ${here ? `<button class="btn btn-secondary" type="button" data-sec="off">Turn off on this ${DEVICE}</button>`
-          : canPasskey ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
+        ${!here && canPasskey ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
         <button class="btn btn-secondary" type="button" data-sec="out">Sign out</button>
       </div>`;
   };
   $('#security-card').addEventListener('click', async e => {
-    const act = e.target.closest('[data-sec]')?.dataset.sec;
-    if (act === 'on') setUpPasskey();
-    if (act === 'off') {
-      let id = null; try { id = localStorage.getItem(PK_KEY); } catch (err) {}
-      const k = ME.passkeys.find(x => x.credential === id) || (id === 'here' && ME.passkeys.length === 1 ? ME.passkeys[0] : null);
+    const btn = e.target.closest('[data-sec]');
+    const act = btn?.dataset.sec;
+    if (act === 'remove') { removingKey = Number(btn.dataset.key); renderSecurity(); return; }
+    if (act === 'remove-no') { removingKey = null; renderSecurity(); return; }
+    if (act === 'remove-yes') {
+      const id = Number(btn.dataset.key); btn.disabled = true;
+      const k = ME.passkeys.find(x => x.id === id);
+      let mine = null; try { mine = localStorage.getItem(PK_KEY); } catch (err) {}
       try {
-        if (k) await api(`passkey/${k.id}/delete`, {});
-        try { localStorage.removeItem(PK_KEY); } catch (err) {}
+        await api(`passkey/${id}/delete`, {});
+        if (k && (k.credential === mine || (mine === 'here' && ME.passkeys.length === 1))) { try { localStorage.removeItem(PK_KEY); } catch (err) {} }
+        removingKey = null;
         await refreshMe();
-        toast('Turned off. You can still sign in with an emailed code. Your phone may still list the club in its saved passwords, and you can delete it there.');
-      } catch (err) { toast(err.message); }
+        toast(`Removed ${k && k.device ? k.device : 'that device'}. You can set up fingerprint or face again any time.`);
+      } catch (err) { btn.disabled = false; toast(err.message); }
+      return;
     }
+    if (act === 'on') setUpPasskey();
     if (act === 'out') {
       try { await api('auth/signout', {}); } catch (err) {}
       ME = null; applyMe();

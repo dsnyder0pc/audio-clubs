@@ -108,7 +108,10 @@ def person_json(p):
         "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
         "email_pending": pending_email(p),
         "passkeys": [{"id": k.pk, "credential": k.credential_id_b64, "device": k.device,
-                      "created": k.created.date().isoformat()} for k in p.passkeys.all()],
+                      # Arizona dates, not the server's UTC date (after 5 PM here it's already tomorrow in UTC).
+                      "created": timezone.localdate(k.created).isoformat(),
+                      "last_used": timezone.localdate(k.last_used).isoformat() if k.last_used else None}
+                     for k in p.passkeys.order_by("created")],
     }
 
 

@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from club import mail, rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, Checkout, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn
+from club.models import AuditEntry, CheckIn, Checkout, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn
 
 
 def last_mail():
@@ -102,6 +102,40 @@ class SignInTests(Base):
         c = Client(enforce_csrf_checks=True)
         r = c.post("/api/auth/email", json.dumps({"email": self.bob.email}), content_type="application/json")
         self.assertEqual(r.status_code, 403)
+
+
+class PasskeyListTests(Base):
+    """Profile lists each phone or computer with fingerprint or face sign-in, each with Remove,
+    for entries the member deleted on the device itself (Google Passwords, iCloud Keychain)."""
+    def key(self, person, n, device="Android phone"):
+        return Passkey.objects.create(person=person, credential_id=bytes([n]) * 16, credential_id_b64=f"cred-{person.pk}-{n}",
+                                      public_key=b"k", device=device)
+
+    def test_me_lists_each_device_oldest_first_with_last_used(self):
+        old, new = self.key(self.bob, 1, "Android phone"), self.key(self.bob, 2, "Windows computer")
+        new.last_used = timezone.now(); new.save()
+        self.sign_in_as(self.bob)
+        keys = self.client.get("/api/me").json()["person"]["passkeys"]
+        self.assertEqual([k["id"] for k in keys], [old.pk, new.pk])
+        self.assertIsNone(keys[0]["last_used"])
+        self.assertEqual(keys[1]["last_used"], timezone.localdate().isoformat())
+        self.assertNotIn("public_key", keys[0])
+
+    def test_remove_only_my_own(self):
+        mine = self.key(self.bob, 3)
+        theirs = self.key(Person.objects.get(email="denise.rowan@example.com"), 4)
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.post(f"/api/passkey/{theirs.pk}/delete").json()["deleted"], 0)
+        self.assertTrue(Passkey.objects.filter(pk=theirs.pk).exists())
+        self.assertEqual(self.post(f"/api/passkey/{mine.pk}/delete").json()["deleted"], 1)
+        self.assertFalse(Passkey.objects.filter(pk=mine.pk).exists())
+
+    def test_remove_needs_sign_in_and_post(self):
+        k = self.key(self.bob, 5)
+        self.assertEqual(self.post(f"/api/passkey/{k.pk}/delete").status_code, 401)
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get(f"/api/passkey/{k.pk}/delete").status_code, 405)
+        self.assertTrue(Passkey.objects.filter(pk=k.pk).exists())
 
 
 class MembershipTests(Base):
