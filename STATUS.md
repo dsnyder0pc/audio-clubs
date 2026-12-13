@@ -9,7 +9,7 @@ Last updated: 2026-12-12, the day of the Steering Committee demo at the end-of-y
 The proof of concept runs on the owner's personal server, with real members loaded from the membership spreadsheet (`DESIGN.md` D15).
 
 - **Pretend payments is on**, by the owner's choice, so SC testers can renew without typing a sandbox test card. Turn it off only when the owner says. When it goes off, the private tester guide needs its test card steps back.
-- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists five SC testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
+- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists six SC testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
 - **The A6 welcome-call switch is on**, with a note that it shows how things work "if members pass" A6. See D19 for the change the owner now favours.
 - **Interests picked by hand.** For the demo, the owner picked interests for a few members they know. Each needs that member's OK before the move to production, and any a member declines are cleared.
