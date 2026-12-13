@@ -522,19 +522,28 @@ legend { padding: 0; }
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0,0,0,.55);
   display: flex; align-items: flex-end; justify-content: center;
+  /* A panel is a whole card, every edge in view, never one that runs off the screen
+     (owner, 2026-12-13: "the bottom of that box is cut off"). */
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   animation: fade .2s ease;
 }
 .scrim[hidden] { display: none; }
+@media (min-width: 640px) { .scrim { align-items: center; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); } }
 .sheet {
-  width: 100%; max-width: 600px;
+  width: 100%; max-width: 560px;
   background: var(--card);
-  border: 1px solid var(--line-strong); border-bottom: 0;
-  border-radius: 24px 24px 0 0;
-  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
-  max-height: 90dvh; overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  /* The card clips, and an inner box scrolls, kept 20px clear of the top and bottom so the
+     scroll bar stays inside the rounded corners (owner, 2026-12-13). The script wraps each
+     panel's content in .sheet-scroll. */
+  padding: 20px 0;
+  max-height: 100%; overflow: hidden;
+  display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45);
   animation: rise .28s cubic-bezier(.2,.9,.3,1);
 }
-.sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: var(--line-strong); margin: 0 auto 16px; }
+.sheet-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 20px; }
 @keyframes rise { from { transform: translateY(40px); opacity: .3; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -1018,9 +1027,8 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack" id="audit-card" hidden>
-          <div class="section-title"><h3>Audit log</h3><p class="muted">Every look at member information, and every role given or ended, is recorded here. No one can change or remove an entry.</p></div>
-          <button class="btn btn-secondary" type="button" data-audit="roles"><svg aria-hidden="true"><use href="#i-shield"/></svg>Role changes</button>
-          <button class="btn btn-secondary" type="button" data-audit="all"><svg aria-hidden="true"><use href="#i-shield"/></svg>Everything</button>
+          <div class="section-title"><h3>Audit log</h3><p class="muted">Every look at member information, every change to a record and every role given or ended is recorded here. No one can change or remove an entry.</p></div>
+          <button class="btn btn-secondary" type="button" data-audit><svg aria-hidden="true"><use href="#i-shield"/></svg>Open the audit log</button>
         </div>
 
         <div class="card stack" id="role-card" hidden>
@@ -1067,7 +1075,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ SOMEONE NEW AT THE DOOR ============ -->
 <div class="scrim" id="guest-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="guest-title">
-    <div class="grab" aria-hidden="true"></div>
     <form class="stack" id="guest-form" novalidate>
       <h2 id="guest-title">Someone new at the door</h2>
       <div class="seg-stack" role="radiogroup" aria-label="Who is it?" id="guest-kind">
@@ -1095,7 +1102,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ TAKE A PAYMENT ============ -->
 <div class="scrim" id="pay-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="pay-title">Renew</h2>
       <p style="color:var(--text-2)" id="pay-what"></p>
@@ -1131,7 +1137,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ A MEMBER'S RECORD ============ -->
 <div class="scrim" id="member-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-name">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack" id="member-body"></div>
   </div>
 </div>
@@ -1139,7 +1144,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ LOG A WELCOME CALL ============ -->
 <div class="scrim" id="call-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="call-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="call-title">Log a call</h2>
       <div class="seg-stack" role="radiogroup" aria-label="How did it go?" id="call-outcome">
@@ -1171,7 +1175,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ APPROVE A NEW MEMBER ============ -->
 <div class="scrim" id="approve-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="approve-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="approve-title">Approve</h2>
       <p id="approve-text"></p>
@@ -1186,7 +1189,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ SAMPLE CARDS TO SCAN (prototype only) ============ -->
 <div class="scrim" id="samples-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="samples-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <p class="muted">Prototype: show this on a second phone, then scan it from Door check-in.</p>
       <h2 id="samples-title" class="sr-only">Sample cards</h2>
@@ -1205,7 +1207,6 @@ body.signed-out .tabbar { display: none; }
 <!-- ============ PROOF OF CONCEPT: EMAILS AND AUDIT LOG ============ -->
 <div class="scrim" id="outbox-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="outbox-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="outbox-title">Emails the app sent</h2>
       <p class="muted" id="outbox-note"></p>
@@ -1216,10 +1217,16 @@ body.signed-out .tabbar { display: none; }
 </div>
 <div class="scrim" id="audit-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="audit-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="audit-title">Audit log</h2>
       <div class="notice" id="audit-chain"></div>
+      <!-- Filters work as on the Members tab of the Members app: one choice or none (everything). -->
+      <p class="muted" id="audit-count" aria-live="polite"></p>
+      <button class="btn btn-secondary" type="button" id="audit-filter-btn" aria-expanded="false" aria-controls="audit-filter">Filters</button>
+      <div class="card stack" id="audit-filter" hidden>
+        <div class="section-title"><h3>Show</h3><p class="muted"><span data-audit-tap>Tap</span> the one you've picked again to see everything.</p></div>
+        <div class="pills" data-audit-pills></div>
+      </div>
       <ul class="rows" id="audit-list"></ul>
       <button class="btn btn-secondary" type="button" data-close>Close</button>
     </div>
@@ -1231,7 +1238,6 @@ body.signed-out .tabbar { display: none; }
      whose small text and site address read like a warning from Chrome. -->
 <div class="scrim" id="ask-scrim" hidden>
   <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <h2 id="ask-title"></h2>
       <p id="ask-text"></p>
@@ -1262,6 +1268,8 @@ body.signed-out .tabbar { display: none; }
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  // Each panel's content scrolls inside its card (DESIGN.md D23).
+  $$('.sheet').forEach(sh => { const w = document.createElement('div'); w.className = 'sheet-scroll'; while (sh.firstChild) w.appendChild(sh.firstChild); sh.appendChild(w); });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1382,7 +1390,10 @@ body.signed-out .tabbar { display: none; }
     const f = focusSel ? $(focusSel) : $('#' + id + ' button, #' + id + ' input');
     if (f) f.focus({ preventScroll: true });
   };
+  let sheetGuard = null;  // set while a form saves as it goes; returns false to keep the panel open
   const closeSheets = () => {
+    if (sheetGuard && sheetGuard() === false) return;
+    sheetGuard = null;
     $$('.scrim').forEach(s => s.hidden = true);
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   };
@@ -1901,49 +1912,181 @@ body.signed-out .tabbar { display: none; }
     finally { b.disabled = false; }
   });
 
-  const openMember = async (id, mode = 'view') => {
+  /* ---------- A member's record ----------
+     Laid out like the member's own Profile tab in the Members app, card for card, so an officer
+     changing a record does what the member does (DESIGN.md D24): Contact info and each address
+     have Edit, then Done or Cancel; interests save as they're tapped; Lifetime asks first. Officers
+     see the Edit buttons; other SC roles see the same cards to read. Each save is one audit entry. */
+  // Keep these in step with the same helpers in members/index.html.
+  const addrText = a => `${esc(a.line1)}${a.line2 ? ', ' + esc(a.line2) : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}`;
+  const primaryTag = s => ({ 'Summer Away': 'Winter home in Arizona', 'Winter Away': 'Summer home in Arizona' })[s] || 'Home in Arizona';
+  const seasonTag = s => ({ 'Summer Away': 'Summer address', 'Winter Away': 'Winter address', 'Occasional': 'Second address' })[s] || 'Second address';
+  const seasonOptions = (sel) => [
+    ['Summer Away', 'Winter AZ / Summer Away', 'Here October to April, away May to September'],
+    ['Winter Away', 'Summer AZ / Winter Away', 'Away during the cooler months'],
+    ['Occasional', 'Occasional / year-round', 'Cabin, family home or business address']
+  ].map(([v, t, s]) => `<button type="button" class="seg-option" role="radio" aria-checked="${v === sel}" data-season="${v}"><span class="dot"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('');
+  const pfield = (id, label, val, attrs = '', optional = false) =>
+    `<div class="field"><label for="${id}">${label}${optional ? ' <span class="optional">(optional)</span>' : ''}</label><input class="input" id="${id}" value="${esc(val ?? '')}" ${attrs}></div>`;
+  const TAP = DEVICE === 'computer' ? 'Click' : 'Tap';
+
+  const openMember = async id => {
     let p;
     try { p = (await api('sc/person/' + id)).person; } catch (e) { return fail(e); }
-    const m = p.membership, ed = p.edit, canEdit = !!ed && !ed.self;
-    const renew = ['soon', 'grace', 'lapsed'].includes(m.status);
-    const addrLine = a => [a.line1, a.line2, [a.city, [a.state, a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+    let m = p.membership, ed = p.edit;
+    const canEdit = !!ed && !ed.self;
+    const first = p.name.split(' ')[0];
+    const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false };
+    let addrs = [], intTimer = null, changedAny = false, saving = Promise.resolve(), pick = '';
+    const loadAddrs = () => { addrs = ((ed && ed.addresses) || []).map(a => ({ ...a })); };
+    loadAddrs();
+    const v = id => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const kv = rows => `<div class="kv">${rows.map(([k, val]) => `<div class="row"><span class="k">${k}</span><span class="v">${val}</span></div>`).join('')}</div>`;
+    const none = '<span class="muted">None</span>';
+    const editBtn = act => canEdit ? `<button class="btn btn-ghost" type="button" data-m="${act}"><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit</button>` : '';
+    const errBox = '<p class="error" role="alert" data-err hidden></p>';
+    const showErr = (card, msg) => { const e = $(`#${card} [data-err]`); if (e) { e.textContent = msg || ''; e.hidden = !msg; } };
+    const doneCancel = (done, cancel, i = '') => `<div class="btn-row"><button class="btn btn-primary" type="button" data-m="${done}" data-i="${i}">Done</button><button class="btn btn-secondary" type="button" data-m="${cancel}" data-i="${i}">Cancel</button></div>`;
+    // The badge says the status; this row gives the date it turns on (ux-review 2026-12-09).
+    const when = () => ({ current: () => ['Member through', fmtLong(m.term_end)], soon: () => ['Renewal date', fmtLong(m.term_end)],
+      grace: () => ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: () => ['Ended', fmtLong(m.term_end)],
+      candidate: () => ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
 
-    const view = () => {
-      // The badge above says the status; this row gives the date it turns on (ux-review 2026-12-09).
-      // Built only for this member's status: most dates are empty for new and lifetime members.
-      const when = ({ current: () => ['Member through', fmtLong(m.term_end)], soon: () => ['Renewal date', fmtLong(m.term_end)],
-        grace: () => ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: () => ['Ended', fmtLong(m.term_end)],
-        candidate: () => ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
-      const rows = [...(when ? [[when[0], esc(when[1])]] : []), ['Member since', esc(p.since || 'New')]];
-      rows.push(['Email', `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`]);
-      if (p.phone) rows.push(['Phone', `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`]);
-      if (ed) (ed.addresses || []).forEach((a, i) => rows.push([i ? 'Second address' : 'Address', esc(addrLine(a))]));
-      const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
-      // The main button is what this member's status calls for: a renewal for someone due, in
-      // grace or lapsed. Correcting a record is rare, so Edit is never the big button.
-      const due = ['soon', 'grace', 'lapsed'].includes(m.status);
-      const main = !due ? '' : ME.can.links ? 'link' : payable ? 'pay' : '';
-      const roles = ed ? `
-        <div class="stack" style="gap:8px">
-          <h3>Roles</h3>
-          ${ed.roles.length ? `<ul class="rows">${ed.roles.map(r => `<li class="row-static role-row"><div class="who"><b>${esc(r.label)}</b></div>${canEdit && !r.fixed ? `<button class="btn btn-secondary" type="button" data-m="end" data-id="${r.id}" data-what="${esc(r.label)}">End role</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No Steering Committee role.</p>'}
-          ${canEdit ? '<button class="btn btn-secondary" type="button" data-m="give">Give a role</button>' : ''}
-        </div>` : '';
-      $('#member-body').innerHTML = `
-        <div>${badge(m)}</div>
-        <h2 id="m-name">${esc(p.name)}</h2>
-        <div class="kv">${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>
-        ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}
-        <div class="btn-row">
-          ${ME.can.links ? `<button class="btn ${main === 'link' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${renew ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
-          ${payable ? `<button class="btn ${main === 'pay' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="pay">Record cash or check</button>` : ''}
-          ${canEdit ? '<button class="btn btn-secondary" type="button" data-m="edit">Edit details and status</button>' : ''}
-        </div>
-        ${roles}
-        <button class="btn btn-secondary" type="button" data-m="close">Close</button>
-        <p class="muted">Opening this record was noted in the audit log${canEdit ? ', and so is every change' : ''}.</p>`;
+    const cards = {
+      head: () => {
+        const w = when();
+        // Officers see the dates on the Membership card below; everyone else sees them here.
+        const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
+        return `<div>${badge(m)}</div><h2 id="m-name">${esc(p.name)}</h2>${rows.length ? kv(rows) : ''}
+          ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}`;
+      },
+      contact: () => !editing.contact ? `
+        <div class="card-head"><h3>Contact info</h3>${editBtn('edit-contact')}</div>
+        ${kv([['Full name', esc(p.name)], ...(ed ? [['Nickname', esc(ed.nickname || '') || none]] : []),
+              ['Email address', `<a class="plain num" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`],
+              ['Phone number', p.phone ? `<a class="plain num" href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : none]])}` : `
+        <div class="card-head"><h3>Edit contact info</h3></div>
+        <div class="stack">
+          ${pfield('sc-name', 'Full name', p.name, 'autocomplete="off"')}
+          ${pfield('sc-nick', 'Nickname', ed.nickname, 'autocomplete="off"', true)}
+          ${pfield('sc-email', 'Email address', p.email, 'type="email" inputmode="email" autocomplete="off"')}
+          ${pfield('sc-phone', 'Phone number', p.phone, 'type="tel" inputmode="tel" autocomplete="off"')}
+          ${errBox}
+          ${doneCancel('done-contact', 'cancel-contact')}
+        </div>`,
+      addr: () => {
+        const parts = ['<div class="card-head"><h3>Addresses</h3></div><div class="stack">'];
+        addrs.forEach((a, i) => {
+          const icon = i ? 'i-pine' : 'i-home', tag = i ? seasonTag(a.season) : primaryTag(addrs[1] && addrs[1].season);
+          if (!editing.addr[i]) {
+            parts.push(`
+              <div class="addr-card">
+                <span class="addr-tag"><svg aria-hidden="true"><use href="#${icon}"/></svg>${esc(tag)}</span>
+                <p class="addr-text">${addrText(a)}</p>
+                ${!canEdit ? '' : i === 1 && editing.confirmRemove ? `
+                  <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this second address? Their Arizona address stays.</span></div>
+                  <div class="btn-row">
+                    <button class="btn btn-danger" type="button" data-m="remove-yes">Yes, remove it</button>
+                    <button class="btn btn-secondary" type="button" data-m="remove-no">Keep it</button>
+                  </div>` : `
+                  <div class="btn-row">
+                    <button class="btn btn-secondary" type="button" data-m="edit-addr" data-i="${i}"><svg aria-hidden="true"><use href="#i-pen"/></svg>Edit address</button>
+                    ${i === 1 ? '<button class="btn btn-danger" type="button" data-m="remove-addr">Remove second address</button>' : ''}
+                  </div>`}
+              </div>`);
+          } else {
+            parts.push(`
+              <div class="addr-card">
+                <span class="addr-tag"><svg aria-hidden="true"><use href="#${icon}"/></svg>${esc(tag)}</span>
+                ${i === 1 ? `<div class="field"><span class="label" id="sa-season-lbl">When do they use this address?</span><div class="seg-stack" role="radiogroup" aria-labelledby="sa-season-lbl" data-season-group>${seasonOptions(a.season)}</div></div>` : ''}
+                ${pfield(`sa${i}-l1`, 'Street address', a.line1, 'autocomplete="off"')}
+                ${pfield(`sa${i}-l2`, 'Apt, suite or unit', a.line2, 'autocomplete="off"', true)}
+                ${pfield(`sa${i}-city`, 'City', a.city, 'autocomplete="off"')}
+                ${pfield(`sa${i}-state`, 'State', a.state, 'autocomplete="off"')}
+                ${pfield(`sa${i}-zip`, 'ZIP code', a.zip, 'inputmode="numeric" autocomplete="off"')}
+                ${doneCancel('done-addr', 'cancel-addr', i)}
+              </div>`);
+          }
+        });
+        if (!addrs.length) {
+          parts.push(`<p class="muted">The club doesn't have their address yet.</p>${canEdit ? '<button class="btn btn-secondary" type="button" data-m="add-home"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add their address</button>' : ''}`);
+        } else if (addrs.length < 2 && canEdit) {
+          parts.push('<button class="btn btn-secondary" type="button" data-m="add-addr"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add a second / snowbird address</button>');
+        }
+        parts.push(errBox, '</div>');
+        return parts.join('');
+      },
+      ints: () => canEdit ? `
+        <div class="section-title"><h3>Areas of interest</h3><p class="muted">${TAP} to turn on or off. Other members see these, and ${esc(first)} can change them on their Profile.</p></div>
+        <div class="pills" id="e-ints">${(ed.interest_choices || []).map(i => `<button type="button" class="pill" data-int="${esc(i)}" aria-pressed="${(p.interests || []).includes(i)}"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>${esc(i)}</button>`).join('')}</div>
+        ${errBox}` : `
+        <div class="section-title"><h3>Areas of interest</h3></div>
+        <p>${(p.interests || []).length ? esc(p.interests.join(', ')) : '<span class="muted">None picked yet.</span>'}</p>`,
+      mem: () => {
+        const w = when();
+        const through = ed.awaiting_welcome ? 'Starts at the welcome call' : ed.term_end ? fmtLong(ed.term_end) : 'Not set';
+        const life = `
+          <div class="toggle-row">
+            <div class="txt" id="e-life-lbl"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="${ed.lifetime}" id="e-life" aria-labelledby="e-life-lbl"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>`;
+        return !editing.mem ? `
+          <div class="card-head"><h3>Membership</h3>${editBtn('edit-mem')}</div>
+          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(through)]])}
+          ${life}${errBox}` : `
+          <div class="card-head"><h3>Edit membership</h3></div>
+          <div class="stack">
+            ${pfield('sc-since', 'Member since (year)', ed.since, 'inputmode="numeric" maxlength="4"')}
+            ${ed.awaiting_welcome ? '<p class="muted">Their 12 months start at the welcome call, from the Welcome tab.</p>' : pfield('sc-through', 'Member through', ed.term_end, 'type="date"')}
+            ${errBox}
+            ${doneCancel('done-mem', 'cancel-mem')}
+          </div>${life}`;
+      },
+      acts: () => {
+        const due = ['soon', 'grace', 'lapsed'].includes(m.status);
+        const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
+        // The main button is what this member's status calls for: a renewal for someone due, in grace or lapsed.
+        const main = !due ? '' : ME.can.links ? 'link' : payable ? 'pay' : '';
+        // Right under the name: an officer opening a member who is due usually came to send the renewal.
+        return `
+          <div class="btn-row">
+            ${ME.can.links ? `<button class="btn ${main === 'link' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${due ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
+            ${payable ? `<button class="btn ${main === 'pay' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="pay">Record cash or check</button>` : ''}
+          </div>`;
+      },
+      actions: () => {
+        const roles = ed ? `
+          <div class="stack" style="gap:8px">
+            <h3>Roles</h3>
+            ${ed.roles.length ? `<ul class="rows">${ed.roles.map(r => `<li class="row-static role-row"><div class="who"><b>${esc(r.label)}</b></div>${canEdit && !r.fixed ? `<button class="btn btn-secondary" type="button" data-m="end" data-id="${r.id}" data-what="${esc(r.label)}">End role</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No Steering Committee role.</p>'}
+            ${canEdit ? '<button class="btn btn-secondary" type="button" data-m="give">Give a role</button>' : ''}
+          </div>` : '';
+        return `
+          ${roles}
+          <button class="btn btn-secondary" type="button" data-m="close">Close</button>
+          <p class="muted">Opening this record was noted in the audit log${canEdit ? ', and so is every change' : ''}.</p>`;
+      }
     };
-
+    const draw = (...names) => names.forEach(n => {
+      const el = $('#mc-' + n);
+      if (!el) return;
+      el.innerHTML = cards[n]();
+      const grp = n === 'addr' && $('[data-season-group]', el);
+      if (grp) $$('.seg-option', grp).forEach(o => o.addEventListener('click', () => $$('.seg-option', grp).forEach(x => x.setAttribute('aria-checked', String(x === o)))));
+    });
+    // After a save, redraw what isn't open for editing, so nothing being typed is lost.
+    const redraw = () => draw(...['head', 'acts', 'actions', !editing.contact && 'contact', !editing.addr.some(Boolean) && 'addr', !editing.mem && 'mem'].filter(Boolean));
+    const view = () => {
+      $('#member-body').innerHTML = `
+        <div class="stack" id="mc-head"></div>
+        <div id="mc-acts"></div>
+        <div class="card" id="mc-contact"></div>
+        ${ed ? '<div class="card" id="mc-addr"></div>' : ''}
+        <div class="card stack" id="mc-ints"></div>
+        ${canEdit ? '<div class="card" id="mc-mem"></div>' : ''}
+        <div class="stack" id="mc-actions"></div>`;
+      draw('head', 'acts', 'contact', 'addr', 'ints', 'mem', 'actions');
+    };
     const give = () => {
       $('#member-body').innerHTML = `
         <h2 id="m-name">Which role for ${esc(p.name)}?</h2>
@@ -1952,65 +2095,116 @@ body.signed-out .tabbar { display: none; }
         <button class="btn btn-secondary" type="button" data-m="back">Back</button>`;
     };
 
-    const field = (id, label, value, extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(value ?? '')}" ${extra}></div>`;
-    const addrFields = (a, i) => `
-      <h3>${i ? 'Second address <span class="muted">(optional)</span>' : 'Home address'}</h3>
-      ${field(`e-a${i}-1`, 'Street address', a.line1, 'autocomplete="off"')}
-      ${field(`e-a${i}-2`, 'Apt, suite or unit <span class="muted">(optional)</span>', a.line2)}
-      ${field(`e-a${i}-c`, 'City', a.city)}
-      ${field(`e-a${i}-s`, 'State', a.state)}
-      ${field(`e-a${i}-z`, 'ZIP code', a.zip, 'inputmode="numeric"')}`;
-    const edit = () => {
-      const a = ed.addresses || [];
-      $('#member-body').innerHTML = `
-        <h2 id="m-name">Edit ${esc(p.name)}</h2>
-        ${field('e-name', 'Full name', p.name, 'autocomplete="off"')}
-        ${field('e-nick', 'Nickname <span class="muted">(optional)</span>', ed.nickname)}
-        ${field('e-email', 'Email address', p.email, 'type="email" autocomplete="off"')}
-        ${field('e-phone', 'Phone number', p.phone, 'type="tel" autocomplete="off"')}
-        ${addrFields(a[0] || {}, 0)}
-        ${addrFields(a[1] || {}, 1)}
-        <h3>Membership</h3>
-        ${field('e-since', 'Member since (year)', ed.since, 'inputmode="numeric" maxlength="4"')}
-        ${ed.awaiting_welcome ? '<p class="muted">Their 12 months start at the welcome call, from the Welcome tab.</p>' : field('e-through', 'Member through', ed.term_end, 'type="date"')}
-        <div class="toggle-row">
-          <div class="txt"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
-          <button class="switch" type="button" role="switch" aria-checked="${ed.lifetime}" id="e-life" aria-label="Lifetime member"><span class="state on">ON</span><span class="state off">OFF</span></button>
-        </div>
-        <button class="btn btn-primary" type="button" data-m="save">Save changes</button>
-        <button class="btn btn-secondary" type="button" data-m="back">Cancel</button>`;
-      $('#e-life').onclick = e => { e.stopPropagation(); const s = $('#e-life'); s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); };
+    // One save at a time, in order. The reply is the whole record, so the cards redraw from it.
+    const send = (card, data) => (saving = saving.then(async () => {
+      try {
+        const r = await api(`sc/person/${p.id}/edit`, data);
+        p = r.person; m = p.membership; ed = p.edit;
+        showErr(card, '');
+        if (r.changed) changedAny = true;
+        return r;
+      } catch (err) { showErr(card, err.message); return null; }
+    }));
+    const cleanAddr = ({ line1, line2, city, state, zip, season }) => ({ line1, line2, city, state, zip, season: season || '' });
+    const doneContact = async () => {
+      const d = { name: v('sc-name'), nickname: v('sc-nick'), email: v('sc-email'), phone: v('sc-phone') };
+      if (d.email !== p.email && !await ask(`Change ${first}'s email address?`,
+          `Sign-in codes and club email will go to ${d.email} from now on, instead of ${p.email}.`, 'Change it')) {
+        $('#sc-email').value = p.email; d.email = p.email;
+      }
+      if (!await send('mc-contact', d)) return false;  // the card stays open, with the reason
+      editing.contact = false; redraw(); toast('Saved.');
+      return true;
     };
-    const v = id => $('#' + id).value.trim();
-    const collect = () => ({
-      name: v('e-name'), nickname: v('e-nick'), email: v('e-email'), phone: v('e-phone'),
-      addresses: [0, 1].map(i => ({ line1: v(`e-a${i}-1`), line2: v(`e-a${i}-2`), city: v(`e-a${i}-c`), state: v(`e-a${i}-s`), zip: v(`e-a${i}-z`), season: ((ed.addresses || [])[i] || {}).season || '' })),
-      since: v('e-since'), ...($('#e-through') ? { term_end: v('e-through') } : {}), lifetime: $('#e-life').getAttribute('aria-checked') === 'true',
-    });
+    const doneAddr = async i => {
+      const a = { ...addrs[i], line1: v(`sa${i}-l1`), line2: v(`sa${i}-l2`), city: v(`sa${i}-city`), state: v(`sa${i}-state`).toUpperCase(), zip: v(`sa${i}-zip`) };
+      if (i === 1) a.season = $('#mc-addr [data-season-group] [aria-checked="true"]')?.dataset.season || a.season;
+      if (!a.line1 || !a.city) { showErr('mc-addr', 'This address isn\'t saved yet. Please add at least a street and city.'); return false; }
+      const next = addrs.map((x, j) => cleanAddr(j === i ? a : x)).filter(x => x.line1 || x.city);
+      if (!await send('mc-addr', { addresses: next })) return false;
+      editing.addr[i] = false; loadAddrs(); redraw(); toast('Address saved.');
+      return true;
+    };
+    const doneMem = async () => {
+      const d = { since: v('sc-since') };
+      if ($('#sc-through') && v('sc-through') !== (ed.term_end || '')) {
+        const t = v('sc-through');
+        if (await ask(t ? `Change ${first}'s membership to run through ${fmtLong(t)}?` : `Clear the date ${first}'s membership runs through?`,
+            'This changes their status and when renewal reminders go out.', 'Change it')) d.term_end = t;
+        else $('#sc-through').value = ed.term_end || '';
+      }
+      if (!await send('mc-mem', d)) return false;
+      editing.mem = false; redraw(); toast('Saved.');
+      return true;
+    };
+    const saveInts = () => { clearTimeout(intTimer); intTimer = null;
+      return send('mc-ints', { interests: $$('#e-ints [data-int]').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.int) }); };
+    const lifetime = async sw => {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      if (!await ask(on ? `Make ${p.name} a lifetime member?` : `End ${p.name}'s lifetime membership?`,
+          on ? 'Only after a two-thirds vote of the Steering Committee. They will pay no dues, and their membership will never expire.'
+             : 'Their membership will follow the Member through date again, and renewal reminders will start again.',
+          on ? 'Yes, make them a lifetime member' : 'End lifetime membership')) return;
+      if (await send('mc-mem', { lifetime: on })) { sw.setAttribute('aria-checked', String(on)); redraw(); }
+    };
+    // Closing with a card open finishes it as if Done were tapped, as leaving Profile does. If it
+    // can't be saved (or asks a question), the panel stays open.
+    const finish = () => saving.then(() => { if (changedAny && current === 'members') { renderMembers(); renderMapChecks(); } });
+    const openCards = () => editing.contact || editing.mem || editing.addr.some(Boolean);
+    let closing = false;
+    const finishOpen = async () => {
+      let ok = true;
+      if (editing.contact) ok = await doneContact() && ok;
+      for (const i of [0, 1]) if (editing.addr[i]) ok = await doneAddr(i) && ok;
+      if (editing.mem) ok = await doneMem() && ok;
+      return ok;
+    };
+    sheetGuard = () => {
+      if (intTimer) saveInts();
+      if (!openCards()) { finish(); return true; }
+      if (!closing) { closing = true; finishOpen().then(ok => { closing = false; if (ok) closeSheets(); }); }
+      return false;
+    };
 
-    const top = () => { const s = $('#member-body').closest('.sheet'); if (s) s.scrollTop = 0; };
-    let pick = '';
     $('#member-body').onclick = async e => {
+      const int = e.target.closest('[data-int]');
+      if (int) { int.setAttribute('aria-pressed', String(int.getAttribute('aria-pressed') !== 'true')); clearTimeout(intTimer); intTimer = setTimeout(saveInts, 800); return; }
+      if (e.target.closest('#e-life')) { e.stopPropagation(); return lifetime($('#e-life')); }
       const choice = e.target.closest('[data-pick]');
       if (choice) {
         pick = choice.dataset.pick;
         $$('#member-body [data-pick]').forEach(x => x.setAttribute('aria-checked', String(x === choice)));
         const g = $('#member-body [data-m=grant]');
-        g.disabled = false; g.textContent = `Give ${p.name.split(' ')[0]} the ${ROLE_NAMES[pick]} role`;
+        g.disabled = false; g.textContent = `Give ${first} the ${ROLE_NAMES[pick]} role`;
         return;
       }
       const b = e.target.closest('[data-m]');
       if (!b) return;
-      const act = b.dataset.m;
+      const act = b.dataset.m, i = Number(b.dataset.i);
       if (act === 'close') closeSheets();
       if (act === 'pay') { closeSheets(); openPay({ person: p }); }
-      if (act === 'edit') { edit(); top(); $('#e-name').focus({ preventScroll: true }); }
+      if (act === 'edit-contact') { editing.contact = true; draw('contact'); $('#sc-name').focus(); }
+      if (act === 'cancel-contact') { editing.contact = false; draw('contact'); }
+      if (act === 'done-contact') doneContact();
+      if (act === 'edit-mem') { editing.mem = true; draw('mem'); $('#sc-since').focus(); }
+      if (act === 'cancel-mem') { editing.mem = false; draw('mem'); }
+      if (act === 'done-mem') doneMem();
+      if (act === 'edit-addr') { editing.addr[i] = true; editing.confirmRemove = false; draw('addr'); $(`#sa${i}-l1`).focus(); }
+      if (act === 'cancel-addr') { editing.addr[i] = false; if (addrs[i]._new) addrs.splice(i, 1); draw('addr'); }
+      if (act === 'done-addr') doneAddr(i);
+      if (act === 'add-home') { addrs.push({ line1: '', line2: '', city: '', state: 'AZ', zip: '', season: '', _new: true }); editing.addr[0] = true; draw('addr'); $('#sa0-l1').focus(); }
+      if (act === 'add-addr') { addrs.push({ line1: '', line2: '', city: '', state: '', zip: '', season: 'Summer Away', _new: true }); editing.addr[1] = true; draw('addr'); $('#sa1-l1').focus(); }
+      if (act === 'remove-addr') { editing.confirmRemove = true; draw('addr'); }
+      if (act === 'remove-no') { editing.confirmRemove = false; draw('addr'); }
+      if (act === 'remove-yes' && await send('mc-addr', { addresses: [cleanAddr(addrs[0])] })) {
+        editing.confirmRemove = false; editing.addr[1] = false; loadAddrs(); redraw(); toast('Second address removed.');
+      }
       if (act === 'give') { pick = ''; give(); top(); }
       if (act === 'back') { view(); top(); }
       if (act === 'link') {
         b.disabled = true;
         try {
-          const r = await api('sc/send-link', { person_id: p.id, purpose: renew ? 'renew' : '' });
+          const r = await api('sc/send-link', { person_id: p.id, purpose: ['soon', 'grace', 'lapsed'].includes(m.status) ? 'renew' : '' });
           closeSheets();
           toast(`Emailed to ${r.sent_to}. The code and link work once, for ${r.days} days.`);
         } catch (err) { toast(err.message); b.disabled = false; }
@@ -2023,18 +2217,10 @@ body.signed-out .tabbar { display: none; }
         try { await api('sc/role/end', { id: Number(b.dataset.id) }); toast('Role ended.'); loadRoles(); openMember(p.id); }
         catch (err) { fail(err); }
       }
-      if (act === 'save') {
-        b.disabled = true;
-        try {
-          const r = await api(`sc/person/${p.id}/edit`, collect());
-          toast(r.changed ? 'Saved. The change is in the audit log.' : 'Nothing changed.');
-          if (current === 'members') { renderMembers(); renderMapChecks(); }
-          openMember(p.id);
-        } catch (err) { fail(err); b.disabled = false; }
-      }
     };
-    if (mode === 'edit' && canEdit) edit(); else view();
-    if ($('#member-scrim').hidden) openSheet('member-scrim', '#member-body [data-m]');
+    const top = () => { const s = $('#member-body').closest('.sheet-scroll'); if (s) s.scrollTop = 0; };
+    view();
+    if ($('#member-scrim').hidden) openSheet('member-scrim', '#member-body [data-m]'); else top();
   };
 
   /* ---------- Welcome calls ---------- */
@@ -2227,18 +2413,45 @@ body.signed-out .tabbar { display: none; }
       openSheet('outbox-scrim');
     } catch (e) { fail(e); }
   });
-  $$('[data-audit]').forEach(b => b.addEventListener('click', async () => {
-    try {
-      const roles = b.dataset.audit === 'roles';
-      const r = await api('sc/audit' + (roles ? '?only=roles' : ''));
-      $('#audit-title').textContent = roles ? 'Role changes' : 'Audit log';
-      $('#audit-chain').className = 'notice' + (r.chain_ok ? ' on' : '');
-      $('#audit-chain').innerHTML = `<svg aria-hidden="true"><use href="#i-shield"/></svg><span>${r.count} entries. ${r.chain_ok ? 'The chain checks out: no entry has been changed or removed.' : `The chain is broken at entry ${r.broken_at}. Something was changed.`}</span>`;
-      $('#audit-list').innerHTML = r.entries.length ? r.entries.map(e => `<li class="row-static"><div class="who"><b>${esc(e.text)}</b><span>${esc(e.at)}${e.detail ? `. ${esc(e.detail)}` : ''}. From ${esc(e.ip || 'unknown')}.</span></div></li>`).join('')
-        : `<li class="row-static empty">${roles ? 'No roles have been given or ended yet.' : 'Nothing recorded yet.'}</li>`;
-      openSheet('audit-scrim');
-    } catch (e) { fail(e); }
-  }));
+  // The audit log, with filters picked the way the Members tab picks them (DESIGN.md D21).
+  const AUDIT_SHOW = [['changes', 'Changes', 'change', 'changes'], ['views', 'Views', 'view', 'views'], ['checkins', 'Check-ins', 'check-in', 'check-ins'], ['roles', 'Role changes', 'role change', 'role changes']];
+  let auditShow = 'changes';
+  const auditFilterLabel = () => {
+    const open = $('#audit-filter-btn').getAttribute('aria-expanded') === 'true';
+    $('#audit-filter-btn').textContent = open ? 'Close filters' : auditShow ? 'Filters (1 on)' : 'Filters';
+  };
+  const loadAudit = async () => {
+    const r = await api('sc/audit' + (auditShow ? '?only=' + auditShow : ''));
+    $('[data-audit-tap]').textContent = TAP;
+    $('[data-audit-pills]').innerHTML = AUDIT_SHOW.map(([k, label]) =>
+      `<button type="button" class="pill" data-show="${k}" aria-pressed="${k === auditShow}"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>${label}</button>`).join('');
+    $('#audit-chain').className = 'notice' + (r.chain_ok ? ' on' : '');
+    $('#audit-chain').innerHTML = `<svg aria-hidden="true"><use href="#i-shield"/></svg><span>${r.count} entries in all. ${r.chain_ok ? 'The chain checks out: no entry has been changed or removed.' : `The chain is broken at entry ${r.broken_at}. Something was changed.`}</span>`;
+    const [, , one, many] = AUDIT_SHOW.find(x => x[0] === auditShow) || [, , 'entry', 'entries'];
+    const word = n => n === 1 ? one : many;
+    $('#audit-count').textContent = !r.matched ? '' : r.matched > r.entries.length
+      ? `The latest ${r.entries.length} of ${r.matched} ${word(r.matched)}, newest first.` : `${r.matched} ${word(r.matched)}, newest first.`;
+    $('#audit-list').innerHTML = r.entries.length ? r.entries.map(e => `<li class="row-static"><div class="who"><b>${esc(e.text)}</b><span>${esc(e.at)}${e.detail ? `. ${esc(e.detail)}` : ''}. From ${esc(e.ip || 'unknown')}.</span></div></li>`).join('')
+      : `<li class="row-static empty">${auditShow === 'roles' ? 'No roles have been given or ended yet.' : auditShow ? `No ${many} recorded yet.` : 'Nothing recorded yet.'}</li>`;
+    auditFilterLabel();
+  };
+  $('[data-audit-pills]').addEventListener('click', async e => {
+    const b = e.target.closest('[data-show]');
+    if (!b) return;
+    auditShow = auditShow === b.dataset.show ? '' : b.dataset.show;
+    try { await loadAudit(); } catch (err) { fail(err); }
+  });
+  $('#audit-filter-btn').addEventListener('click', () => {
+    const open = $('#audit-filter-btn').getAttribute('aria-expanded') !== 'true';
+    $('#audit-filter-btn').setAttribute('aria-expanded', String(open));
+    $('#audit-filter').hidden = !open;
+    auditFilterLabel();
+  });
+  $('[data-audit]').addEventListener('click', async () => {
+    auditShow = 'changes';
+    $('#audit-filter-btn').setAttribute('aria-expanded', 'false'); $('#audit-filter').hidden = true;
+    try { await loadAudit(); openSheet('audit-scrim'); } catch (e) { fail(e); }
+  });
 
   /* ---------- Render the current tab ---------- */
   function render() {

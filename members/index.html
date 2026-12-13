@@ -525,19 +525,28 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0,0,0,.55);
   display: flex; align-items: flex-end; justify-content: center;
+  /* A panel is a whole card, every edge in view, never one that runs off the screen
+     (owner, 2026-12-13: "the bottom of that box is cut off"). */
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   animation: fade .2s ease;
 }
 .scrim[hidden] { display: none; }
+@media (min-width: 640px) { .scrim { align-items: center; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); } }
 .sheet {
-  width: 100%; max-width: 600px;
+  width: 100%; max-width: 560px;
   background: var(--card);
-  border: 1px solid var(--line-strong); border-bottom: 0;
-  border-radius: 24px 24px 0 0;
-  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
-  max-height: 90dvh; overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  /* The card clips, and an inner box scrolls, kept 20px clear of the top and bottom so the
+     scroll bar stays inside the rounded corners (owner, 2026-12-13). The script wraps each
+     panel's content in .sheet-scroll. */
+  padding: 20px 0;
+  max-height: 100%; overflow: hidden;
+  display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45);
   animation: rise .28s cubic-bezier(.2,.9,.3,1);
 }
-.sheet .grab { width: 44px; height: 5px; border-radius: 5px; background: var(--line-strong); margin: 0 auto 16px; }
+.sheet-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 20px; }
 @keyframes rise { from { transform: translateY(40px); opacity: .3; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -1229,7 +1238,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     <section class="view" id="view-members" aria-labelledby="members-title" hidden>
       <div class="stack-lg">
         <div class="stack">
-          <h1 id="members-title">Members near you</h1>
+          <h1 id="members-title">Club members</h1>
         </div>
 
         <!-- The unnamed examples by city are for visitors on Join. Signed in, they told members nothing
@@ -1335,7 +1344,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 <!-- ============ PAYPAL SHEET (prototype) ============ -->
 <div class="scrim" id="pp-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pp-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <p class="eyebrow">Proof of concept</p>
       <h2 id="pp-title">Pretend PayPal</h2>
@@ -1364,7 +1372,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 <!-- ============ ADD TO WALLET (prototype stand-in) ============ -->
 <div class="scrim" id="wallet-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wallet-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <p class="muted">Prototype: in the live app, this opens <span data-wallet-name>Google Wallet</span> on your phone.</p>
       <h2 id="wallet-title">Your club card in <span data-wallet-name>Google Wallet</span></h2>
@@ -1387,7 +1394,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 <!-- ============ PHONE'S OWN FINGERPRINT / FACE PROMPT (prototype stand-in) ============ -->
 <div class="scrim" id="os-scrim" hidden>
   <div class="sheet os-sheet" role="dialog" aria-modal="true" aria-labelledby="os-title">
-    <div class="grab" aria-hidden="true"></div>
     <div class="stack">
       <p class="muted">Prototype: your phone shows its own version of this.</p>
       <div class="big-icon"><svg aria-hidden="true"><use href="#i-finger"/></svg></div>
@@ -1421,6 +1427,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  // Each panel's content scrolls inside its card (DESIGN.md D23).
+  $$('.sheet').forEach(sh => { const w = document.createElement('div'); w.className = 'sheet-scroll'; while (sh.firstChild) w.appendChild(sh.firstChild); sh.appendChild(w); });
 
   /* ---------- Theme: "Match my device" (phone, tablet or computer) by default, or a member's own choice ---------- */
   const root = document.documentElement;
@@ -2078,7 +2086,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
 
   /* ---------- One member, as another member sees them ----------
-     Used by Members near you, the sharing preview in My Profile, and a scanned card. */
+     Used by Club members (the Members tab), the sharing preview in My Profile, and a scanned card. */
   // Past an hour, whole hours read more easily than "Under 135 minutes".
   const driveText = mins => mins > 60 ? `Under ${Math.ceil(mins / 60)} hours away` : `Under ${Math.ceil(mins / 5) * 5} minutes away`;
   const listJoin = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;

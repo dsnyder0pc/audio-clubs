@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import geo, mail, newsletter, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
-from .member_views import _clean_addresses
+from .member_views import INTERESTS, _clean_addresses, _clean_interests
 from .models import AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
@@ -364,17 +364,22 @@ def person(request, pk):
     if not p:
         return err("Not found.", 404)
     audit(request, "sc", "member-view", p)
+    return ok({"person": _record(request, p)})
+
+
+def _record(request, p):
+    """A member's record as the SC app shows it; with the edit role, also what officers edit."""
     out = full(p)
     if can(request.person, "edit"):
         labels = dict(Role.ROLES)
         out["edit"] = {
             "self": p.pk == request.person.pk, "nickname": p.nickname, "addresses": p.addresses,
             "since": p.member_since, "term_end": p.term_end.isoformat() if p.term_end else "",
-            "lifetime": p.lifetime, "awaiting_welcome": p.awaiting_welcome,
+            "lifetime": p.lifetime, "awaiting_welcome": p.awaiting_welcome, "interest_choices": list(INTERESTS),
             "roles": [{"id": r.pk, "role": r.role, "label": labels.get(r.role, r.role), "fixed": r.role == "admin"}
                       for r in _active_roles().filter(person=p)],
         }
-    return ok({"person": out})
+    return out
 
 
 def _addr_line(a):
@@ -479,13 +484,27 @@ def person_edit(request, pk):
         if not isinstance(data.get("lifetime"), bool):
             return err("Lifetime should be on or off.")
         changes["lifetime"] = data["lifetime"]
+    if "interests" in data:
+        # Picked from the fixed list only (owner, 2026-12-13). Sharing choices stay the member's own.
+        if not isinstance(data.get("interests"), list):
+            return err("Interests should be a list.")
+        changes["interests"] = _clean_interests(data["interests"])
     for field, value in changes.items():
         old = getattr(p, field)
-        if old == value:
+        # Compare like with like: the form sends every field back, and a stored address may
+        # lack some (an empty season), so only a real edit counts and is logged (owner, 2026-12-13).
+        same = _clean_addresses(old) == value if field == "addresses" else (old or None) == (value or None)
+        if same:
             continue
         setattr(p, field, value)
         label = field.replace("_", " ")
-        if field in ("term_end", "lifetime", "member_since", "name"):
+        if field == "interests":
+            added = [i for i in value if i not in old]
+            gone = [i for i in old if i not in value]
+            notes.append("interests: " + "; ".join(x for x in (
+                f"added {', '.join(added)}" if added else "", f"removed {', '.join(gone)}" if gone else "") if x)
+                if added or gone else "interests: reordered")
+        elif field in ("term_end", "lifetime", "member_since", "name"):
             notes.append(f"{label}: {old if old not in (None, '') else 'none'} to {value if value not in (None, '') else 'none'}")
         else:
             notes.append(label)
@@ -493,7 +512,8 @@ def person_edit(request, pk):
         p.save()
         geo.refresh_home(p)
         audit(request, "sc", "member-edit", p, detail="; ".join(notes)[:200])
-    return ok({"person": full(p), "changed": len(notes)})
+    # The whole record back, so the page redraws without opening it again (which is logged).
+    return ok({"person": _record(request, p), "changed": len(notes)})
 
 
 @require_POST
@@ -526,7 +546,40 @@ def _audit_text(e):
         return f"{who} ended {whom}'s {role} role", ""
     if e.action == "member-edit":
         return f"{who} changed {whom}'s record", e.detail
+    # Plain sentences for the rest, now that views and check-ins have their own filters.
+    said = {
+        "member-view": f"{who} opened {whom}'s record",
+        "members-list": f"{who} opened the members list",
+        "search": f"{who} searched the members list",
+        "welcome-list": f"{who} opened the welcome call list",
+        "payments-list": f"{who} opened the payments list",
+        "map-checks": f"{who} opened the addresses to check on the map",
+        "audit-view": f"{who} opened the audit log",
+        "finder": f"{who} looked at the Members tab",
+        "door-scan-unknown": f"{who} scanned a card the app didn't recognize",
+        "door-checkin": f"{who} checked {whom} in at the door",
+        "door-checkin-self": f"{who} checked in at the door",
+        "welcome-call": f"{who} logged a welcome call with {whom}",
+        "approve": f"{who} approved {whom}'s membership",
+        "send-link": f"{who} emailed {whom} a sign-in link",
+        "map-lookup": f"{who} looked up {whom}'s address on the map again",
+        "map-point": f"{who} placed {whom}'s home on the map",
+        "newsletter-upload": f"{who} uploaded a newsletter",
+        "newsletter-send-now": f"{who} sent a newsletter",
+        "newsletter-remove": f"{who} removed a newsletter",
+        "email-changed": f"{who} changed their own email address",
+    }.get(e.action)
+    if said and (whom or "{whom}" not in said):
+        detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": ""}.get(e.action, e.detail)
+        return said, detail
     return f"{who}: {e.action.replace('-', ' ')}{', ' + whom if whom else ''}", e.detail
+
+
+# Looking at member information, as opposed to changing anything or sending anything.
+AUDIT_VIEWS = {"member-view", "members-list", "search", "welcome-list", "payments-list", "map-checks",
+               "audit-view", "finder", "door-scan-unknown"}
+AUDIT_CHECKINS = {"door-checkin", "door-checkin-self"}
+AUDIT_FILTERS = {"changes": None, "views": AUDIT_VIEWS, "checkins": AUDIT_CHECKINS, "roles": {"role-grant", "role-end"}}
 
 
 @require_GET
@@ -534,16 +587,22 @@ def _audit_text(e):
 def audit_log(request):
     count, broken, _ = AuditEntry.verify_chain()
     qs = AuditEntry.objects.select_related("actor", "subject").order_by("-id")
-    roles_only = request.GET.get("only") == "roles"
-    if roles_only:
-        qs = qs.filter(action__in=["role-grant", "role-end"])
-    audit(request, "sc", "audit-view", detail="role changes" if roles_only else "everything")
+    # Filters, picked one at a time as on the Members tab (owner, 2026-12-13). Changes is whatever
+    # isn't a look or a check-in, so a new kind of entry always shows up somewhere useful.
+    only = request.GET.get("only", "")
+    only = only if only in AUDIT_FILTERS else ""
+    if only == "changes":
+        qs = qs.exclude(action__in=AUDIT_VIEWS | AUDIT_CHECKINS)
+    elif only:
+        qs = qs.filter(action__in=AUDIT_FILTERS[only])
+    audit(request, "sc", "audit-view", detail=only or "everything")
     entries = []
     for e in qs[:100]:
         text, detail = _audit_text(e)
         entries.append({"at": timezone.localtime(e.at).strftime("%b %d, %I:%M %p"), "text": text,
                         "detail": detail, "ip": e.ip})
-    return ok({"count": count, "chain_ok": broken is None, "broken_at": broken, "entries": entries})
+    return ok({"count": count, "chain_ok": broken is None, "broken_at": broken, "entries": entries, "filter": only,
+               "matched": qs.count()})
 
 
 # ---------- Roles (club officers only, DESIGN.md D7) ----------

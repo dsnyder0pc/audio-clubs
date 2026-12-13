@@ -17,8 +17,9 @@ from .models import Checkout, Payment, Person, SignIn
 from .util import audit, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
-INTERESTS = {'DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming',
-             'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music'}
+# The fixed list, in the order the apps show it (members/index.html has the same list). Never free text.
+INTERESTS = ('DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collecting', 'Lossless Streaming',
+             'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music')
 DAYS = ("Weekdays", "Weekends")
 TIMES = ("Mornings", "Afternoons", "Evenings")
 

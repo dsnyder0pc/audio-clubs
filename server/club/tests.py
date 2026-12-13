@@ -1032,6 +1032,30 @@ class SCJobsAndAuditTests(Base):
         self.assertTrue(r["chain_ok"])
         self.assertTrue(AuditEntry.objects.filter(action="audit-view").exists(), "reading the log is logged too")
 
+    def test_the_log_filters_changes_views_and_check_ins(self):
+        """The owner (2026-12-13): changes were buried among views. Filters as on the Members tab."""
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        self.client.get(f"/api/sc/person/{self.bob.pk}")
+        self.post(f"/api/sc/person/{self.bob.pk}/edit", {"interests": ["Headphones"]})
+        from club.util import audit
+        audit(None, "sc", "door-checkin", self.bob)
+        audit(None, "sc", "something-new", self.bob)
+        get = lambda f: self.client.get("/api/sc/audit" + (f"?only={f}" if f else "")).json()
+        changes = [e["text"] for e in get("changes")["entries"]]
+        self.assertIn(f"{linda.name} changed {self.bob.name}'s record", changes)
+        self.assertTrue(any("something new" in t for t in changes), "an action not yet sorted shows as a change, never hidden")
+        self.assertFalse(any("opened" in t or "checked" in t for t in changes))
+        views = [e["text"] for e in get("views")["entries"]]
+        self.assertTrue(views and all("changed" not in t for t in views))
+        self.assertTrue(any(f"opened {self.bob.name}'s record" in t for t in views))
+        self.assertEqual(len(get("checkins")["entries"]), 1)
+        self.assertEqual(get("changes")["filter"], "changes")
+        self.assertEqual(get("")["filter"], "", "no filter is everything")
+        self.assertEqual(get("bogus")["filter"], "", "an unknown filter is everything")
+        self.assertTrue(get("views")["chain_ok"])
+
     def test_non_officers_cannot_read_the_log(self):
         self.sign_in_as(self.bob)
         self.assertEqual(self.client.get("/api/sc/audit").status_code, 403)
@@ -1059,6 +1083,44 @@ class OfficerEditTests(Base):
         e = AuditEntry.objects.filter(action="member-edit").last()
         self.assertIn("lifetime: False to True", e.detail)
         self.assertIn("edit", self.client.get(f"/api/sc/person/{self.bob.pk}").json()["person"])
+
+    def test_officer_sets_interests_from_the_fixed_list(self):
+        """The owner (2026-12-13): officers may pick interests for members they know. Only the
+        fixed list, never free text; email and phone sharing stay the member's own choice."""
+        Person.objects.filter(pk=self.bob.pk).update(interests=["Headphones"])
+        r = self.edit(self.bob, interests=["Vinyl Collecting", "Headphones", "Listening in the nude", 7, "Vinyl Collecting"])
+        self.assertEqual(r.status_code, 200)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.interests, ["Vinyl Collecting", "Headphones"])
+        e = AuditEntry.objects.filter(action="member-edit").last()
+        self.assertIn("interests: added Vinyl Collecting", e.detail)
+        r = self.edit(self.bob, interests=["Vinyl Collecting"])
+        self.assertIn("removed Headphones", AuditEntry.objects.filter(action="member-edit").last().detail)
+        self.assertEqual(self.edit(self.bob, interests="Headphones").status_code, 400)
+        ed = self.client.get(f"/api/sc/person/{self.bob.pk}").json()["person"]["edit"]
+        self.assertIn("Live Music", ed["interest_choices"])
+        sharing = dict(self.bob.sharing or {})
+        self.edit(self.bob, sharing={"email": True, "phone": True})
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.sharing or {}, sharing, "officers never change what a member shares")
+
+    def test_only_what_the_officer_changed_is_logged(self):
+        """The owner (2026-12-13): adding an interest also logged "addresses", though the
+        address was untouched. The form sends every field back; a stored address may lack some."""
+        stored = [{"line1": "1 Main St", "line2": "", "city": "Mesa", "state": "AZ", "zip": "85201"}]
+        Person.objects.filter(pk=self.bob.pk).update(addresses=stored, nickname="", interests=[])
+        self.bob.refresh_from_db()
+        form = {"name": self.bob.name, "nickname": "", "email": self.bob.email, "phone": self.bob.phone,
+                "addresses": [{**stored[0], "season": ""}, {"line1": "", "line2": "", "city": "", "state": "", "zip": "", "season": ""}],
+                "since": str(self.bob.member_since or ""), "lifetime": self.bob.lifetime,
+                "interests": ["Room Acoustics & DSP"]}
+        if not self.bob.awaiting_welcome:
+            form["term_end"] = self.bob.term_end.isoformat() if self.bob.term_end else ""
+        r = self.edit(self.bob, **form)
+        self.assertEqual(r.json()["changed"], 1)
+        self.assertEqual(AuditEntry.objects.filter(action="member-edit").last().detail, "interests: added Room Acoustics & DSP")
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.addresses, stored, "an untouched address is left as it was")
 
     def test_bad_values_are_refused(self):
         other = Person.objects.exclude(pk__in=[self.bob.pk, self.linda.pk]).first()

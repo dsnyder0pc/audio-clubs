@@ -94,6 +94,11 @@ check-in, makes the next run fail for reasons that aren't bugs.
     it. Yahoo-run mailboxes (yahoo.com, cox.net) filter or silently drop the club's mail
     (`STATUS.md`, Watching). When a tester says an email never came, check
     the outbox status first, then the recipient's provider, before suspecting the code.
+15. **The same action in both apps.** An officer changing a member's record in the SC app
+    uses the same cards as the member's Profile tab (`DESIGN.md` D24). Shoot both side by
+    side (contact, each address, adding and removing a second address, interests) and
+    compare the words, buttons, order and feedback. Any difference is a bug unless D24
+    names it (the Membership card, Lifetime, the confirmations).
 
 ### Tools for 8 to 12
 

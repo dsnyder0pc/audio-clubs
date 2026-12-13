@@ -7,7 +7,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | File | Holds |
 | --- | --- |
 | `STATUS.md` | Open work, open questions and the test site's current state. Read it first. |
-| `DESIGN.md` | Each decision (D1 to D22): status, who decided, why, where in the code |
+| `DESIGN.md` | Each decision (D1 to D25): status, who decided, why, where in the code |
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |
@@ -61,7 +61,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **Anniversary terms:** a membership runs 12 months from the day it's paid (or approved, while A6 is on), with a 60-day grace period. Calendar-year terms and quarterly dues won't be built. Each payment's exact date is recorded.
 - **Dues** come from config (`DUES`), never hard-coded. $35 today; the SC may change it.
 - **Guests:** someone who has never been a member gets one free visit, then joins. A lapsed member renews at the door. No guest fees. The app decides at the door, so the greeter never has to.
-- **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Still open: how two people who share one email each sign in.
+- **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Only the leader adds them, from Profile; a joiner is never told who lives at an address (D25, not built yet).
 - **Lifetime members** (granted by a 2/3 SC vote) pay no dues, never expire and get no renewal reminders.
 - **New members:** while A6 is on, a joiner waits for a welcome call before their year starts (D17). The owner now favours D19 instead: members from payment, with names unlocked by a welcome call or first check-in.
 - Every paid member gets the newsletter by email, with no opt-out. The club sends nothing by postal mail, and no screen may promise to.
