@@ -27,7 +27,9 @@ def new_checkout_id():
 class Person(models.Model):
     name = models.CharField(max_length=120)
     nickname = models.CharField(max_length=60, blank=True)
-    email = models.EmailField(unique=True)  # stored lowercased
+    # Stored lowercased. Empty (None) only for a household member who uses their leader's
+    # address (DESIGN.md D25): an email belongs to one membership. Send mail to `inbox`.
+    email = models.EmailField(unique=True, null=True, blank=True)
     phone = models.CharField(max_length=40, blank=True)
     addresses = models.JSONField(default=list, blank=True)  # up to 2: {line1,line2,city,state,zip,season}
     interests = models.JSONField(default=list, blank=True)
@@ -48,6 +50,9 @@ class Person(models.Model):
     paid_on = models.DateTimeField(null=True, blank=True)  # first payment, exact time
     approved_on = models.DateField(null=True, blank=True)
     auto_renew = models.BooleanField(default=False)
+    # A household member (DESIGN.md D25): their membership comes with this leader's. Only the leader
+    # adds them (or an officer). No dues of their own, no vote, no reminders. Null: their own membership.
+    household_of = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="household")
 
     # What the membership spreadsheet said at the last import (club/roster.py), so a later import
     # changes only what the sheet changed and never what the member has since changed in the app.
@@ -65,6 +70,17 @@ class Person(models.Model):
     @property
     def first(self):
         return self.nickname or self.name.split()[0]
+
+    @property
+    def inbox(self):
+        """Where this person's email goes: their own address, or their household leader's."""
+        if self.email:
+            return self.email
+        return self.household_of.email if self.household_of_id else ""
+
+    @property
+    def shares_email(self):
+        return not self.email and bool(self.household_of_id)
 
     def roles_now(self):
         today = timezone.localdate()

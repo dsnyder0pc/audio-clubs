@@ -145,7 +145,9 @@ def remove(n):
 
 
 def recipients():
-    return [p for p in Person.objects.order_by("name") if rules.status(p) in RECIPIENTS]
+    # Someone who uses their household leader's email address gets the leader's copy (D25):
+    # one inbox, one copy.
+    return [p for p in Person.objects.order_by("name") if rules.status(p) in RECIPIENTS and p.email]
 
 
 def letter(n, person):
@@ -258,7 +260,7 @@ def _tell(people, subj, lines, button=None):
         if button:
             l.button(*button)
         try:
-            mail.send(p.email, subj, l)
+            mail.send(p.inbox, subj, l)
         except mail.MailError as e:
             log.warning("newsletter reminder to person %s failed: %s", p.pk, e)
 

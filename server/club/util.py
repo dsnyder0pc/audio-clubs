@@ -58,6 +58,7 @@ def current_person(request):
 
 def sign_in(request, person, how):
     request.session.cycle_key()  # new session id at every sign-in
+    request.session.pop("pick", None)  # a waiting "who's using the app?" choice is over (D25)
     request.session["person_id"] = person.pk
     request.session["how"] = how
     request.session["at"] = timezone.now().isoformat()

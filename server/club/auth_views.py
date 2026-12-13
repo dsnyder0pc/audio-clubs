@@ -29,7 +29,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
 
 from . import geo, mail, rules
 from .models import Passkey, Person, SignIn
-from .util import body, client_ip, current_person, err, ok, sign_in, signed_in
+from .util import as_id, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def signin_email(person, token, code, kind="self", issued_by=None, purpose=""):
                  "tap \"I already have a code\" and type the code.")
               .button("Sign in to the club app", link_url(token))
               .small(f"{life} If you didn't expect this email, you can ignore it. Nobody can sign in without the code or link."))
-    mail.send(person.email, f"{code} is your AZAVClub sign-in code", letter)
+    mail.send(person.inbox, f"{code} is your AZAVClub sign-in code", letter)
 
 
 def fmt_date(d):
@@ -101,18 +101,24 @@ def fmt_date(d):
 
 def person_json(p):
     return {
-        "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.email, "phone": p.phone,
+        "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone,
         "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
         "sharing": p.sharing, "auto_renew": p.auto_renew,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
         "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
         "email_pending": pending_email(p),
+        "household": _household(p),
         "passkeys": [{"id": k.pk, "credential": k.credential_id_b64, "device": k.device,
                       # Arizona dates, not the server's UTC date (after 5 PM here it's already tomorrow in UTC).
                       "created": timezone.localdate(k.created).isoformat(),
                       "last_used": timezone.localdate(k.last_used).isoformat() if k.last_used else None}
                      for k in p.passkeys.order_by("created")],
     }
+
+
+def _household(p):
+    from .member_views import household_json
+    return household_json(p)
 
 
 def _pending(p):
@@ -208,8 +214,46 @@ def code_signin(request):
             return err(f"That code doesn't match. Check the newest email and try again." + (f" {left} tries left." if left <= 2 else ""), 400)
         s.used_at = timezone.now()
         s.save(update_fields=["attempts", "used_at"])
-    sign_in(request, s.person, "code")
-    return ok({"next": s.purpose, "person": person_json(s.person)})
+    return _signed_in_from_inbox(request, s, "code")
+
+
+# ---------- One inbox, two people (DESIGN.md D25) ----------
+# A household member may use their leader's email address. A code or link someone asked for
+# then proves only that they read that inbox, which both people do, so they say who they are.
+PICK_MINUTES = 10
+
+
+def _sharers(p):
+    return [p] + list(p.household.filter(email__isnull=True).order_by("name")) if not p.household_of_id else [p]
+
+
+def _signed_in_from_inbox(request, s, how):
+    people = _sharers(s.person) if s.kind == "self" else [s.person]
+    if len(people) == 1:
+        sign_in(request, s.person, how)
+        return ok({"next": s.purpose, "person": person_json(s.person)})
+    request.session.cycle_key()
+    request.session.pop("person_id", None)
+    request.session["pick"] = {"ids": [x.pk for x in people], "how": how, "next": s.purpose,
+                               "until": (timezone.now() + timedelta(minutes=PICK_MINUTES)).isoformat()}
+    return ok({"next": s.purpose, "pick": [{"id": x.pk, "name": x.name, "first": x.first} for x in people]})
+
+
+@require_POST
+def pick(request):
+    """Who's using the app, after a code or link from an inbox two people share."""
+    w = request.session.get("pick") or {}
+    pk = as_id(body(request).get("id"))
+    if not w or timezone.now().isoformat() > w.get("until", ""):  # (ISO times in UTC compare as text)
+        request.session.pop("pick", None)
+        return err("That took a while, so please ask for a new code.", 410, expired=True)
+    if pk not in w.get("ids", []):
+        return err("Please pick one of the names shown.", 400)
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    sign_in(request, p, w.get("how", "code"))  # which also uses up the choice
+    return ok({"next": w.get("next", ""), "person": person_json(p)})
 
 
 def _link(token):
@@ -226,7 +270,10 @@ def link_peek(request, token):
         return err({"used": "This link was already used.", "replaced": "A newer email replaced this link.",
                     "expired": "This link has expired."}[why], 410, why=why)
     returning = SignIn.objects.filter(person=s.person, used_at__isnull=False).exists()
-    return ok({"name": s.person.name, "first": s.person.first, "email": s.email, "kind": s.kind,
+    people = _sharers(s.person) if s.kind == "self" else [s.person]
+    # One inbox, two people: greet them both; they pick a name after the tap.
+    join = lambda xs: " or ".join(xs)
+    return ok({"name": join([x.name for x in people]), "first": join([x.first for x in people]), "email": s.email, "kind": s.kind,
                "purpose": s.purpose, "returning": returning, "expires": timezone.localtime(s.expires).isoformat(),
                "issued_by": s.issued_by.name if s.issued_by else None,
                "issued_by_roles": s.issued_by.roles_now() if s.issued_by else []})
@@ -240,8 +287,7 @@ def link_confirm(request, token):
             return err("This link no longer works. Ask for a new one.", 410)
         s.used_at = timezone.now()
         s.save(update_fields=["used_at"])
-    sign_in(request, s.person, "link")
-    return ok({"next": s.purpose, "person": person_json(s.person)})
+    return _signed_in_from_inbox(request, s, "link")
 
 
 @require_POST
@@ -262,7 +308,8 @@ def passkey_register_options(request):
     p = request.person
     opts = generate_registration_options(
         rp_id=settings.RP_ID, rp_name=settings.RP_NAME, user_id=bytes(p.user_handle),
-        user_name=p.email, user_display_name=p.name,
+        # The name first: on a tablet a couple shares, the device's list must tell them apart.
+        user_name=f"{p.name} ({p.inbox})", user_display_name=p.name,
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.PREFERRED),
         exclude_credentials=[PublicKeyCredentialDescriptor(id=bytes(k.credential_id)) for k in p.passkeys.all()],

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import geo, mail, paypal, rules
 from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
 from .models import Checkout, Payment, Person, SignIn
-from .util import audit, body, client_ip, current_person, err, ok, sign_in, signed_in
+from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
 # The fixed list, in the order the apps show it (members/index.html has the same list). Never free text.
@@ -51,6 +51,51 @@ def _clean_addresses(raw):
             a["state"] = a["state"].upper()[:20]
             out.append(a)
     return out
+
+
+ZIP_RE = re.compile(r"^\d{5}(-?\d{4})?$")
+
+
+def address_missing(a):
+    """(field, message) for the first part of an address that's missing or can't be right, or None.
+    Only what's certainly wrong: whether the address exists is the map's call (address_check)."""
+    if not a.get("line1"):
+        return "a1", "Please enter your street address."
+    if not re.search(r"\d", a["line1"]) and not re.search(r"\bbox\b", a["line1"], re.I):
+        return "a1", "Please include the house number, like 1234 W Main St."
+    if not a.get("city"):
+        return "city", "Please enter your city."
+    if not a.get("state"):
+        return "state", "Please enter your state, like AZ."
+    if not ZIP_RE.match(a.get("zip", "").replace(" ", "")):
+        return "zip", "Please enter a 5-digit ZIP code."
+    return None
+
+
+ADDRESS_CHECKS_PER_HOUR = 20
+
+
+@require_POST
+def address_check(request):
+    """Is this address on the map? For the Join form, before paying (owner, 2026-12-13). Sent to the
+    lookup service with no name (CLAUDE.md privacy rules). found is None when nobody can tell:
+    lookups off, the service slow or down, or too many checks from one place."""
+    from django.core.cache import cache
+    a = (_clean_addresses([body(request)]) or [{}])[0]
+    missing = address_missing(a)
+    if missing:
+        return ok({"found": False, "field": missing[0], "message": missing[1]})
+    if settings.GEOCODER == "off":
+        return ok({"found": None})
+    key = f"address-check:{client_ip(request)}"
+    cache.add(key, 0, 3600)
+    if cache.incr(key) > ADDRESS_CHECKS_PER_HOUR:
+        return ok({"found": None})
+    try:
+        return ok({"found": bool(geo.lookup(a))})
+    except Exception as e:  # the map's trouble isn't the joiner's: let them carry on
+        log.warning("address check failed: %s", e.__class__.__name__)
+        return ok({"found": None})
 
 
 def _clean_profile(data):
@@ -111,6 +156,10 @@ def join(request):
         return err("Please enter your full name.", field="name")
     if not EMAIL_RE.match(data["email"]):
         return err("Please enter a valid email address.", field="email")
+    for i, a in enumerate(data["addresses"] or [{}]):
+        missing = address_missing(a)
+        if missing:
+            return err(missing[1], field=("j-" if i == 0 else "j-b") + missing[0])
     if Person.objects.filter(email=data["email"]).exists():
         return err("That email address is already on file. Sign in to renew instead.", 409, field="email", exists=True)
     if Checkout.waiting().filter(purpose="join", join_data__email=data["email"]).exists():
@@ -125,6 +174,9 @@ def join(request):
 @signed_in
 def renew(request):
     p = request.person
+    lead = rules.leader(p)
+    if lead:
+        return err(f"Your membership comes with {lead.name}'s. {lead.first} renews for your household.", why="household")
     if p.lifetime:
         return err("Lifetime members pay no dues.")
     if p.awaiting_welcome:
@@ -346,7 +398,7 @@ def profile_save(request):
     # A new email address takes effect only once the member types the code we send to it
     # (DESIGN.md D14): a typo would otherwise send every sign-in code to nowhere.
     new_email = clean.pop("email")
-    if new_email != p.email:
+    if new_email != p.inbox:
         if Person.objects.filter(email=new_email).exclude(pk=p.pk).exists():
             return err("Another member already uses that email address.", 409, field="email")
         recent = SignIn.objects.filter(person=p, kind="email", created__gte=timezone.now() - timedelta(minutes=15)).count()
@@ -361,7 +413,7 @@ def profile_save(request):
     except IntegrityError:
         return err("Another member already uses that email address.", 409, field="email")
     geo.refresh_home(p)
-    if new_email != p.email:
+    if new_email != p.inbox:
         SignIn.objects.filter(person=p, kind="email", used_at__isnull=True).update(replaced=True)  # only the newest counts
         _, code = issue(p, new_email, "email", ip=client_ip(request), life=timedelta(minutes=settings.SELF_LINK_MINUTES))
         try:
@@ -399,7 +451,7 @@ def email_confirm(request):
             s.replaced = True
             s.save(update_fields=["attempts", "replaced"])
             return err("Another member already uses that email address.", 409)
-        old = p.email
+        old = p.inbox  # a household member's first address of their own replaces the shared one
         s.used_at = timezone.now()
         s.save(update_fields=["attempts", "used_at"])
         p.email = s.email
@@ -560,7 +612,7 @@ def finder(request):
         share = p.sharing if isinstance(p.sharing, dict) else {}
         m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p)}
         if share.get("email"):
-            m["email"] = p.email
+            m["email"] = p.inbox
         if share.get("phone") and p.phone:
             m["phone"] = p.phone
         if share.get("avail") and _avail(p):
@@ -580,3 +632,103 @@ def interest_counts(request):
         for i in p.interests:
             counts[i] = counts.get(i, 0) + 1
     return ok({"total": len(members), "counts": {k: (v if v >= 3 else "few") for k, v in counts.items()}})
+
+
+# ---------- Households (DESIGN.md D25) ----------
+# Only the leader adds or removes people, from their Profile. Nobody joining is ever told who
+# lives at an address. A household member's membership follows the leader's.
+
+HOUSEHOLD_MAX = 6
+CAN_LEAD = ("current", "soon", "grace", "lifetime", "candidate")
+
+
+def household_json(p):
+    """What the Profile's household card shows: the leader (for a member), or the people the
+    leader added. Names only, plus the email each person signs in with, for the leader."""
+    lead = rules.leader(p)
+    if lead:
+        return {"leader": {"name": lead.name, "first": lead.first}}
+    return {"members": [{"id": h.pk, "name": h.name, "email": h.inbox, "shares_email": h.shares_email}
+                        for h in p.household.order_by("name")],
+            "can_add": rules.status(p) in CAN_LEAD, "max": HOUSEHOLD_MAX}
+
+
+def _household_welcome(member, lead):
+    token, code = issue(member, member.inbox, "officer", purpose="household", issued_by=lead)
+    letter = (mail.Letter(member.first)
+              .p(f"{lead.name} added you to their AZAVClub membership. One membership covers the household, "
+                 f"so there are no dues for you to pay. {lead.first} renews for you both.")
+              .p("You have your own club card for meetings and your own Profile, where you can pick the parts "
+                 "of the hobby you enjoy so members who share them can find you.")
+              .p(f"You and {lead.first} both sign in with this email address. When you ask for a code, the app "
+                 f"asks who's using it, so you each see your own card and Profile." if member.shares_email else "")
+              .code(code)
+              .p("Tap the button to sign in on this phone or computer. Or, on the club app's Sign in screen, "
+                 "tap \"I already have a code\" and type the code.")
+              .button("Sign in to the club app", link_url(token))
+              .small(f"They work once, for {settings.OFFICER_LINK_DAYS} days. If you didn't expect this, you can ignore it."))
+    mail.send(member.inbox, f"{lead.first} added you to their AZAVClub membership", letter)
+
+
+@require_POST
+@signed_in
+def household_add(request):
+    lead = request.person
+    data = body(request)
+    if rules.leader(lead):
+        return err("Only the person whose membership it is can add people to the household.", 403)
+    if rules.status(lead) not in CAN_LEAD:
+        return err("Renew your membership first, and then you can add your household.")
+    if lead.household.count() >= HOUSEHOLD_MAX:
+        return err(f"A household can have up to {HOUSEHOLD_MAX} people. Ask a club officer if you need more.")
+    name = re.sub(r"\s+", " ", str(data.get("name") or "").strip())[:120]
+    email = norm_email(data.get("email"))
+    phone = str(data.get("phone") or "").strip()[:40]
+    if len(name) < 2:
+        return err("Please enter their full name.", field="name")
+    # They may use the leader's address (D25): one inbox, and they pick their name at sign-in.
+    shared = data.get("shared") is True or email == lead.email
+    if shared:
+        email = None
+    elif not EMAIL_RE.match(email):
+        return err("Please enter their email address, or choose that they use yours.", field="email")
+    elif Person.objects.filter(email=email).exists():
+        return err("That email address is already on file. Ask a club officer to add them to your household.", 409, field="email")
+    try:
+        with transaction.atomic():
+            # They live with the leader: same addresses and map point, so drive times work for them too.
+            m = Person.objects.create(name=name, email=email, phone=phone, addresses=lead.addresses,
+                                      home_lat=lead.home_lat, home_lon=lead.home_lon, home_key=lead.home_key,
+                                      home_manual=lead.home_manual, member_since=rules.today().year, household_of=lead)
+    except IntegrityError:
+        return err("That email address is already on file. Ask a club officer to add them to your household.", 409, field="email")
+    audit(request, "members", "household-add", m)
+    sent = True
+    try:
+        _household_welcome(m, lead)
+    except mail.MailError:
+        sent = False
+    return ok({"household": household_json(lead), "emailed": sent and mail.allowed(m.inbox), "name": m.name,
+               "shared": m.shares_email})
+
+
+@require_POST
+@signed_in
+def household_remove(request):
+    lead = request.person
+    m = Person.objects.filter(pk=as_id(body(request).get("id")), household_of=lead).first()
+    if not m:
+        return err("Not found.", 404)
+    inbox, shared = m.inbox, m.shares_email  # someone who used the leader's address keeps no address of their own
+    m.household_of = None
+    m.save(update_fields=["household_of"])
+    audit(request, "members", "household-remove", m)
+    try:
+        mail.send(inbox, "Your AZAVClub household membership has ended", mail.Letter(m.first)
+                  .p(f"{lead.name} removed you from their AZAVClub household membership.")
+                  .p("You're welcome to join on your own any time, on the Join tab of the club app."
+                     + (" You'll need an email address of your own to sign in." if shared else ""))
+                  .button("Open the club app", settings.MEMBERS_URL))
+    except mail.MailError:
+        pass
+    return ok({"household": household_json(lead)})

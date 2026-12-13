@@ -825,6 +825,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="stack">
             <h1>Tell us about you</h1>
             <p style="color:var(--text-2)">So we can send event invitations and connect you with members nearby. We never sell or share your details.</p>
+            <!-- Never matched against addresses on file: that would tell anyone who lives where (DESIGN.md D25). -->
+            <div class="notice"><svg aria-hidden="true"><use href="#i-people"/></svg><span>Someone at home is already a member? Ask them to add you from their Profile. One membership covers the household, with no extra dues.</span></div>
           </div>
 
           <fieldset class="card stack">
@@ -863,6 +865,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
               <div class="field"><label for="j-city">City</label><input class="input" id="j-city" autocomplete="address-level2" value=""></div>
               <div class="field"><label for="j-state">State</label><input class="input" id="j-state" autocomplete="address-level1" value="AZ"></div>
               <div class="field"><label for="j-zip">ZIP code</label><input class="input" id="j-zip" inputmode="numeric" autocomplete="postal-code" value=""></div>
+              <p class="error" role="alert" id="j-addr-err" hidden></p>
+              <!-- The map couldn't find it: a check, not a refusal, since it misses some real addresses. -->
+              <div class="notice" role="status" id="j-map-note" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span></span></div>
             </div>
 
             <div class="toggle-row" data-toggle-row>
@@ -885,6 +890,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
               <div class="field"><label for="j-bcity">City</label><input class="input" id="j-bcity" value=""></div>
               <div class="field"><label for="j-bstate">State</label><input class="input" id="j-bstate" value=""></div>
               <div class="field"><label for="j-bzip">ZIP code</label><input class="input" id="j-bzip" inputmode="numeric" value=""></div>
+              <p class="error" role="alert" id="j-baddr-err" hidden></p>
             </div>
           </fieldset>
 
@@ -1084,6 +1090,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="card" id="contact-card"></div>
         <div class="card" id="address-card"></div>
+        <div class="card" id="household-card" hidden></div>
 
         <div class="card stack">
           <div class="section-title"><h3>Areas of interest</h3><p class="muted"><span data-tap>Tap</span> to turn on or off.</p></div>
@@ -1103,11 +1110,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span data-share-who>Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.</span></div>
 
           <div class="toggle-row" data-toggle-row>
-            <div class="txt" id="s-email-lbl"><b>Share my email address</b><span>So members near you can write to you.</span></div>
+            <div class="txt" id="s-email-lbl"><b>Share my email address</b><span>So other members can write to you.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-email-lbl" id="s-email"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
           <div class="toggle-row" data-toggle-row>
-            <div class="txt" id="s-phone-lbl"><b>Share my phone number</b><span>So members near you can call or text you.</span></div>
+            <div class="txt" id="s-phone-lbl"><b>Share my phone number</b><span>So other members can call or text you.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-phone-lbl" id="s-phone"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
           <div class="toggle-row" data-toggle-row>
@@ -1126,7 +1133,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
 
           <hr class="divider">
-          <div class="section-title"><h3>Preview</h3><p class="muted">This is how you appear to a member who lives near you.</p></div>
+          <div class="section-title"><h3>Preview</h3><p class="muted">This is how you appear to other members.</p></div>
           <div class="share-preview" id="share-preview"></div>
         </div>
 
@@ -1323,7 +1330,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <!-- Scanning another member's card isn't built yet (2026-12-09: the mock-up showed the same
              made-up "Denise Rowan" to everyone). Approved members only: it would show names. -->
         <div class="card stack" id="met-card" hidden>
-          <div class="section-title"><h3>Coming soon: scan a member's card</h3><p class="muted">At a gathering, you'll be able to scan another member's card to see their name and interests, and keep a note that only you can see. Until then, the Members tab shows who lives near you.</p></div>
+          <div class="section-title"><h3>Coming soon: scan a member's card</h3><p class="muted">At a gathering, you'll be able to scan another member's card to see their name and interests, and keep a note that only you can see. Until then, the Members tab shows who else is in the club.</p></div>
           <a class="btn btn-secondary" href="#members"><svg aria-hidden="true"><use href="#i-people"/></svg> Members near me</a>
         </div>
       </div>
@@ -1361,6 +1368,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   </div>
 </div>
 
+
+<!-- ============ WHO'S USING THE APP (one inbox, two people: DESIGN.md D25) ============ -->
+<div class="scrim" id="who-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="who-title">
+    <div class="stack">
+      <h2 id="who-title">Who's using the app?</h2>
+      <p style="color:var(--text-2)">You share this email address with someone at home. Pick your name, so you see your own club card and Profile.</p>
+      <div class="stack" id="who-list"></div>
+      <p class="error" role="alert" id="who-err" hidden></p>
+    </div>
+  </div>
+</div>
 
 <!-- ============ FULL-SCREEN CHECK-IN CODE ============ -->
 <div class="qr-full" id="qr-full" role="dialog" aria-modal="true" aria-label="Your check-in code, full screen" tabindex="-1" hidden>
@@ -1683,6 +1702,41 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const h = $(`#view-join [data-step="${n}"] h1`);
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   };
+  // The same checks the server makes (member_views.address_missing): only what's certainly wrong.
+  // pre: '' for the Arizona home (#j-a1, #j-city ...), 'b' for the second address (#j-b1, #j-bcity ...).
+  const addrId = (pre, f) => `#j-${f === '1' ? (pre || 'a') : pre}${f}`;
+  const addrMissing = (pre) => {
+    const v = f => $(addrId(pre, f)).value.trim();
+    if (!v('1')) return ['1', 'Please enter the street address.'];
+    if (!/\d/.test(v('1')) && !/\bbox\b/i.test(v('1'))) return ['1', 'Please include the house number, like 1234 W Main St.'];
+    if (!v('city')) return ['city', 'Please enter the city.'];
+    if (!v('state')) return ['state', 'Please enter the state, like AZ.'];
+    if (!/^\d{5}(-?\d{4})?$/.test(v('zip').replace(/\s/g, ''))) return ['zip', 'Please enter a 5-digit ZIP code.'];
+    return null;
+  };
+  const showAddrErr = (pre, miss) => {
+    const box = $(pre ? '#j-baddr-err' : '#j-addr-err');
+    ['1', 'city', 'state', 'zip'].forEach(f => $(addrId(pre, f)).setAttribute('aria-invalid', String(!!miss && miss[0] === f)));
+    box.textContent = miss ? miss[1] : ''; box.hidden = !miss;
+    return !miss;
+  };
+  let mapOkFor = '';  // the address the joiner said is right although the map didn't find it
+  const addrKey = () => ['a1', 'city', 'state', 'zip'].map(f => $(`#j-${f}`).value.trim().toLowerCase()).join('|');
+  const checkOnMap = async () => {
+    const note = $('#j-map-note');
+    if (mapOkFor === addrKey()) return true;
+    let r;
+    try { r = await api('address-check', { line1: $('#j-a1').value, city: $('#j-city').value, state: $('#j-state').value, zip: $('#j-zip').value }); }
+    catch (e) { return true; }  // can't check now: don't hold them up
+    if (r.found !== false) { note.hidden = true; return true; }
+    mapOkFor = addrKey();
+    note.querySelector('span').textContent = `We couldn't find this address on the map. Please check the street and ZIP code. If it's right, ${TAP.toLowerCase()} Continue again.`;
+    note.hidden = false;
+    note.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return false;
+  };
+  // A changed address: the map's note was about the old one.
+  ['#j-a1', '#j-city', '#j-state', '#j-zip'].forEach(id => $(id).addEventListener('input', () => { $('#j-map-note').hidden = true; }));
   const validateStep2 = () => {
     const name = $('#j-name'), email = $('#j-email');
     const nameOk = name.value.trim().split(/\s+/).length >= 2;
@@ -1691,6 +1745,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     email.setAttribute('aria-invalid', String(!emailOk)); $('#j-email-err').hidden = emailOk; $('#j-email-taken').hidden = true;
     if (!nameOk) { name.focus(); return false; }
     if (!emailOk) { email.focus(); return false; }
+    const home = addrMissing(''), away = isOn('#j-snow') ? addrMissing('b') : null;
+    showAddrErr('', home); showAddrErr('b', away);
+    if (home) { $(addrId('', home[0])).focus(); return false; }
+    if (away) { $(addrId('b', away[0])).focus(); return false; }
     return true;
   };
   const fillSummary = () => {
@@ -1716,8 +1774,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }).join('');
     $('[data-counts-foot]').innerHTML = `The club has <span class="num">${NEARBY_TOTAL}</span> members. You'll see who they are after your welcome call.`;
   };
-  $$('#view-join [data-next]').forEach(b => b.addEventListener('click', () => {
-    if (step === 2) { if (!validateStep2()) return; fillSummary(); }
+  $$('#view-join [data-next]').forEach(b => b.addEventListener('click', async () => {
+    if (step === 2) {
+      if (!validateStep2()) return;
+      b.disabled = true;
+      const onMap = await checkOnMap();
+      b.disabled = false;
+      if (!onMap) return;
+      fillSummary();
+    }
     goStep(step + 1);
   }));
   $$('#view-join [data-back]').forEach(b => b.addEventListener('click', () => goStep(step - 1)));
@@ -1780,6 +1845,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const renderStatus = () => {
     $('#renew-title').textContent = 'Renew your membership';
     if (ME) renderRenewBenefits();
+    if (membership.leader) return renderHouseholdStatus();
     if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
     if (SITE.pending) return renderPendingStatus();
     $('#renew-pitch').hidden = false;
@@ -1849,6 +1915,29 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-status-line]').textContent = line;
     $('[data-status-cta]').hidden = true;
   };
+  // A household member has nothing to renew: their leader does (DESIGN.md D25).
+  const renderHouseholdStatus = () => {
+    const L = membership.leader, s = membership.kind, end = membership.end;
+    $('#renew-title').textContent = 'Your membership';
+    $('#renew-pitch').hidden = true;
+    $('#card-renew').hidden = true;
+    const [badgeKind, badgeText] = s === 'lapsed' ? ['due', `Lapsed with ${L.first}'s`] : s === 'grace' ? ['wait', `Comes with ${L.first}'s`] : ['ok', `Comes with ${L.first}'s`];
+    $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${esc(badgeText)}</span>`);
+    $('[data-status-date-label]').textContent = s === 'lapsed' ? 'Ended' : 'Renewal date';
+    $('[data-status-date]').textContent = end ? fmtLong(end) : 'Set by ' + L.first;
+    $('[data-status-when]').textContent = `${L.first} renews for your household`;
+    const line = {
+      lapsed: `${esc(L.name)}'s membership lapsed on <span class="num">${end ? fmtLong(end) : ''}</span>, and yours with it. When ${esc(L.first)} renews, yours comes back.`,
+      grace: `Your membership comes with ${esc(L.name)}'s. ${esc(L.first)}'s renewal was due <span class="num">${end ? fmtLong(end) : ''}</span>. When ${esc(L.first)} renews, yours renews too.`,
+      soon: `Your membership comes with ${esc(L.name)}'s. ${esc(L.first)}'s renewal is due <span class="num">${end ? fmtLong(end) : ''}</span>. When ${esc(L.first)} renews, yours renews too.`
+    }[s] || `Your membership comes with ${esc(L.name)}'s, so there are no dues for you to pay. ${esc(L.first)} renews for your household.`;
+    $('[data-status-note]').hidden = true;
+    $('#renew-pay').hidden = true;
+    $('#renew-done').hidden = false;
+    $('#renew-done').innerHTML = `<svg aria-hidden="true"><use href="#i-people"/></svg><span>${line}</span>`;
+    $('[data-status-line]').innerHTML = line;
+    $('[data-status-cta]').hidden = true;
+  };
   const renderSpecialStatus = () => {
     const k = membership.kind;
     $('#renew-title').textContent = k === 'none' ? 'Renew your membership' : 'Your membership';
@@ -1897,7 +1986,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="kv">
           <div class="row"><span class="k">Full name</span><span class="v">${esc(c.name)}</span></div>
           <div class="row"><span class="k">Nickname</span><span class="v">${esc(c.nickname) || '<span class="muted">None</span>'}</span></div>
-          <div class="row"><span class="k">Email address</span><span class="v num">${esc(c.email)}</span></div>
+          <div class="row"><span class="k">Email address</span><span class="v"><span class="num">${esc(c.email)}</span>${sharedWith() ? `<br><span class="muted">You share it with ${esc(sharedWith())}.</span>` : ''}</span></div>
           <div class="row"><span class="k">Phone number</span><span class="v num">${esc(c.phone) || '<span class="muted">None</span>'}</span></div>
         </div>${pendingEmailBox()}`;
     } else {
@@ -1907,6 +1996,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           ${field('pc-name', 'Full name', c.name, 'autocomplete="name"')}
           ${field('pc-nick', 'Nickname', c.nickname, 'autocomplete="nickname"', true)}
           ${field('pc-email', 'Email address', c.email, 'type="email" inputmode="email" autocomplete="email"')}
+          ${sharedWith() ? `<p class="muted">You share this address with ${esc(sharedWith())}. To use one of your own, type it here.</p>` : ''}
           ${field('pc-phone', 'Phone number', c.phone, 'type="tel" inputmode="tel" autocomplete="tel"')}
           <div class="btn-row">
             <button class="btn btn-primary" type="button" data-act="done-contact">Done</button>
@@ -1946,6 +2036,91 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     'not-found': `Your address is saved. Our map service didn't recognize it, so a club officer will place it on the map for you soon, and then drive times to other members will work. If the house number or street is wrong, please correct it here.`,
     'unchecked': `We couldn't reach the map service to look up this address. We'll try again soon.`
   };
+  /* ---------- Your household (DESIGN.md D25) ----------
+     The leader adds and removes the people at home; each gets their own card and Profile. */
+  const hh = { adding: false, confirm: null, share: false };
+  // A household member who uses their leader's email address: the leader's first name.
+  const sharedWith = () => ME && ME.shares_email && ME.household && ME.household.leader ? ME.household.leader.first : '';
+  const renderHousehold = () => {
+    const el = $('#household-card'), h = ME && ME.household;
+    el.hidden = !h || (!h.leader && !h.members.length && !h.can_add);
+    if (el.hidden) return;
+    if (h.leader) {
+      el.innerHTML = `<div class="card-head"><h3>Your household</h3></div>
+        <p>Your membership comes with ${esc(h.leader.name)}'s. ${esc(h.leader.first)} renews for your household and holds its one vote. If you'd like your own membership and vote, ask ${esc(h.leader.first)} to remove you, then join on the Join tab.</p>`;
+      return;
+    }
+    const rows = h.members.map(m => `
+      <div class="addr-card">
+        <p class="addr-text"><b>${esc(m.name)}</b><br>${m.shares_email ? 'Uses your email address' : `<span class="num">${esc(m.email)}</span>`}</p>
+        ${hh.confirm === m.id ? `
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove ${esc(m.name)} from your household? Their membership ends, and we'll let them know by email.</span></div>
+          <div class="btn-row">
+            <button class="btn btn-danger" type="button" data-act="hh-remove-yes" data-id="${m.id}">Yes, remove them</button>
+            <button class="btn btn-secondary" type="button" data-act="hh-remove-no">Keep them</button>
+          </div>` : `<div class="btn-row"><button class="btn btn-secondary" type="button" data-act="hh-remove" data-id="${m.id}">Remove from household</button></div>`}
+      </div>`).join('');
+    const form = hh.adding ? `
+      <div class="addr-card stack">
+        ${field('hh-name', 'Full name', '', 'autocomplete="off"')}
+        <div class="toggle-row" data-act="hh-share">
+          <div class="txt" id="hh-share-lbl"><b>Uses my email address</b><span>For someone who reads email in the same inbox as you. When either of you signs in, the app asks who's using it.</span></div>
+          <button type="button" class="switch" role="switch" aria-checked="${hh.share}" aria-labelledby="hh-share-lbl" id="hh-share"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+        </div>
+        <div class="stack" id="hh-email-wrap"${hh.share ? ' hidden' : ''}>
+          ${field('hh-email', 'Their email address', '', 'type="email" inputmode="email" autocomplete="off"')}
+          <p class="muted">It's how they sign in. We'll send them a code to get started.</p>
+        </div>
+        ${field('hh-phone', 'Phone number', '', 'type="tel" inputmode="tel" autocomplete="off"', true)}
+        <p class="error" role="alert" id="hh-err" hidden></p>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" data-act="hh-add-done">Add them</button>
+          <button class="btn btn-secondary" type="button" data-act="hh-add-cancel">Cancel</button>
+        </div>
+      </div>` : h.can_add && h.members.length < h.max
+        ? '<button class="btn btn-secondary" type="button" data-act="hh-add"><svg aria-hidden="true"><use href="#i-plus"/></svg>Add someone at home</button>'
+        : h.can_add ? '' : '<p class="muted">Once your membership is current, you can add the people at home here.</p>';
+    el.innerHTML = `<div class="card-head"><h3>Your household</h3></div>
+      <div class="stack">
+        <p class="muted">One membership covers your spouse, partner or family at home. Each person gets their own club card and Profile, and can use your email address or their own. There are no extra dues, and you keep the household's one vote.</p>
+        ${rows}${form}
+      </div>`;
+    if (hh.adding) $('#hh-name').focus();
+  };
+  $('#household-card').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'hh-share') {  // flip in place: redrawing would lose what's been typed
+      hh.share = !hh.share;
+      $('#hh-share').setAttribute('aria-checked', String(hh.share));
+      $('#hh-email-wrap').hidden = hh.share;
+      return;
+    }
+    if (act === 'hh-add') { hh.adding = true; hh.confirm = null; hh.share = false; }
+    if (act === 'hh-add-cancel') hh.adding = false;
+    if (act === 'hh-remove') hh.confirm = Number(b.dataset.id);
+    if (act === 'hh-remove-no') hh.confirm = null;
+    if (act === 'hh-add-done') {
+      b.disabled = true;
+      try {
+        const r = await api('household/add', { name: $('#hh-name').value, email: hh.share ? '' : $('#hh-email').value, shared: hh.share, phone: $('#hh-phone').value });
+        ME.household = r.household; hh.adding = false;
+        toast(!r.emailed ? `Added ${r.name}. Our email didn't go out, so they can sign in with ${r.shared ? 'your' : 'their'} email address on the Sign in screen.`
+          : r.shared ? `Added. We sent ${r.name} a sign-in code at your email address.` : `Added. We emailed ${r.name} a code to sign in.`);
+      } catch (err) {
+        b.disabled = false;
+        $('#hh-err').textContent = err.message; $('#hh-err').hidden = false;
+        return;  // keep what was typed, with the reason under it
+      }
+    }
+    if (act === 'hh-remove-yes') {
+      try { const r = await api('household/remove', { id: Number(b.dataset.id) }); ME.household = r.household; hh.confirm = null; toast('Removed. We let them know by email.'); }
+      catch (err) { toast(err.message); }
+    }
+    renderHousehold();
+  });
+
   const renderAddresses = () => {
     if (profile.addresses[0]) profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
     const el = $('#address-card');
@@ -2088,7 +2263,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   /* ---------- One member, as another member sees them ----------
      Used by Club members (the Members tab), the sharing preview in My Profile, and a scanned card. */
   // Past an hour, whole hours read more easily than "Under 135 minutes".
-  const driveText = mins => mins > 60 ? `Under ${Math.ceil(mins / 60)} hours away` : `Under ${Math.ceil(mins / 5) * 5} minutes away`;
+  // Past an hour, up to the next half hour (owner, 2026-12-13): 2 h 16 min reads "Under 2½ hours away".
+  const driveText = mins => {
+    if (mins <= 60) return `Under ${Math.ceil(mins / 5) * 5} minutes away`;
+    const halves = Math.ceil(mins / 30), whole = Math.floor(halves / 2);
+    return `Under ${halves % 2 ? `${whole}½` : whole} hours away`;
+  };
   const listJoin = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
   const finderCard = (m, highlight = new Set()) => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
@@ -2397,6 +2577,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     membership.kind = m.status;
     membership.end = m.term_end ? isoDate(m.term_end) : null;
     membership.calendar = !!m.calendar_term;
+    membership.leader = m.household_leader || null;  // a household member: their membership comes with this person's
     membership.auto = !!p.auto_renew;
     membership.renewed = false;
     profile.contact = { name: p.name, nickname: p.nickname, email: p.email, phone: p.phone };
@@ -2434,7 +2615,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#poc-sc').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
     dirty = false; $('#p-note-save').hidden = true;
-    renderContact(); renderAddresses(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
+    renderContact(); renderAddresses(); renderHousehold(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
   };
   const showNames = () => {
     const p = ME;
@@ -2743,6 +2924,28 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
 
   /* ---------- After any sign-in ---------- */
+  // A code or link from an inbox two people share: they say who they are (DESIGN.md D25).
+  // Resolves to the sign-in reply, or null if the choice timed out (back to Sign in).
+  const whoPick = r => new Promise(resolve => {
+    const scrim = $('#who-scrim'), err = $('#who-err');
+    err.hidden = true;
+    $('#who-list').innerHTML = r.pick.map(x => `<button class="btn btn-secondary" type="button" data-who="${x.id}">I'm ${esc(x.name)}</button>`).join('');
+    scrim.hidden = false;
+    $('#who-list button').focus();
+    $('#who-list').onclick = async e => {
+      const b = e.target.closest('[data-who]');
+      if (!b) return;
+      $$('#who-list button').forEach(x => x.disabled = true);
+      try {
+        const done = await api('auth/pick', { id: Number(b.dataset.who) });
+        scrim.hidden = true; resolve(done);
+      } catch (ex) {
+        $$('#who-list button').forEach(x => x.disabled = false);
+        err.textContent = ex.message; err.hidden = false;
+        if (ex.data && ex.data.expired) setTimeout(() => { scrim.hidden = true; renderEmailCard(null); showTab('signin', true); resolve(null); }, 4000);
+      }
+    };
+  });
   const afterSignIn = async (next, viaPasskey) => {
     renderEmailCard(null);
     $('#si-paid').hidden = true;
@@ -2848,7 +3051,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         $('#si-code').setAttribute('aria-invalid', 'true'); $('#si-code').focus();
         return;
       }
-      await afterSignIn(r.next);
+      if (r.pick) r = await whoPick(r);
+      if (r) await afterSignIn(r.next);
     }
     if (act === 'again') { await sendCode(sentTo); toast(haveCode ? 'Sent. Use the code in the new email.' : 'Sent. Use the newest code. The earlier one no longer works.'); }
     if (act === 'other') { renderEmailCard(null); $('#si-email').select(); }
@@ -2898,7 +3102,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     try {
       const r = await api(`auth/link/${encodeURIComponent(linkToken)}/confirm`, {});
       linkToken = null;
-      await afterSignIn(r.next || linkNext);
+      const done = r.pick ? await whoPick(r) : r;
+      if (done) await afterSignIn(done.next || linkNext);
     } catch (e) { toast(e.message); }
     finally { b.disabled = false; }
   });

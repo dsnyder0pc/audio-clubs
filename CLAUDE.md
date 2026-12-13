@@ -27,6 +27,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 - **Keep the context in the repo.** A decision, plan or finding the next person needs goes into these files or a skill, not into an agent's private memory. An outside review before launch reads only what's here.
 - **Write tool-neutral.** Docs and skills give plain steps and commands any agent can follow. Where a step needs a tool only one agent has, say what it does.
 - **Devices.** The owner tests on Android (a Pixel phone and an Android tablet, in Chrome) and a Linux computer, with no iPhone, iPad or Safari. In headless browser tests, set an Android user agent for phones. Say plainly when something meant for iPhone is untested.
+- **The bylaws.** Every design must stay within the bylaws, but only what they actually conflict with goes to a ballot (anniversary terms did; households didn't). Codify as little as possible, so details can change without a membership vote.
 - **Read before you describe.** Before summarizing a document (the bylaws, the SC proposal, an email), read it, or say plainly that you haven't.
 - **Club documents outside the repo.** The SC proposal ("Building Member Engagement") is a shared document, edited only as suggestions the owner accepts. The current bylaws are the February 2026 revision; older copies in circulation are the 2024 text.
 
@@ -61,7 +62,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **Anniversary terms:** a membership runs 12 months from the day it's paid (or approved, while A6 is on), with a 60-day grace period. Calendar-year terms and quarterly dues won't be built. Each payment's exact date is recorded.
 - **Dues** come from config (`DUES`), never hard-coded. $35 today; the SC may change it.
 - **Guests:** someone who has never been a member gets one free visit, then joins. A lapsed member renews at the door. No guest fees. The app decides at the door, so the greeter never has to.
-- **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Only the leader adds them, from Profile; a joiner is never told who lives at an address (D25, not built yet).
+- **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Only the leader adds them, from Profile; a joiner is never told who lives at an address (D25).
 - **Lifetime members** (granted by a 2/3 SC vote) pay no dues, never expire and get no renewal reminders.
 - **New members:** while A6 is on, a joiner waits for a welcome call before their year starts (D17). The owner now favours D19 instead: members from payment, with names unlocked by a welcome call or first check-in.
 - Every paid member gets the newsletter by email, with no opt-out. The club sends nothing by postal mail, and no screen may promise to.

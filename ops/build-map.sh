@@ -9,6 +9,7 @@ set -euo pipefail
 PODMAN=${PODMAN:-podman}
 IMAGE=${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e}  # v26.4.0, amd64
 WORK=${WORK:-$HOME/.cache/azavclub-map}
+PROFILE="$(cd "$(dirname "$0")" && pwd)/osrm-car.lua"  # OSRM's car profile with Arizona freeway speeds
 mkdir -p "$WORK" && cd "$WORK"
 
 echo "Downloading the Arizona map from Geofabrik (about 300 MB)..."
@@ -17,8 +18,8 @@ curl -fsL -o arizona-latest.osm.pbf.md5 https://download.geofabrik.de/north-amer
 md5sum -c arizona-latest.osm.pbf.md5
 
 rm -rf build && mkdir build && ln arizona-latest.osm.pbf build/arizona.osm.pbf 2>/dev/null || cp arizona-latest.osm.pbf build/arizona.osm.pbf
-run() { "$PODMAN" run --rm -v "$WORK/build:/data" "$IMAGE" "$@"; }
-run osrm-extract -p /opt/car.lua /data/arizona.osm.pbf
+run() { "$PODMAN" run --rm -v "$WORK/build:/data" -v "$PROFILE:/opt/azavclub-car.lua:ro,Z" "$IMAGE" "$@"; }
+run osrm-extract -p /opt/azavclub-car.lua /data/arizona.osm.pbf
 run osrm-partition /data/arizona.osrm
 run osrm-customize /data/arizona.osrm
 rm build/arizona.osm.pbf

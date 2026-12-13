@@ -32,9 +32,20 @@ def add_year(d):
         return d.replace(year=d.year + 1, day=28)
 
 
+def leader(p):
+    """The household leader whose membership this person's comes with, or None (DESIGN.md D25)."""
+    return p.household_of if p.household_of_id and p.household_of_id != p.pk else None
+
+
 def status(p, on=None):
-    """current, soon, grace, lapsed, lifetime, candidate or none (never paid)."""
+    """current, soon, grace, lapsed, lifetime, candidate or none (never paid).
+    A household member has their leader's status, except that a lifetime leader's family are
+    current members (lifetime is granted to one person)."""
     on = on or today()
+    lead = leader(p)
+    if lead and not leader(lead):
+        s = status(lead, on)
+        return "current" if s == "lifetime" else s
     if p.lifetime:
         return "lifetime"
     if p.awaiting_welcome:
@@ -71,8 +82,21 @@ def renewal_term(p, on=None):
     return start, add_year(start)
 
 
+def votes(p, on=None):
+    """Worked out, never stored (D25): a dues-paying or lifetime member in good standing, and not
+    a household member. Candidates vote once approved."""
+    return not leader(p) and status(p, on) in ("current", "soon", "grace", "lifetime")
+
+
 def summary(p, on=None):
     on = on or today()
+    lead = leader(p)
+    if lead and not leader(lead):
+        # Dates and status are the leader's; there is nothing for this person to renew.
+        out = {k: v for k, v in summary(lead, on).items() if k not in ("renewal", "paid_on")}
+        out.update(status=status(p, on), lifetime=False, calendar_term=False, member_since=p.member_since,
+                   household_leader={"name": lead.name, "first": lead.first}, votes=False)
+        return out
     s = status(p, on)
     out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end else None,
            "member_since": p.member_since, "lifetime": p.lifetime, "calendar_term": calendar_term(p)}
@@ -83,6 +107,7 @@ def summary(p, on=None):
         out["renewal"] = {"start": start.isoformat(), "end": end.isoformat()}
     if p.term_end:
         out["grace_end"] = (p.term_end + timedelta(days=settings.GRACE_DAYS)).isoformat()
+    out["votes"] = votes(p, on)
     return out
 
 
@@ -113,8 +138,12 @@ def approve(p, on=None):
 
 
 def door_verdict(p, on=None):
-    """What the greeter sees. The app decides, so it's never personal."""
+    """What the greeter sees. The app decides, so it's never personal. A household member never
+    renews at the door: their leader does."""
     s = status(p, on)
+    if leader(p):
+        return {"tone": "ok" if s in ("current", "soon", "candidate") else "wait" if s == "grace" else "stop",
+                "enter": s in ("current", "soon", "candidate", "grace"), "renew": None}
     if s in ("current", "lifetime", "candidate", "soon"):
         return {"tone": "ok", "enter": True, "renew": "secondary" if s == "soon" else None}
     if s == "grace":

@@ -732,6 +732,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .calls li { color: var(--text-2); font-size: 16px; }
 a.plain { color: var(--accent); font-weight: 600; text-decoration: none; }
 a.plain:hover { text-decoration: underline; }
+/* A name inside a sentence that opens that person's record. */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Sample cards to scan */
 .sample-qr { background: #fff; border-radius: 16px; padding: 16px; width: 272px; margin: 0 auto; }
@@ -1278,6 +1280,7 @@ body.signed-out .tabbar { display: none; }
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   let pref = 'auto';
   // Say phone, tablet or computer as the Members app does (pointer type, then screen size); "device" until then.
+  const listAnd = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
   const DEVICE = !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
   document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });
   try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
@@ -1936,7 +1939,7 @@ body.signed-out .tabbar { display: none; }
     let m = p.membership, ed = p.edit;
     const canEdit = !!ed && !ed.self;
     const first = p.name.split(' ')[0];
-    const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false };
+    const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false, house: false, houseQ: '' };
     let addrs = [], intTimer = null, changedAny = false, saving = Promise.resolve(), pick = '';
     const loadAddrs = () => { addrs = ((ed && ed.addresses) || []).map(a => ({ ...a })); };
     loadAddrs();
@@ -1963,13 +1966,14 @@ body.signed-out .tabbar { display: none; }
       contact: () => !editing.contact ? `
         <div class="card-head"><h3>Contact info</h3>${editBtn('edit-contact')}</div>
         ${kv([['Full name', esc(p.name)], ...(ed ? [['Nickname', esc(ed.nickname || '') || none]] : []),
-              ['Email address', `<a class="plain num" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`],
+              ['Email address', `<a class="plain num" href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.shares_email && p.household && p.household.leader ? `<br><span class="muted">${esc(p.household.leader.name)}'s address, which they share</span>` : ''}`],
               ['Phone number', p.phone ? `<a class="plain num" href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : none]])}` : `
         <div class="card-head"><h3>Edit contact info</h3></div>
         <div class="stack">
           ${pfield('sc-name', 'Full name', p.name, 'autocomplete="off"')}
           ${pfield('sc-nick', 'Nickname', ed.nickname, 'autocomplete="off"', true)}
           ${pfield('sc-email', 'Email address', p.email, 'type="email" inputmode="email" autocomplete="off"')}
+          ${p.shares_email ? `<p class="muted">They share this address with ${esc(p.household && p.household.leader ? p.household.leader.name : 'their household')}. Type one of their own to give them their own.</p>` : ''}
           ${pfield('sc-phone', 'Phone number', p.phone, 'type="tel" inputmode="tel" autocomplete="off"')}
           ${errBox}
           ${doneCancel('done-contact', 'cancel-contact')}
@@ -2032,7 +2036,7 @@ body.signed-out .tabbar { display: none; }
           </div>`;
         return !editing.mem ? `
           <div class="card-head"><h3>Membership</h3>${editBtn('edit-mem')}</div>
-          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(through)]])}
+          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(p.household && p.household.leader ? `${m.term_end ? fmtLong(m.term_end) : 'Not set'}, with ${p.household.leader.name}'s` : through)], ['Votes', m.votes ? 'Yes' : 'No']])}
           ${life}${errBox}` : `
           <div class="card-head"><h3>Edit membership</h3></div>
           <div class="stack">
@@ -2041,6 +2045,22 @@ body.signed-out .tabbar { display: none; }
             ${errBox}
             ${doneCancel('done-mem', 'cancel-mem')}
           </div>${life}`;
+      },
+      // Households (DESIGN.md D25): a member's membership can come with a leader's.
+      house: () => {
+        const h = p.household || {}, L = h.leader;
+        const pickUI = editing.house ? `
+          <div class="field"><label for="hh-q">Whose household? Type their name</label><input class="input" id="hh-q" autocomplete="off" value="${esc(editing.houseQ || '')}"></div>
+          <ul class="rows" id="hh-results"></ul>
+          <button class="btn btn-secondary" type="button" data-m="house-cancel">Cancel</button>` : '';
+        const body = L
+          ? `<p>Part of <button class="linkish" type="button" data-open="${L.id}">${esc(L.name)}</button>'s household. ${esc(first)}'s membership comes with ${esc(L.name.split(' ')[0])}'s, with no dues of their own and no vote.</p>
+             ${canEdit ? `<button class="btn btn-secondary" type="button" data-m="house-lead">Make ${esc(first)} the household leader</button>
+               <button class="btn btn-secondary" type="button" data-m="house-out">Take ${esc(first)} out of the household</button>` : ''}`
+          : (h.members || []).length
+          ? `<p>Leads a household. Their membership covers ${(h.members || []).map(x => `<button class="linkish" type="button" data-open="${x.id}">${esc(x.name)}</button>`).join(', ')}.</p>`
+          : `<p class="muted">Not part of a household.</p>${canEdit && !editing.house ? '<button class="btn btn-secondary" type="button" data-m="house-add">Add to a member\'s household</button>' : ''}`;
+        return `<div class="section-title"><h3>Household</h3></div>${body}${pickUI}${errBox}`;
       },
       acts: () => {
         const due = ['soon', 'grace', 'lapsed'].includes(m.status);
@@ -2075,7 +2095,7 @@ body.signed-out .tabbar { display: none; }
       if (grp) $$('.seg-option', grp).forEach(o => o.addEventListener('click', () => $$('.seg-option', grp).forEach(x => x.setAttribute('aria-checked', String(x === o)))));
     });
     // After a save, redraw what isn't open for editing, so nothing being typed is lost.
-    const redraw = () => draw(...['head', 'acts', 'actions', !editing.contact && 'contact', !editing.addr.some(Boolean) && 'addr', !editing.mem && 'mem'].filter(Boolean));
+    const redraw = () => draw(...['head', 'acts', 'house', 'actions', !editing.contact && 'contact', !editing.addr.some(Boolean) && 'addr', !editing.mem && 'mem'].filter(Boolean));
     const view = () => {
       $('#member-body').innerHTML = `
         <div class="stack" id="mc-head"></div>
@@ -2084,8 +2104,9 @@ body.signed-out .tabbar { display: none; }
         ${ed ? '<div class="card" id="mc-addr"></div>' : ''}
         <div class="card stack" id="mc-ints"></div>
         ${canEdit ? '<div class="card" id="mc-mem"></div>' : ''}
+        <div class="card stack" id="mc-house"></div>
         <div class="stack" id="mc-actions"></div>`;
-      draw('head', 'acts', 'contact', 'addr', 'ints', 'mem', 'actions');
+      draw('head', 'acts', 'contact', 'addr', 'ints', 'mem', 'house', 'actions');
     };
     const give = () => {
       $('#member-body').innerHTML = `
@@ -2149,6 +2170,30 @@ body.signed-out .tabbar { display: none; }
     };
     // Closing with a card open finishes it as if Done were tapped, as leaving Profile does. If it
     // can't be saved (or asks a question), the panel stays open.
+    const houseSend = data => (saving = saving.then(async () => {
+      try {
+        const r = await api(`sc/person/${p.id}/household`, data);
+        p = r.person; m = p.membership; ed = p.edit; changedAny = true; redraw(); draw('mem');
+        return r;
+      } catch (err) { showErr('mc-house', err.message); return null; }
+    }));
+    let hhTimer = null;
+    // A property, not addEventListener: each record opened replaces it rather than adding another.
+    $('#member-body').oninput = e => {
+      if (e.target.id !== 'hh-q') return;
+      editing.houseQ = e.target.value;
+      clearTimeout(hhTimer);
+      hhTimer = setTimeout(async () => {
+        const q = e.target.value.trim();
+        if (q.length < 2) { $('#hh-results').innerHTML = ''; return; }
+        try {
+          const r = await api('sc/people?q=' + encodeURIComponent(q));
+          const list = r.people.filter(x => x.id !== p.id).slice(0, 8);
+          $('#hh-results').innerHTML = list.length ? list.map(x => `<li><button class="row-btn" type="button" data-m="house-pick" data-id="${x.id}" data-name="${esc(x.name)}"><div class="who"><b>${esc(x.name)}</b></div></button></li>`).join('')
+            : '<li class="row-static empty">No member by that name.</li>';
+        } catch (err) { showErr('mc-house', err.message); }
+      }, 300);
+    };
     const finish = () => saving.then(() => { if (changedAny && current === 'members') { renderMembers(); renderMapChecks(); } });
     const openCards = () => editing.contact || editing.mem || editing.addr.some(Boolean);
     let closing = false;
@@ -2167,6 +2212,8 @@ body.signed-out .tabbar { display: none; }
     };
 
     $('#member-body').onclick = async e => {
+      const open = e.target.closest('[data-open]');
+      if (open) { if (sheetGuard && sheetGuard() === false) return; return openMember(open.dataset.open); }
       const int = e.target.closest('[data-int]');
       if (int) { int.setAttribute('aria-pressed', String(int.getAttribute('aria-pressed') !== 'true')); clearTimeout(intTimer); intTimer = setTimeout(saveInts, 800); return; }
       if (e.target.closest('#e-life')) { e.stopPropagation(); return lifetime($('#e-life')); }
@@ -2198,6 +2245,22 @@ body.signed-out .tabbar { display: none; }
       if (act === 'remove-no') { editing.confirmRemove = false; draw('addr'); }
       if (act === 'remove-yes' && await send('mc-addr', { addresses: [cleanAddr(addrs[0])] })) {
         editing.confirmRemove = false; editing.addr[1] = false; loadAddrs(); redraw(); toast('Second address removed.');
+      }
+      if (act === 'house-add') { editing.house = true; draw('house'); $('#hh-q').focus(); }
+      if (act === 'house-cancel') { editing.house = false; draw('house'); }
+      if (act === 'house-pick') {
+        const L = { id: Number(b.dataset.id), name: b.dataset.name };
+        if (await ask(`Add ${p.name} to ${L.name}'s household?`, `${first}'s membership will come with ${L.name.split(' ')[0]}'s: no dues of their own, no renewal reminders and no vote. If ${first} paid dues of their own, refund them separately.`, 'Add them')) {
+          const r = await houseSend({ leader_id: L.id });
+          if (r) { editing.house = false; toast(`${p.name} is now part of ${L.name}'s household.`); }
+        }
+        draw('house');
+      }
+      if (act === 'house-out' && await ask(`Take ${p.name} out of ${p.household.leader.name}'s household?`, `${first} won't be a member until they join on their own. They aren't told by email; let them know yourself.`, 'Take them out')) {
+        if (await houseSend({ leader_id: null })) toast(`${p.name} is no longer part of a household.`);
+      }
+      if (act === 'house-lead' && await ask(`Make ${p.name} the household leader?`, `The household's membership, renewals and vote move to ${first}, and ${p.household.leader.name} becomes part of ${first}'s household.`, 'Make them the leader')) {
+        if (await houseSend({ make_leader: true })) toast(`${p.name} now leads the household.`);
       }
       if (act === 'give') { pick = ''; give(); top(); }
       if (act === 'back') { view(); top(); }
@@ -2237,6 +2300,7 @@ body.signed-out .tabbar { display: none; }
         <div class="stack" style="gap:4px"><h3 id="q-${p.id}">${esc(p.name)}</h3><p class="muted">Paid ${fmtLong(p.paid_on)}${p.paid_how ? `, ${esc(p.paid_how.toLowerCase())}` : ''}. ${w === 0 ? 'Today.' : w === 1 ? 'Waiting 1 day.' : `Waiting ${w} days.`}</p></div>
         ${p.interests.length ? `<div class="chips" style="margin-top:0">${p.interests.map(i => `<span class="chip">${esc(i)}</span>`).join('')}</div>` : ''}
         <p>${contact}</p>
+        ${(p.same_home || []).length ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Same home address as ${esc(listAnd(p.same_home))}. Ask whether they meant to join that household instead. If so, an officer can move them in from their record and refund their dues. They were never told this.</span></div>` : ''}
         ${p.calls.length ? `<ul class="calls">${p.calls.map(c => `<li class="num">${fmtShort(c.at)}: ${esc(c.outcome)}, ${esc(c.by)}${c.note ? `. ${esc(c.note)}` : ''}</li>`).join('')}</ul>` : ''}
         ${p.self ? '<p class="muted">This is you. Another welcome caller or officer will call you and approve you.</p>'
           : `<button class="btn btn-primary" type="button" data-q="call" data-id="${p.id}">Log a call</button>`}

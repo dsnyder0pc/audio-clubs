@@ -16,6 +16,10 @@ from club.auth_views import issue
 from club.models import AuditEntry, CheckIn, Checkout, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn
 
 
+# A made-up address that's complete, for joining (the Join form needs one, owner 2026-12-13).
+HOME = [{"line1": "1 Example Way", "city": "Sun City West", "state": "AZ", "zip": "85375"}]
+
+
 def last_mail():
     m = OutboxEmail.objects.order_by("-id").first()
     code = re.search(r"code is (\d{6})|use this code: (\d{6})", m.body)
@@ -140,7 +144,7 @@ class PasskeyListTests(Base):
 
 class MembershipTests(Base):
     def test_join_pretend_paypal(self):
-        r = self.post("/api/join", {"name": "Margaret Ellison", "nickname": "Peggy", "email": "peggy@example.org",
+        r = self.post("/api/join", {"addresses": HOME, "name": "Margaret Ellison", "nickname": "Peggy", "email": "peggy@example.org",
                                     "interests": ["Vinyl Collecting", "Nonsense"], "auto_renew": True})
         cid = r.json()["checkout"]
         self.assertFalse(Person.objects.filter(email="peggy@example.org").exists(), "no record before payment")
@@ -156,7 +160,7 @@ class MembershipTests(Base):
         self.assertTrue(code, "welcome email carries a sign-in code")
 
     def test_join_existing_email(self):
-        r = self.post("/api/join", {"name": "Bob Hennessey", "email": self.bob.email})
+        r = self.post("/api/join", {"addresses": HOME, "name": "Bob Hennessey", "email": self.bob.email})
         self.assertEqual(r.status_code, 409)
 
     def test_renew_keeps_anniversary(self):
@@ -243,7 +247,7 @@ class PretendSwitchTests(Base):
         self.assertEqual(self.post("/api/sc/poc/pretend-pay", {"on": True}).json()["paypal"], "pretend")
         self.assertEqual(paypal.mode(), "pretend")
         self.assertEqual(paypal.configured_mode(), "sandbox")  # orders already at PayPal still finish there
-        r = self.post("/api/join", {"name": "Pat Switch", "email": "pat.switch@example.org"}).json()
+        r = self.post("/api/join", {"addresses": HOME, "name": "Pat Switch", "email": "pat.switch@example.org"}).json()
         self.assertTrue(r["pretend"])
         self.assertEqual(self.post(f"/api/pay/pretend/{r['checkout']}").status_code, 200)
         self.sign_in_as(self.admin)  # paying signed this browser in as the new member
@@ -568,11 +572,12 @@ class HostileInputTests(Base):
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
-             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove"]
+             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
+             "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -591,7 +596,7 @@ class HostileInputTests(Base):
         from unittest import mock
         with override_settings(PAYPAL_MODE="sandbox"), \
                 mock.patch("club.paypal.create_button_order", return_value="ORD-REAL"):
-            r = self.post("/api/join", {"name": "Hal Hostile", "email": "hal@example.org", "buttons": True}).json()
+            r = self.post("/api/join", {"addresses": HOME, "name": "Hal Hostile", "email": "hal@example.org", "buttons": True}).json()
             for bad in [{"checkout": r["checkout"], "order_id": "ORD-OTHER"}, {"checkout": "nope", "order_id": "ORD-REAL"},
                         {"checkout": r["checkout"]}, {"checkout": ["x"] * 1000, "order_id": {"$ne": 1}}, {}]:
                 with mock.patch("club.paypal.capture") as cap:
@@ -714,7 +719,7 @@ class PendingPaymentTests(Base):
     def return_with(self, status, purpose="join", email="sally.test@example.org"):
         from club.models import Checkout
         if purpose == "join":
-            self.post("/api/join", {"name": "Sally Test", "email": email})
+            self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": email})
         else:
             self.post("/api/renew", {})
         c = Checkout.objects.order_by("-created").first()
@@ -739,7 +744,7 @@ class PendingPaymentTests(Base):
         self.assertEqual(m.subject, "Your AZAVClub payment is on its way")
         self.assertIn("no need to pay again", m.body)
         # Trying again is refused instead of taking a second payment.
-        r = self.post("/api/join", {"name": "Sally Test", "email": "sally.test@example.org"})
+        r = self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"})
         self.assertEqual(r.status_code, 409)
         self.assertIn("still processing", r.json()["error"])
         self.assertEqual(self.clear("PENDING"), {"completed": 0, "failed": 0, "waiting": 1})
@@ -760,7 +765,7 @@ class PendingPaymentTests(Base):
         self.assertEqual(m.subject, "Your AZAVClub payment didn't go through")
         self.assertFalse(Person.objects.filter(email="sally.test@example.org").exists())
         self.assertEqual(self.clear_none(), 0)
-        self.assertEqual(self.post("/api/join", {"name": "Sally Test", "email": "sally.test@example.org"}).status_code, 200)
+        self.assertEqual(self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"}).status_code, 200)
 
     def clear_none(self):
         from club.models import Checkout
@@ -826,7 +831,7 @@ class PayButtonsTests(Base):
         self.addCleanup(patch.stop)
 
     def start_join(self):
-        r = self.post("/api/join", {"name": "Bea Buttons", "email": "bea.buttons@example.org", "buttons": True,
+        r = self.post("/api/join", {"addresses": HOME, "name": "Bea Buttons", "email": "bea.buttons@example.org", "buttons": True,
                                     "addresses": [{"line1": "1 Main St", "city": "Peoria", "state": "AZ", "zip": "85383"}]})
         self.assertEqual(r.status_code, 200)
         return r.json()
@@ -858,10 +863,10 @@ class PayButtonsTests(Base):
 
     def test_a_card_never_turns_auto_renew_on(self):
         from club.models import Checkout
-        base = {"name": "Cara Card", "email": "cara@example.org", "buttons": True, "auto_renew": True}
-        r = self.post("/api/join", {**base, "source": "card"}).json()
+        base = {"addresses": HOME, "name": "Cara Card", "email": "cara@example.org", "buttons": True, "auto_renew": True}
+        r = self.post("/api/join", {"addresses": HOME, **base, "source": "card"}).json()
         self.assertFalse(Checkout.objects.get(pk=r["checkout"]).auto_renew)
-        r = self.post("/api/join", {**base, "source": "paypal"}).json()
+        r = self.post("/api/join", {"addresses": HOME, **base, "source": "paypal"}).json()
         self.assertTrue(Checkout.objects.get(pk=r["checkout"]).auto_renew)
 
     def test_bank_payment_through_buttons_waits(self):
@@ -879,7 +884,7 @@ class PayButtonsTests(Base):
 
     def test_without_buttons_it_still_goes_to_paypal(self):
         with self.mock.patch("club.paypal.create_order", return_value=("ORD-R", "https://paypal.test/go")):
-            r = self.post("/api/join", {"name": "Rex Redirect", "email": "rex@example.org"}).json()
+            r = self.post("/api/join", {"addresses": HOME, "name": "Rex Redirect", "email": "rex@example.org"}).json()
         self.assertEqual(r, {"redirect": "https://paypal.test/go"})
 
 
@@ -916,7 +921,7 @@ class LetterTests(TestCase):
 class WelcomeCodeTests(Base):
     """The code in a welcome email works on its own, typed on the Sign in screen ("I already have a code")."""
     def test_welcome_code_signs_in(self):
-        self.post("/api/join", {"name": "Wendy Welcome", "email": "wendy.welcome@example.org"})
+        self.post("/api/join", {"addresses": HOME, "name": "Wendy Welcome", "email": "wendy.welcome@example.org"})
         from club.models import Checkout
         c = Checkout.objects.order_by("-created").first()
         self.post(f"/api/pay/pretend/{c.pk}")
@@ -1143,6 +1148,226 @@ class OfficerEditTests(Base):
         self.assertEqual(self.edit(self.bob, name="Bob").status_code, 403)
 
 
+class JoinAddressTests(Base):
+    """John's test at the party: a made-up address went through with no word (owner, 2026-12-13)."""
+
+    def join(self, **a):
+        return self.post("/api/join", {"name": "Pat Joiner", "email": "pat.joiner@example.org",
+                                       "addresses": [{**HOME[0], **a}]})
+
+    def test_an_incomplete_address_is_refused_at_the_field(self):
+        self.assertEqual(self.post("/api/join", {"name": "Pat Joiner", "email": "p@example.org"}).json()["field"], "j-a1")
+        self.assertEqual(self.join(line1="Main Street").json()["field"], "j-a1", "no house number")
+        self.assertEqual(self.join(line1="PO Box 12").status_code, 200)
+        self.assertEqual(self.join(city="").json()["field"], "j-city")
+        self.assertEqual(self.join(zip="853").json()["field"], "j-zip")
+        self.assertEqual(self.join(zip="85375-1234").status_code, 200, "ZIP+4 is fine")
+        r = self.post("/api/join", {"name": "Pat Two", "email": "pat2@example.org",
+                                    "addresses": [HOME[0], {"line1": "9 Lake Rd", "city": "Duluth", "state": "MN", "zip": "x"}]})
+        self.assertEqual(r.json()["field"], "j-bzip")
+
+    def test_the_map_check(self):
+        from unittest import mock
+        with override_settings(GEOCODER="census"):
+            with mock.patch("club.geo.lookup", return_value=None):
+                self.assertIs(self.post("/api/address-check", HOME[0]).json()["found"], False)
+            with mock.patch("club.geo.lookup", return_value=(33.6, -112.4)):
+                self.assertIs(self.post("/api/address-check", HOME[0]).json()["found"], True)
+            with mock.patch("club.geo.lookup", side_effect=TimeoutError):
+                self.assertIsNone(self.post("/api/address-check", HOME[0]).json()["found"], "the map's trouble isn't theirs")
+            r = self.post("/api/address-check", {**HOME[0], "zip": ""}).json()
+            self.assertEqual((r["found"], r["field"]), (False, "zip"))
+            from django.core.cache import cache
+            cache.clear()
+            with mock.patch("club.geo.lookup", return_value=None) as look:
+                for _ in range(25):
+                    last = self.post("/api/address-check", HOME[0]).json()
+                self.assertEqual(look.call_count, 20, "a limit per hour from one place")
+                self.assertIsNone(last["found"])
+
+
+class HouseholdTests(Base):
+    """One membership covers the household; only the leader adds people (DESIGN.md D25)."""
+
+    def add(self, **data):
+        return self.post("/api/household/add", {"name": "Deb Hennessey", "email": "deb.h@example.com", **data})
+
+    def test_the_leader_adds_someone_who_gets_their_own_record_and_an_email(self):
+        self.sign_in_as(self.bob)
+        r = self.add(phone="602-555-0100")
+        self.assertEqual(r.status_code, 200, r.content)
+        deb = Person.objects.get(email="deb.h@example.com")
+        self.assertEqual(deb.household_of, self.bob)
+        self.assertEqual(deb.addresses, self.bob.addresses)
+        self.assertEqual(rules.status(deb), rules.status(self.bob))
+        self.assertFalse(rules.votes(deb))
+        self.assertTrue(rules.votes(self.bob) or rules.status(self.bob) not in ("current", "soon", "grace"))
+        m, code, token = last_mail()
+        self.assertEqual(m.to, "deb.h@example.com")
+        self.assertIn("added you to their AZAVClub membership", m.subject)
+        self.assertTrue(code and token)
+        self.assertEqual([x["name"] for x in r.json()["household"]["members"]], ["Deb Hennessey"])
+        self.assertTrue(AuditEntry.objects.filter(action="household-add", subject=deb).exists())
+        # She signs in with the code and sees whose membership hers comes with.
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.post("/api/auth/code", {"email": deb.email, "code": code}).status_code, 200)
+        me = self.client.get("/api/me").json()["person"]
+        self.assertEqual(me["household"]["leader"]["name"], self.bob.name)
+        self.assertEqual(me["membership"]["household_leader"]["name"], self.bob.name)
+        self.assertNotIn("renewal", me["membership"])
+        self.assertEqual(self.post("/api/renew", {}).status_code, 400, "her leader renews")
+        self.assertEqual(self.add(email="kid@example.com").status_code, 403, "only the leader adds people")
+
+    def test_what_the_leader_cannot_do(self):
+        self.sign_in_as(self.bob)
+        other = Person.objects.exclude(pk=self.bob.pk).first()
+        self.assertEqual(self.add(email=other.email).status_code, 409)
+        self.assertTrue(self.add(name="Kim Hennessey", email=self.bob.email).json()["shared"], "his own address: they share it")
+        self.assertEqual(self.add(name="x").status_code, 400)
+        self.assertEqual(self.add(email="not an email").status_code, 400)
+        frank = Person.objects.get(email="frank.delgado@example.com")  # lapsed
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(frank)
+        self.assertEqual(self.add().status_code, 400, "renew first")
+
+    def test_removing_someone_tells_them_and_ends_their_membership(self):
+        self.sign_in_as(self.bob)
+        self.add()
+        deb = Person.objects.get(email="deb.h@example.com")
+        other = Person.objects.exclude(pk__in=[self.bob.pk, deb.pk]).first()
+        self.assertEqual(self.post("/api/household/remove", {"id": other.pk}).status_code, 404, "not in my household")
+        r = self.post("/api/household/remove", {"id": deb.pk})
+        self.assertEqual(r.status_code, 200)
+        deb.refresh_from_db()
+        self.assertIsNone(deb.household_of)
+        self.assertEqual(rules.status(deb), "none")
+        self.assertEqual(last_mail()[0].to, deb.email)
+
+    def test_household_members_get_no_reminders_and_follow_a_lifetime_leader(self):
+        from club import reminders
+        self.sign_in_as(self.bob)
+        self.add()
+        deb = Person.objects.get(email="deb.h@example.com")
+        Person.objects.filter(pk=deb.pk).update(term_end=self.bob.term_end)  # say she had paid before
+        self.assertNotIn(deb.pk, [p.pk for p in reminders.Person.objects.filter(household_of__isnull=True)])
+        Person.objects.filter(pk=self.bob.pk).update(lifetime=True)
+        deb.refresh_from_db()
+        self.assertEqual(rules.status(deb), "current")
+        self.assertIsNone(rules.door_verdict(deb)["renew"])
+
+    def test_officers_move_people_and_see_the_same_home(self):
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        tom = Person.objects.get(email="tom.reyes@example.com")  # a candidate
+        Person.objects.filter(pk=tom.pk).update(addresses=self.bob.addresses)
+        self.sign_in_as(linda)
+        cands = {c["name"]: c for c in self.client.get("/api/sc/candidates").json()["candidates"]}
+        self.assertIn(self.bob.name, cands[tom.name]["same_home"])
+        r = self.post(f"/api/sc/person/{tom.pk}/household", {"leader_id": self.bob.pk})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["person"]["household"]["leader"]["name"], self.bob.name)
+        r = self.post("/api/sc/payment", {"person_id": tom.pk, "method": "cash"})
+        self.assertEqual(r.status_code, 400, "pay on the leader's record")
+        r = self.post(f"/api/sc/person/{tom.pk}/household", {"make_leader": True})
+        self.assertEqual(r.status_code, 200, r.content)
+        tom.refresh_from_db(); self.bob.refresh_from_db()
+        self.assertIsNone(tom.household_of)
+        self.assertEqual(self.bob.household_of, tom)
+        self.assertEqual(tom.term_end, self.bob.term_end)
+        r = self.post(f"/api/sc/person/{self.bob.pk}/household", {"leader_id": None})
+        self.bob.refresh_from_db()
+        self.assertIsNone(self.bob.household_of)
+        self.assertEqual(self.post(f"/api/sc/person/{linda.pk}/household", {"leader_id": self.bob.pk}).status_code, 403)
+        self.assertTrue(AuditEntry.objects.filter(action="household-change").count() >= 3)
+
+
+class SharedEmailTests(Base):
+    """A household member may use the leader's email address; they say who they are at sign-in (D25)."""
+
+    def setUp(self):
+        super().setUp()
+        self.sign_in_as(self.bob)
+        r = self.post("/api/household/add", {"name": "Deb Hennessey", "shared": True})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()["shared"])
+        self.deb = Person.objects.get(name="Deb Hennessey")
+        self.client.post("/api/auth/signout")
+
+    def test_the_welcome_goes_to_the_shared_inbox_and_its_link_signs_her_in(self):
+        self.assertIsNone(self.deb.email)
+        self.assertEqual(self.deb.inbox, self.bob.email)
+        m = OutboxEmail.objects.filter(subject__contains="added you").order_by("-id").first()
+        self.assertEqual(m.to, self.bob.email)
+        self.assertIn("both sign in with this email address", m.body)
+        token = re.search(r"#link:([\w-]+)", m.body).group(1)
+        self.assertEqual(self.post(f"/api/auth/link/{token}/confirm").json()["person"]["name"], "Deb Hennessey")
+
+    def test_a_code_from_the_shared_inbox_asks_who_is_using_the_app(self):
+        self.post("/api/auth/email", {"email": self.bob.email})
+        _, code, token = last_mail()
+        peek = self.client.get(f"/api/auth/link/{token}").json()
+        self.assertIn(" or ", peek["name"])
+        r = self.post("/api/auth/code", {"email": self.bob.email, "code": code}).json()
+        self.assertEqual({x["name"] for x in r["pick"]}, {self.bob.name, "Deb Hennessey"})
+        self.assertFalse(self.client.get("/api/me").json()["signed_in"], "not signed in until they pick")
+        other = Person.objects.exclude(pk__in=[self.bob.pk, self.deb.pk]).first()
+        self.assertEqual(self.post("/api/auth/pick", {"id": other.pk}).status_code, 400)
+        r = self.post("/api/auth/pick", {"id": self.deb.pk})
+        self.assertEqual(r.status_code, 200)
+        me = self.client.get("/api/me").json()["person"]
+        self.assertEqual((me["name"], me["email"], me["shares_email"]), ("Deb Hennessey", self.bob.email, True))
+        # The choice is used up: picking again from this session does nothing.
+        self.assertEqual(self.post("/api/auth/pick", {"id": self.bob.pk}).status_code, 410)
+
+    def test_the_pick_expires(self):
+        self.post("/api/auth/email", {"email": self.bob.email})
+        _, code, _ = last_mail()
+        self.post("/api/auth/code", {"email": self.bob.email, "code": code})
+        s = self.client.session
+        s["pick"]["until"] = (timezone.now() - timedelta(minutes=1)).isoformat()
+        s.save()
+        self.assertEqual(self.post("/api/auth/pick", {"id": self.deb.pk}).status_code, 410)
+
+    def test_her_profile_saves_without_touching_the_shared_address_and_she_can_get_her_own(self):
+        self.sign_in_as_deb()
+        me = self.client.get("/api/me").json()["person"]
+        self.assertEqual(self.post("/api/profile", {**me, "phone": "602-555-0101"}).status_code, 200)
+        self.deb.refresh_from_db()
+        self.assertIsNone(self.deb.email)
+        self.assertEqual(self.deb.phone, "602-555-0101")
+        self.post("/api/profile", {**me, "email": "deb.own@example.com"})
+        m, code, _ = last_mail()
+        self.assertEqual(m.to, "deb.own@example.com")
+        self.assertEqual(self.post("/api/profile/email/confirm", {"code": code}).status_code, 200)
+        self.deb.refresh_from_db()
+        self.assertEqual(self.deb.email, "deb.own@example.com")
+        self.assertEqual(last_mail()[0].to, self.bob.email, "the shared inbox hears about it")
+
+    def sign_in_as_deb(self):
+        self.post("/api/auth/email", {"email": self.bob.email})
+        _, code, _ = last_mail()
+        self.post("/api/auth/code", {"email": self.bob.email, "code": code})
+        self.post("/api/auth/pick", {"id": self.deb.pk})
+
+    def test_one_newsletter_per_inbox_and_officers_keep_her_reachable(self):
+        from club import newsletter
+        ids = [p.pk for p in newsletter.recipients()]
+        self.assertIn(self.bob.pk, ids)
+        self.assertNotIn(self.deb.pk, ids)
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        rec = self.client.get(f"/api/sc/person/{self.deb.pk}").json()["person"]
+        self.assertEqual((rec["email"], rec["shares_email"]), (self.bob.email, True))
+        # Saving her contact card with the shared address unchanged changes nothing.
+        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/edit", {"email": self.bob.email, "phone": ""}).status_code, 200)
+        self.deb.refresh_from_db()
+        self.assertIsNone(self.deb.email)
+        # Taking her out would leave her no way to sign in.
+        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/household", {"leader_id": None}).status_code, 400)
+        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/household", {"make_leader": True}).status_code, 400)
+
+
 # ---------- Importing the membership spreadsheet (club/roster.py) ----------
 
 HEADER_2026 = ["First Name", "Last Name", "Display Name", "Amount Paid", "Payment Method", "SC 2026", "Business",
@@ -1230,6 +1455,14 @@ class RosterImportTests(TestCase):
         self.run_import("--apply")
         self.assertIsNone(Person.objects.get().approved_on)
 
+    def test_the_same_row_twice_is_skipped_and_a_household_member_is_added_once(self):
+        roster_book(self.path, [zoe(), zoe(), zoe(first="Al", amount=None)])
+        out = self.run_import("--apply")
+        self.assertIn("same email as row 2", out)
+        self.assertEqual(Person.objects.count(), 2)
+        self.run_import("--apply")
+        self.assertEqual(Person.objects.count(), 2, "importing again adds no one")
+
     def test_importing_again_changes_nothing(self):
         roster_book(self.path, [zoe()])
         self.run_import("--apply")
@@ -1305,7 +1538,11 @@ class RosterImportTests(TestCase):
                                     csz="Somewhere")])
         out = self.run_import("--apply")
         self.assertIn("dues paid, but no date", out)
-        self.assertIn("same email as row 2", out)
+        # A second person on the tab with the same email is a household member who shares it (D25).
+        twin = Person.objects.get(name="Twin Quill")
+        self.assertIsNone(twin.email)
+        self.assertEqual(twin.household_of.name, "Zoë Quill")
+        self.assertIn("paid dues of their own", out)
         self.assertIn("no usable email address", out)
         self.assertIn("recorded as Other", out)
         self.assertIn("couldn't read the city", out)

@@ -220,7 +220,7 @@ def build_roster(tabs, since=2026):
             first_year.setdefault(k, year)
             if r.has_paid:
                 last_paid[k] = r
-    skipped = []
+    skipped, sharers, seen_name = [], {}, {}
     for year in sorted(y for y in tabs if y >= since):
         for r in tabs[year]:
             if not r.new_email and not EMAIL_RE.match(r.email or ""):
@@ -228,9 +228,16 @@ def build_roster(tabs, since=2026):
                 continue
             k = resolve(r.key)
             if (year, k) in seen_line:
-                skipped.append((r, f"same email as row {seen_line[(year, k)]} on the {year} tab"))
+                first = seen_name[(year, k)]
+                if _same_name(first, r.name):
+                    skipped.append((r, f"same email as row {seen_line[(year, k)]} on the {year} tab"))
+                else:
+                    # Two people on one tab with one email: a couple sharing an inbox. The second
+                    # becomes a household member who uses the first one's address (DESIGN.md D25).
+                    sharers[(k, r.name.strip().lower())] = (r, first)
                 continue
             seen_line[(year, k)] = r.line
+            seen_name[(year, k)] = r.name
             e = entries.setdefault(k, Entry(key=k, rows=[]))
             e.rows.append(r)
     for k, e in entries.items():
@@ -250,7 +257,15 @@ def build_roster(tabs, since=2026):
                                 + f". Counted for {r.year} because it's on that tab")
             if r.amount and 0 < r.amount < 35 and not r.lifetime:
                 e.issues.append(f"{r.year} tab row {r.line}: paid ${r.amount:.2f}")
-    return list(entries.values()), skipped
+    return list(entries.values()), skipped, list(sharers.items())
+
+
+def _same_name(a, b):
+    """The same person written two ways ("Bob Hennessey", "Robert Hennessey  ") or two people?
+    Only the exact name, ignoring case and spaces, counts as the same: a nickname is a second
+    person here, and the report says so, so whoever imports can check."""
+    norm = lambda x: " ".join(str(x).lower().split())
+    return norm(a) == norm(b)
 
 
 # ---------- Applying it ----------
@@ -395,7 +410,7 @@ def merge(e, report):
 
 def import_roster(tabs, since=2026):
     """Apply the workbook to the database. Returns a Report; the caller decides whether to commit."""
-    entries, skipped = build_roster(tabs, since)
+    entries, skipped, sharers = build_roster(tabs, since)
     report = Report(skipped=[(r.name, f"{r.year} tab row {r.line}: {why}") for r, why in skipped])
     seen = set()
     with transaction.atomic():
@@ -403,5 +418,39 @@ def import_roster(tabs, since=2026):
             p = merge(e, report)
             if p:
                 seen.add(p.pk)
+        for (k, _), (r, lead_name) in sharers:
+            p = _household_member(k, r, lead_name, report)
+            if p:
+                seen.add(p.pk)
         report.gone = list(Person.objects.exclude(sheet_row={}).exclude(pk__in=seen).values_list("name", flat=True))
     return report
+
+
+def _household_member(email, r, lead_name, report):
+    """Someone on the same tab as the member whose email they share: a household member who
+    uses that address and signs in by picking their name (DESIGN.md D25)."""
+    lead = Person.objects.filter(email=email).first()
+    if not lead or lead.household_of_id:
+        report.skipped.append((r.name, f"{r.year} tab row {r.line}: shares {lead_name}'s email, but "
+                                       f"{lead_name} wasn't imported, so there's no membership to add them to"))
+        return None
+    p = lead.household.filter(name__iexact=r.name.strip()).first()
+    created = not p
+    if created:
+        p = Person(name=r.name.strip(), household_of=lead, addresses=lead.addresses, home_lat=lead.home_lat,
+                   home_lon=lead.home_lon, home_key=lead.home_key, home_manual=lead.home_manual)
+    if r.phone and not p.phone:
+        p.phone = r.phone
+    p.member_since = p.member_since or lead.member_since
+    p.approved_on = p.approved_on or lead.approved_on
+    p.sheet_row = {k: v for k, v in {"name": r.name, "email": email, "household_of": lead.name}.items() if v}
+    p.save()
+    if r.has_paid and not r.lifetime:
+        report.issues.append((p.name, f"{r.year} tab row {r.line}: paid dues of their own, but shares {lead.name}'s "
+                                      "email, so they were added to that household, which pays one set of dues. "
+                                      "If they want their own membership and vote, they need their own email address"))
+    if created:
+        report.created.append(f"{p.name} (in {lead.name}'s household, using the same email address)")
+    else:
+        report.unchanged += 1
+    return p

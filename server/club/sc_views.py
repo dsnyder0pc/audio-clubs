@@ -29,7 +29,7 @@ def brief(p):
 
 
 def full(p):
-    return {**brief(p), "email": p.email, "phone": p.phone, "interests": p.interests,
+    return {**brief(p), "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone, "interests": p.interests,
             "since": p.member_since, "auto_renew": p.auto_renew}
 
 
@@ -222,6 +222,9 @@ def payment(request):
             p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id"))).first()
             if not p:
                 return err("Not found.", 404)
+            lead = rules.leader(p)
+            if lead:
+                return err(f"{p.name}'s membership comes with {lead.name}'s. Record the payment on {lead.first}'s record.")
             if p.lifetime:
                 return err(f"{p.name} is a lifetime member and pays no dues.")
             if p.awaiting_welcome:
@@ -276,6 +279,18 @@ def payments(request):
 
 # ---------- Welcome calls ----------
 
+def _same_home(p):
+    """Officers only (D25): members already at this new member's Arizona home, so the welcome
+    caller can ask whether they meant to join that household. Never shown to the new member."""
+    home = geo.arizona_address(p)
+    if not home:
+        return []
+    key = geo._key(home)
+    return [x.name for x in Person.objects.exclude(pk=p.pk).filter(awaiting_welcome=False)
+            if rules.status(x) in ("current", "soon", "grace", "lifetime") and geo.arizona_address(x)
+            and geo._key(geo.arizona_address(x)) == key][:5]
+
+
 @require_GET
 @needs("welcome")
 def candidates(request):
@@ -287,6 +302,7 @@ def candidates(request):
         paid = timezone.localtime(p.paid_on).date() if p.paid_on else today
         last = p.payments.order_by("-paid_at").first()
         out.append({**full(p), "paid_on": paid.isoformat(), "waiting_days": (today - paid).days,
+                    "same_home": _same_home(p),
                     "self": p.pk == request.person.pk,
                     "paid_how": last.get_method_display() if last else "",
                     "calls": [{"at": timezone.localtime(c.at).date().isoformat(), "outcome": c.outcome, "note": c.note,
@@ -327,7 +343,7 @@ def approve(request):
         p.save()
     audit(request, "sc", "approve", p)
     try:
-        mail.send(p.email, "You're a full member of the Arizona Audio/Video Club", mail.Letter(p.first)
+        mail.send(p.inbox, "You're a full member of the Arizona Audio/Video Club", mail.Letter(p.first)
                   .p(f"Welcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
                   .p("You can now see other members' names in the club app.")
                   .button("Open the club app", settings.MEMBERS_URL))
@@ -367,9 +383,16 @@ def person(request, pk):
     return ok({"person": _record(request, p)})
 
 
+def _household(p):
+    lead = rules.leader(p)
+    if lead:
+        return {"leader": brief(lead)}
+    return {"members": [brief(h) for h in p.household.order_by("name")]}
+
+
 def _record(request, p):
     """A member's record as the SC app shows it; with the edit role, also what officers edit."""
-    out = full(p)
+    out = {**full(p), "household": _household(p)}
     if can(request.person, "edit"):
         labels = dict(Role.ROLES)
         out["edit"] = {
@@ -450,9 +473,12 @@ def person_edit(request, pk):
         email = norm_email(data.get("email"))
         if not EMAIL_RE.match(email):
             return err("Please enter a valid email address.")
-        if Person.objects.filter(email=email).exclude(pk=p.pk).exists():
+        if p.shares_email and email == p.inbox:
+            pass  # still the leader's address they share (D25): nothing changed
+        elif Person.objects.filter(email=email).exclude(pk=p.pk).exists():
             return err("Another member already uses that email address.")
-        changes["email"] = email
+        else:
+            changes["email"] = email
     if "phone" in data:
         changes["phone"] = str(data.get("phone") or "").strip()[:40]
     if "addresses" in data:
@@ -524,15 +550,15 @@ def send_link(request):
     if not p:
         return err("Not found.", 404)
     purpose = "renew" if data.get("purpose") == "renew" else ""
-    if not mail.allowed(p.email):
+    if not mail.allowed(p.inbox):
         return err(f"Not sent. This test site emails only its testers, and {p.name} isn't one.", 409)
-    token, code = issue(p, p.email, "officer", purpose, issued_by=request.person)
+    token, code = issue(p, p.inbox, "officer", purpose, issued_by=request.person)
     try:
         signin_email(p, token, code, "officer", request.person, purpose)
     except mail.MailError:
         return err("Club email didn't send. Check the email connection, then try again.", 503)
     audit(request, "sc", "send-link", p, purpose)
-    return ok({"sent_to": p.email, "days": settings.OFFICER_LINK_DAYS})
+    return ok({"sent_to": p.inbox, "days": settings.OFFICER_LINK_DAYS})
 
 
 # ---------- Audit log review ----------
@@ -568,6 +594,9 @@ def _audit_text(e):
         "newsletter-send-now": f"{who} sent a newsletter",
         "newsletter-remove": f"{who} removed a newsletter",
         "email-changed": f"{who} changed their own email address",
+        "household-add": f"{who} added {whom} to their household",
+        "household-remove": f"{who} removed {whom} from their household",
+        "household-change": f"{who} changed {whom}'s household",
     }.get(e.action)
     if said and (whom or "{whom}" not in said):
         detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": ""}.get(e.action, e.detail)
@@ -834,3 +863,54 @@ def newsletter_remove(request):
     audit(request, "sc", "newsletter-remove", detail=f"{n.month:%Y-%m}")
     newsletter.remove(n)
     return ok()
+
+
+# ---------- Households, for officers (DESIGN.md D25) ----------
+
+@require_POST
+@needs("edit")
+def person_household(request, pk):
+    """Put a member in someone's household, take them out of one, or make them its leader."""
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.pk == request.person.pk:
+        return err("Another officer has to change your own household.", 403)
+    data = body(request)
+    lead = rules.leader(p)
+    own = (f"{p.name} uses {lead.first if lead else 'their leader'}'s email address. Give them their own first "
+           f"(Contact info, Edit), so they can still sign in.")
+    if p.shares_email and (data.get("make_leader") or data.get("leader_id") in (None, "")):
+        return err(own)
+    if data.get("make_leader"):
+        if not lead:
+            return err(f"{p.name} isn't part of a household.")
+        if lead.lifetime:
+            return err(f"{lead.name}'s lifetime membership belongs to them. Ask the Steering Committee how to carry it on.")
+        with transaction.atomic():
+            for h in list(lead.household.exclude(pk=p.pk)) + [lead]:
+                h.household_of = p
+                h.save(update_fields=["household_of"])
+            # The household's membership dates go with its leader.
+            p.household_of = None
+            p.term_start, p.term_end, p.awaiting_welcome = lead.term_start, lead.term_end, lead.awaiting_welcome
+            p.save()
+        audit(request, "sc", "household-change", p, detail=f"now leads the household, after {lead.name}")
+    elif data.get("leader_id") in (None, ""):
+        if not lead:
+            return err(f"{p.name} isn't part of a household.")
+        p.household_of = None
+        p.save(update_fields=["household_of"])
+        audit(request, "sc", "household-change", p, detail=f"left {lead.name}'s household")
+    else:
+        new = Person.objects.filter(pk=as_id(data.get("leader_id"))).first()
+        if not new or new.pk == p.pk:
+            return err("Please pick another member.")
+        if rules.leader(new):
+            return err(f"{new.name} is part of {rules.leader(new).name}'s household. Pick {rules.leader(new).first} instead.")
+        if p.household.exists():
+            return err(f"{p.name} leads a household. Make someone else its leader first, or take its members out.")
+        p.household_of = new
+        p.save(update_fields=["household_of"])
+        audit(request, "sc", "household-change", p, detail=f"joined {new.name}'s household")
+    return ok({"person": _record(request, Person.objects.get(pk=p.pk))})

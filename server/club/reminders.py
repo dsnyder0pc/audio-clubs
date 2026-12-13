@@ -110,7 +110,8 @@ def send_due(today=None, only=None):
         return counts
     skip = waiting_ids()
     streak = 0
-    people = Person.objects.filter(lifetime=False, awaiting_welcome=False, term_end__isnull=False)
+    # Household members never get reminders: their leader renews (DESIGN.md D25).
+    people = Person.objects.filter(lifetime=False, awaiting_welcome=False, term_end__isnull=False, household_of__isnull=True)
     if only:
         people = people.filter(email=only.strip().lower())
     for p in people.order_by("term_end", "name"):

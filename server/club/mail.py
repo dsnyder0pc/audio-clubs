@@ -59,7 +59,8 @@ class Letter:
         self.blocks = []
 
     def p(self, text):
-        self.blocks.append(("p", text))
+        if text:  # an empty one is a paragraph that doesn't apply to this reader
+            self.blocks.append(("p", text))
         return self
 
     def code(self, code, label="Your sign-in code is"):
