@@ -393,16 +393,33 @@ class DriveTimeTests(Base):
         names = [m["name"] for m in r["members"]]
         self.assertNotIn("Robert Hennessey", names, "not myself")
         self.assertNotIn("Mike Brandt", names, "candidates aren't listed")
-        for m in r["members"]:
-            self.assertEqual(m["mins"] % 5, 0)
-            self.assertLessEqual(m["mins"], 30)
-        self.assertEqual([m["mins"] for m in r["members"]], sorted(m["mins"] for m in r["members"]))
+        timed = [m["mins"] for m in r["members"] if m["mins"] is not None]
+        for mins in timed:
+            self.assertEqual(mins % 5, 0)
+        self.assertEqual(timed, sorted(timed))
         by = {m["name"]: m for m in r["members"]}
         if "Frank Delgado" in by:
             self.assertNotIn("email", by["Frank Delgado"])
         if "Walt Brenner" in by:
             self.assertEqual(by["Walt Brenner"]["email"], "walt.brenner@example.com")
         self.assertEqual(AuditEntry.objects.filter(action="finder").count(), before + 1)
+
+    def test_members_far_away_or_off_the_map_are_listed_too(self):
+        """John (2026-12-12): members should find each other however far apart they live. The
+        page filters by distance; the server lists every approved member, nearest first, and
+        members with no map point last."""
+        from club.member_views import APPROVED
+        others = [p for p in Person.objects.exclude(pk=self.bob.pk).filter(home_lat__isnull=False).order_by("pk")
+                  if rules.status(p) in APPROVED]
+        far, lost = others[0], others[1]
+        Person.objects.filter(pk=far.pk).update(home_lat=35.2, home_lon=-111.65)  # Flagstaff, hours north
+        Person.objects.filter(pk=lost.pk).update(home_lat=None, home_lon=None)
+        self.sign_in_as(self.bob)
+        members = self.client.get("/api/finder").json()["members"]
+        by = {m["name"]: m for m in members}
+        self.assertGreater(by[far.name]["mins"], 60)
+        self.assertIsNone(by[lost.name]["mins"])
+        self.assertIsNone(members[-1]["mins"], "no drive time goes last")
 
     def test_no_address_on_the_map_says_why(self):
         Person.objects.filter(pk=self.bob.pk).update(home_lat=None, home_lon=None, addresses=[])

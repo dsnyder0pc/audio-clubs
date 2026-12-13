@@ -480,15 +480,20 @@ def nearby(request):
     return ok(out)
 
 
-def _drive_times(me, people):
-    """[(person, rounded minutes)] for those within NEARBY_MINUTES of my Arizona home, nearest
-    first, and whether the times are straight-line estimates. None if I have no map point."""
+def _drive_times(me, people, limit=None):
+    """[(person, rounded minutes)] from my Arizona home, nearest first, and whether the times are
+    straight-line estimates. With a limit, only those within it; without one, everyone, and
+    those with no drive time (no map point, or no road) last with None. None if I have no map point."""
     if me.home_lat is None:
         return None, False
-    there = [p for p in people if p.pk != me.pk and p.home_lat is not None]
+    others = [p for p in people if p.pk != me.pk]
+    there = [p for p in others if p.home_lat is not None]
     mins, approx = geo.drive_minutes((me.home_lat, me.home_lon), [(p.home_lat, p.home_lon) for p in there])
-    near = sorted(((p, geo.rounded(m)) for p, m in zip(there, mins) if m is not None and m <= settings.NEARBY_MINUTES),
+    timed = {p.pk: geo.rounded(m) for p, m in zip(there, mins) if m is not None}
+    near = sorted(((p, timed[p.pk]) for p in there if p.pk in timed and (limit is None or timed[p.pk] <= limit)),
                   key=lambda x: x[1])
+    if limit is None:
+        near += sorted(((p, None) for p in others if p.pk not in timed), key=lambda x: x[0].name)
     return near, approx
 
 
@@ -502,7 +507,7 @@ def _drive_counts(me, members):
     """For a candidate: how many approved members within the drive limit share each interest.
     Counts only; 1 or 2 shows as "few", the total too, so the total can't single out
     the member behind an interest's count."""
-    near, approx = _drive_times(me, members)
+    near, approx = _drive_times(me, members, settings.NEARBY_MINUTES)
     if near is None:
         return {"missing": _no_drive_reason(me)}
     counts = {i: sum(1 for p, _ in near if i in p.interests) for i in me.interests}
@@ -535,8 +540,9 @@ def _avail(p):
 @require_GET
 @signed_in
 def finder(request):
-    """Members near me, by name, for approved members only (A6, DESIGN.md D13): name, picked
-    interests, a drive time rounded up to 5 minutes, and only what each member chose to share.
+    """Every approved member, by name, for approved members only (A6, DESIGN.md D13): name, picked
+    interests, a drive time rounded up to 5 minutes (None if unknown), and only what each member
+    chose to share. Nearest first; the page filters by distance (John, 2026-12-12).
     Never a city or an address. Every look is recorded in the audit log."""
     me = request.person
     st = rules.status(me)
@@ -559,8 +565,8 @@ def finder(request):
         if share.get("avail") and _avail(p):
             m["avail"] = _avail(p)
         out.append(m)
-    audit(request, "members", "finder", detail=f"{len(out)} members within {settings.NEARBY_MINUTES} minutes")
-    return ok({"members": out, "minutes": settings.NEARBY_MINUTES, "approx": approx})
+    audit(request, "members", "finder", detail=f"{len(out)} members listed")
+    return ok({"members": out, "approx": approx})
 
 
 @require_GET

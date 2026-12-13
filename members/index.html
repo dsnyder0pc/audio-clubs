@@ -1248,13 +1248,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="stack-lg" id="mf-finder">
-        <p style="color:var(--text-2)">Members within about 30 minutes of your Arizona home. Drive times are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
+        <p style="color:var(--text-2)">Club members, nearest first. Drive times from your Arizona home are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
 
-        <!-- The list comes first; the interest filter opens on request (ux-review 2026-12-09). -->
+        <!-- The list comes first; the filters open on request (ux-review 2026-12-09). Members at any
+             distance can be listed (John, 2026-12-12); under 45 minutes is the starting filter. -->
         <p class="muted" id="mf-count" aria-live="polite"></p>
-        <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Narrow by interest</button>
+        <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Filters</button>
         <div class="card stack" id="mf-filter" hidden>
-          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted"><span data-tap>Tap</span> interests to narrow the list, or none to see everyone nearby.</p></div>
+          <div class="section-title"><h3>How far you'll drive</h3><p class="muted"><span data-tap>Tap</span> the one you've picked again to see members at any distance.</p></div>
+          <div class="pills" data-dist-pills></div>
+          <div class="section-title"><h3>Find members who enjoy</h3><p class="muted"><span data-tap>Tap</span> interests to narrow the list, or none to see everyone.</p></div>
           <div class="pills" data-pills="finder"></div>
           <p class="pill-count" data-pill-count="finder" hidden></p>
           <div class="toggle-row" data-toggle-row>
@@ -2076,12 +2079,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
   /* ---------- One member, as another member sees them ----------
      Used by Members near you, the sharing preview in My Profile, and a scanned card. */
-  const driveText = mins => `Under ${Math.ceil(mins / 5) * 5} minutes away`;
+  // Past an hour, whole hours read more easily than "Under 135 minutes".
+  const driveText = mins => mins > 60 ? `Under ${Math.ceil(mins / 60)} hours away` : `Under ${Math.ceil(mins / 5) * 5} minutes away`;
   const listJoin = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
   const finderCard = (m, highlight = new Set()) => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
     const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
-    const drive = m.mins == null ? 'Your drive time, rounded up to 5 minutes' : driveText(m.mins);
+    const drive = m.mins != null ? driveText(m.mins) : m.preview ? 'Your drive time, rounded up to 5 minutes' : 'Drive time not known yet';
     const sub = m.away ? `${esc(m.away)}. ${drive} when home.` : drive;
     const contact = [];
     if (m.email) contact.push(`<a class="btn btn-secondary" href="mailto:${esc(m.email)}"><svg aria-hidden="true"><use href="#i-mail"/></svg> Email ${esc(m.first)}</a>`);
@@ -2103,23 +2107,41 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     'unchecked': `We couldn't reach the map service just now to look up your address. We'll try again soon, so please check back later.`
   };
   const isOn = sel => $(sel).getAttribute('aria-checked') === 'true';
+  // Distance: one choice or none (any distance). Starts at under 45 minutes each visit.
+  const DISTANCES = [30, 45, 60];
+  let maxMins = 45;
+  const renderDistPills = () => {
+    $('[data-dist-pills]').innerHTML = DISTANCES.map(d =>
+      `<button type="button" class="pill" data-dist="${d}" aria-pressed="${d === maxMins}"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>Under ${d} minutes</button>`).join('');
+  };
+  $('[data-dist-pills]').addEventListener('click', e => {
+    const b = e.target.closest('[data-dist]');
+    if (!b) return;
+    const d = Number(b.dataset.dist);
+    maxMins = maxMins === d ? null : d;
+    $$('[data-dist]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.dist) === maxMins)));
+    renderFinder();
+  });
   const renderFinder = () => {
     const want = pillSel.finder;
-    const matches = NEARBY_MEMBERS.filter(m => !want.size || m.interests.some(i => want.has(i)));
+    const within = NEARBY_MEMBERS.filter(m => maxMins == null || (m.mins != null && m.mins <= maxMins));
+    const matches = within.filter(m => !want.size || m.interests.some(i => want.has(i)));
     const shown = matches.filter(m => !isOn('#mf-az') || !m.away);
     const away = matches.length - shown.length;
     const highlight = want.size ? want : pillSel.profile;
+    const where = maxMins ? ` within ${maxMins} minutes` : '';
     filterLabel();
     $('#mf-list').innerHTML = shown.map(m => `<li class="card">${finderCard(m, highlight)}</li>`).join('');
     $('#mf-count').textContent = !$('#mf-missing').hidden ? ''
-      : !NEARBY_MEMBERS.length ? 'No other members live within about 30 minutes of you yet.'
-      : !shown.length ? 'Nobody nearby matches those interests yet. Try picking a few more.'
-      : `${plural(shown.length, 'member')} nearby.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
+      : !NEARBY_MEMBERS.length ? 'No other members are listed yet.'
+      : !shown.length ? `Nobody${where} matches yet. Try a longer drive or fewer interests in Filters.`
+      : `${plural(shown.length, 'member')}${where}.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
   };
   pillHooks.finder = renderFinder;
   const filterLabel = () => {
-    const n = pillSel.finder.size, open = $('#mf-filter-btn').getAttribute('aria-expanded') === 'true';
-    $('#mf-filter-btn').textContent = open ? 'Close the interest list' : n ? `Narrow by interest (${n} picked)` : 'Narrow by interest';
+    const n = pillSel.finder.size + (maxMins ? 1 : 0) + (isOn('#mf-az') ? 1 : 0);
+    const open = $('#mf-filter-btn').getAttribute('aria-expanded') === 'true';
+    $('#mf-filter-btn').textContent = open ? 'Close filters' : n ? `Filters (${n} on)` : 'Filters';
   };
   $('#mf-filter-btn').addEventListener('click', () => {
     const open = $('#mf-filter-btn').getAttribute('aria-expanded') !== 'true';
@@ -2208,7 +2230,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const c = profile.contact, parts = c.name.split(/\s+/);
     const first = c.nickname || parts[0];
     $('#share-preview').innerHTML = finderCard({
-      name: `${first} ${parts.slice(1).join(' ')}`, first, mins: null,
+      name: `${first} ${parts.slice(1).join(' ')}`, first, mins: null, preview: true,
       interests: INTERESTS.filter(i => pillSel.profile.has(i)),
       email: isOn('#s-email') ? c.email : null,
       phone: isOn('#s-phone') ? c.phone : null,
@@ -2980,6 +3002,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   renderPills('join');
   renderPills('profile');
   renderPills('finder');
+  renderDistPills();
   renderPills('days', DAYS);
   renderPills('times', TIMES);
   renderContact();
