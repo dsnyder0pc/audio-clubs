@@ -12,7 +12,8 @@ from django.views.decorators.http import require_GET, require_POST
 from . import geo, mail, newsletter, paypal, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import INTERESTS, _clean_addresses, _clean_interests
-from .models import AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, WelcomeCall
+from .models import (AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn,
+                     WelcomeCall, new_card_token)
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
 TOKEN_RE = re.compile(r"([A-Z0-9]{4}-[A-Z0-9]{4})\s*$", re.I)
@@ -88,12 +89,12 @@ def checkin(request):
     p = None
     if data.get("code"):
         m = TOKEN_RE.search(str(data["code"]))
-        p = Person.objects.filter(card_token=m.group(1).upper()).first() if m else None
+        p = Person.objects.filter(card_token=m.group(1).upper(), removed_on__isnull=True).first() if m else None
         if not p:
             audit(request, "sc", "door-scan-unknown", detail=str(data["code"])[-20:])
             return ok({"unknown": True})
     elif data.get("person_id"):
-        p = Person.objects.filter(pk=as_id(data["person_id"])).first()
+        p = Person.objects.filter(pk=as_id(data["person_id"]), removed_on__isnull=True).first()
     if not p:
         return err("Not found.", 404)
     audit(request, "sc", "door-checkin", p)
@@ -119,7 +120,7 @@ def search(request):
     words = [w for w in q.split() if w]
     if not words:
         return ok({"people": []})
-    qs = Person.objects.all()
+    qs = Person.objects.filter(removed_on__isnull=True)
     for w in words:
         qs = qs.filter(Q(name__iregex=rf"(^|\s){re.escape(w)}") | Q(nickname__istartswith=w))
     people = list(qs[:8])
@@ -153,6 +154,11 @@ def guest(request):
     match = Person.objects.filter(email=email).first() if email else None
     if not match:
         match = next((p for p in Person.objects.filter(name__iexact=name)), None)
+    if match and match.removed_on:
+        # Off the roster (D26): not a guest's free visit, and not the greeter's call to make.
+        audit(request, "sc", "door-checkin-removed", match)
+        return err(f"{match.name if not match.erased else name} was a member, and their membership has ended. "
+                   "Please ask an officer.", 409)
     if match:
         audit(request, "sc", "door-checkin", match, "via someone new")
         return ok({"member": _checkin_json(match, request)})
@@ -219,7 +225,7 @@ def payment(request):
             # The guest visit they just used isn't a guest visit anymore.
             CheckIn.objects.filter(day=rules.today(), person__isnull=True, guest_name__iexact=name).delete()
         else:
-            p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id"))).first()
+            p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), removed_on__isnull=True).first()
             if not p:
                 return err("Not found.", 404)
             lead = rules.leader(p)
@@ -286,7 +292,7 @@ def _same_home(p):
     if not home:
         return []
     key = geo._key(home)
-    return [x.name for x in Person.objects.exclude(pk=p.pk).filter(awaiting_welcome=False)
+    return [x.name for x in Person.objects.exclude(pk=p.pk).filter(awaiting_welcome=False, removed_on__isnull=True)
             if rules.status(x) in ("current", "soon", "grace", "lifetime") and geo.arizona_address(x)
             and geo._key(geo.arizona_address(x)) == key][:5]
 
@@ -294,7 +300,7 @@ def _same_home(p):
 @require_GET
 @needs("welcome")
 def candidates(request):
-    people = Person.objects.filter(awaiting_welcome=True).order_by("paid_on").prefetch_related("calls__by")
+    people = Person.objects.filter(awaiting_welcome=True, removed_on__isnull=True).order_by("paid_on").prefetch_related("calls__by")
     audit(request, "sc", "welcome-list")
     today = rules.today()
     out = []
@@ -307,7 +313,7 @@ def candidates(request):
                     "paid_how": last.get_method_display() if last else "",
                     "calls": [{"at": timezone.localtime(c.at).date().isoformat(), "outcome": c.outcome, "note": c.note,
                                "by": c.by.name if c.by else ""} for c in p.calls.order_by("at")]})
-    approved = Person.objects.filter(approved_on=today)
+    approved = Person.objects.filter(approved_on=today, removed_on__isnull=True)
     return ok({"a6": rules.a6_on(), "candidates": out, "approved_today": [brief(p) for p in approved]})
 
 
@@ -318,7 +324,7 @@ OWN_CALL = "Another welcome caller or officer has to make your own welcome call.
 @needs("welcome")
 def log_call(request):
     data = body(request)
-    p = Person.objects.filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
+    p = Person.objects.filter(pk=as_id(data.get("person_id")), awaiting_welcome=True, removed_on__isnull=True).first()
     if not p:
         return err("Not found.", 404)
     if p.pk == request.person.pk:
@@ -334,7 +340,7 @@ def log_call(request):
 def approve(request):
     data = body(request)
     with transaction.atomic():
-        p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), awaiting_welcome=True).first()
+        p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), awaiting_welcome=True, removed_on__isnull=True).first()
         if not p:
             return err("Not found, or already approved.", 404)
         if p.pk == request.person.pk:  # your own status is always changed by someone else (DESIGN.md D7)
@@ -359,7 +365,8 @@ def approve(request):
 def people(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
-    qs = Person.objects.all()
+    # Erased test or duplicate records are gone for good; others taken off the roster have their own filter (D26).
+    qs = Person.objects.exclude(removed_reason="duplicate")
     for w in q.split():
         qs = qs.filter(Q(name__iregex=rf"(^|\s){re.escape(w)}") | Q(nickname__istartswith=w))
     everyone = list(qs)
@@ -399,6 +406,8 @@ def _record(request, p):
             "self": p.pk == request.person.pk, "nickname": p.nickname, "addresses": p.addresses,
             "since": p.member_since, "term_end": p.term_end.isoformat() if p.term_end else "",
             "lifetime": p.lifetime, "awaiting_welcome": p.awaiting_welcome, "interest_choices": list(INTERESTS),
+            "reasons": [{"key": k, "label": v} for k, v in Person.REMOVED_REASONS],
+            "admin": "admin" in p.roles_now(), "leads": p.household.filter(removed_on__isnull=True).exists(),
             "roles": [{"id": r.pk, "role": r.role, "label": labels.get(r.role, r.role), "fixed": r.role == "admin"}
                       for r in _active_roles().filter(person=p)],
         }
@@ -421,7 +430,7 @@ def _map_json(p):
 def map_checks(request):
     """Arizona addresses the map couldn't place, for an officer to place by hand (DESIGN.md D13).
     A member's address is always kept; only their drive times wait for this."""
-    flagged = [p for p in Person.objects.order_by("name") if geo.needs_checking(p)]
+    flagged = [p for p in Person.objects.filter(removed_on__isnull=True).order_by("name") if geo.needs_checking(p)]
     audit(request, "sc", "map-checks", detail=f"{len(flagged)} flagged")
     return ok({"people": [_map_json(p) for p in flagged]})
 
@@ -460,6 +469,8 @@ def person_edit(request, pk):
         return err("Not found.", 404)
     if p.pk == request.person.pk:
         return err("Change your own details in the Members app. Another officer has to change your status or roles.", 403)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
     data = body(request)
     changes, notes = {}, []
     if "name" in data:
@@ -542,6 +553,83 @@ def person_edit(request, pk):
     return ok({"person": _record(request, p), "changed": len(notes)})
 
 
+# ---------- Off the roster (DESIGN.md D26) ----------
+
+OFF_ROSTER = "They're off the roster. Put them back on it first."
+REASONS = dict(Person.REMOVED_REASONS)
+
+
+@require_POST
+@needs("edit")
+def person_remove(request, pk):
+    """Take someone off the roster: moved away, died, left, removed by the SC, or a test or duplicate
+    record. Payments and the audit log keep pointing at the record, so it is never deleted; the person
+    disappears from every list, is signed out, and their card stops working. A test or duplicate
+    record also has its details erased, and can't be put back."""
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.pk == request.person.pk:
+        return err("Another officer has to take you off the roster.", 403)
+    if p.removed_on:
+        return err(f"{p.name} is already off the roster.", 409)
+    data = body(request)
+    reason = data.get("reason")
+    if not isinstance(reason, str) or reason not in REASONS:
+        return err("Please pick a reason.")
+    note = re.sub(r"\s+", " ", str(data.get("note") or "").strip())[:200]
+    if reason == "other" and not note:
+        return err("Please say why, in a few words.", field="note")
+    if "admin" in p.roles_now():
+        return err(f"{p.name} has the prototype admin role, which only the server can end.", 403)
+    if p.household.filter(removed_on__isnull=True).exists():
+        return err(f"{p.name} leads a household. Make someone else its leader first (open their record, "
+                   "Household), or take its members out.", 409)
+    if _bank_pending(p):
+        return err(f"PayPal is still processing a bank payment from {p.name}. Wait until it finishes, "
+                   "in a few business days.", 409)
+    today = rules.today()
+    name = p.name
+    with transaction.atomic():
+        ended = list(_active_roles().filter(person=p).values_list("role", flat=True))
+        _active_roles().filter(person=p).update(end=today - timedelta(days=1))
+        Role.objects.filter(person=p, start__gt=today).delete()
+        p.passkeys.all().delete()
+        SignIn.objects.filter(person=p, used_at__isnull=True).update(replaced=True)
+        p.card_token = new_card_token()  # the old card's QR code no longer finds anyone
+        p.auto_renew = False
+        p.household_of = None
+        p.removed_on, p.removed_reason, p.removed_note, p.removed_by = today, reason, note, request.person
+        if reason == "duplicate":
+            p.name, p.nickname, p.email, p.phone = "Removed record", "", None, ""
+            p.addresses, p.interests, p.sharing, p.system_note, p.sheet_row = [], [], {}, "", {}
+            p.home_lat = p.home_lon = None
+            p.home_key, p.home_manual = "", False
+        p.save()
+    for role in ended:
+        audit(request, "sc", "role-end", p, detail=role)
+    audit(request, "sc", "member-remove", p,
+          detail="; ".join(x for x in [REASONS[reason], f"was {name}" if reason == "duplicate" else "", note] if x))
+    return ok({"person": _record(request, p)})
+
+
+@require_POST
+@needs("edit")
+def person_restore(request, pk):
+    """Put someone back on the roster: their membership dates are as they were."""
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if not p.removed_on:
+        return err(f"{p.name} is on the roster.", 409)
+    if p.erased:
+        return err("This record's details were erased, so it can't be put back. Add them again as a new member.", 409)
+    p.removed_on, p.removed_reason, p.removed_note, p.removed_by = None, "", "", None
+    p.save()
+    audit(request, "sc", "member-restore", p)
+    return ok({"person": _record(request, p)})
+
+
 @require_POST
 @needs("links")
 def send_link(request):
@@ -549,6 +637,8 @@ def send_link(request):
     p = Person.objects.filter(pk=as_id(data.get("person_id"))).first()
     if not p:
         return err("Not found.", 404)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
     purpose = "renew" if data.get("purpose") == "renew" else ""
     if not mail.allowed(p.inbox):
         return err(f"Not sent. This test site emails only its testers, and {p.name} isn't one.", 409)
@@ -597,6 +687,9 @@ def _audit_text(e):
         "household-add": f"{who} added {whom} to their household",
         "household-remove": f"{who} removed {whom} from their household",
         "household-change": f"{who} changed {whom}'s household",
+        "member-remove": f"{who} took {whom} off the roster",
+        "member-restore": f"{who} put {whom} back on the roster",
+        "door-checkin-removed": f"{who} looked for {whom} at the door, who is off the roster",
     }.get(e.action)
     if said and (whom or "{whom}" not in said):
         detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": ""}.get(e.action, e.detail)
@@ -670,6 +763,8 @@ def role_grant(request):
         return err("Not found.", 404)
     if p.pk == request.person.pk:
         return err(SELF_CHANGE, 403)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
     if role not in p.roles_now():
         Role.objects.create(person=p, role=role, start=rules.today())
         audit(request, "sc", "role-grant", p, detail=role)
@@ -876,6 +971,8 @@ def person_household(request, pk):
         return err("Not found.", 404)
     if p.pk == request.person.pk:
         return err("Another officer has to change your own household.", 403)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
     data = body(request)
     lead = rules.leader(p)
     own = (f"{p.name} uses {lead.first if lead else 'their leader'}'s email address. Give them their own first "
@@ -903,7 +1000,7 @@ def person_household(request, pk):
         p.save(update_fields=["household_of"])
         audit(request, "sc", "household-change", p, detail=f"left {lead.name}'s household")
     else:
-        new = Person.objects.filter(pk=as_id(data.get("leader_id"))).first()
+        new = Person.objects.filter(pk=as_id(data.get("leader_id")), removed_on__isnull=True).first()
         if not new or new.pk == p.pk:
             return err("Please pick another member.")
         if rules.leader(new):

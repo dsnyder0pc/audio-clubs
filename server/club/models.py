@@ -54,6 +54,17 @@ class Person(models.Model):
     # adds them (or an officer). No dues of their own, no vote, no reminders. Null: their own membership.
     household_of = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="household")
 
+    # Off the roster (DESIGN.md D26): moved away, died, left or removed by the SC. The record stays,
+    # because payments and the audit log point at it, but the person is gone from every list, can't
+    # sign in, and their card no longer works. A test or duplicate record also has its details erased.
+    REMOVED_REASONS = [("moved", "Moved away"), ("died", "Passed away"), ("left", "Asked to leave the club"),
+                       ("sc", "Removed by the Steering Committee"), ("duplicate", "A test or duplicate record"),
+                       ("other", "Another reason")]
+    removed_on = models.DateField(null=True, blank=True)
+    removed_reason = models.CharField(max_length=10, choices=REMOVED_REASONS, blank=True)
+    removed_note = models.CharField(max_length=200, blank=True)
+    removed_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
     # What the membership spreadsheet said at the last import (club/roster.py), so a later import
     # changes only what the sheet changed and never what the member has since changed in the app.
     sheet_row = models.JSONField(default=dict, blank=True)
@@ -77,6 +88,10 @@ class Person(models.Model):
         if self.email:
             return self.email
         return self.household_of.email if self.household_of_id else ""
+
+    @property
+    def erased(self):
+        return self.removed_reason == "duplicate"
 
     @property
     def shares_email(self):

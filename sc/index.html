@@ -908,12 +908,13 @@ body.signed-out .tabbar { display: none; }
           <ul class="rows" id="map-list" aria-labelledby="map-title"></ul>
           </div>
         </div>
-        <div class="pills" id="status-pills" role="group" aria-label="Show members who are"></div>
         <div class="card stack">
           <div class="field">
             <label for="member-search">Find a member</label>
             <input class="input" id="member-search" type="search" autocomplete="off" placeholder="First or last name">
           </div>
+          <!-- The name box first, as on the Members app's Members tab (owner, 2026-12-13). -->
+          <div class="pills" id="status-pills" role="group" aria-label="Show members who are"></div>
           <ul class="rows" id="member-list"></ul>
         </div>
         <p class="muted">Opening a member's record is recorded in the audit log.</p>
@@ -978,38 +979,6 @@ body.signed-out .tabbar { display: none; }
     <section class="view" id="view-settings" aria-labelledby="settings-title" hidden>
       <div class="stack-lg">
         <h1 id="settings-title">Settings</h1>
-        <div class="card stack tour-card" id="poc-card" hidden>
-          <h3>Proof of concept</h3>
-          <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
-          <div class="toggle-row" data-toggle-row>
-            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
-          </div>
-          <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
-            <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
-            <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
-          </div>
-        </div>
-
-        <div class="card stack">
-          <div class="section-title"><h3>Signed in</h3></div>
-          <div class="kv">
-            <div class="row"><span class="k">Name</span><span class="v" id="me-name"></span></div>
-            <div class="row"><span class="k">Roles</span><span class="v" id="me-roles"></span></div>
-            <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
-          </div>
-          <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
-        </div>
-
-        <div class="card stack">
-          <div class="section-title"><h3>Your own membership</h3><p class="muted">Your club card, renewal and profile are in the Members app.</p></div>
-          <a class="btn btn-secondary" href="/members/" style="text-decoration:none">Open the Members app</a>
-        </div>
-
         <div class="card stack" id="roles-card" hidden>
           <div class="section-title"><h3>Roles</h3><p class="muted">Club officers give and end roles. No one can change their own roles, so another officer has to.</p></div>
           <div class="field" id="role-find">
@@ -1043,6 +1012,18 @@ body.signed-out .tabbar { display: none; }
           </div>
         </div>
 
+        <!-- Signing in, Install, Display, then the other app: the same order as the end of the
+             Members app's Profile (owner, 2026-12-13). -->
+        <div class="card stack">
+          <div class="section-title"><h3>Signed in</h3></div>
+          <div class="kv">
+            <div class="row"><span class="k">Name</span><span class="v" id="me-name"></span></div>
+            <div class="row"><span class="k">Roles</span><span class="v" id="me-roles"></span></div>
+            <div class="row" id="mail-row" hidden><span class="k">Club email</span><span class="v" id="mail-state"></span></div>
+          </div>
+          <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
+        </div>
+
         <div class="card stack" data-install-card hidden>
           <div class="section-title"><h3>Put this app on this <span data-device>device</span></h3><p class="muted">The Steering Committee app gets its own brass icon, separate from the Members app, and opens full screen. No app store needed.</p></div>
           <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install this app</button>
@@ -1056,6 +1037,29 @@ body.signed-out .tabbar { display: none; }
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="light"><span class="dot"></span><span><b>Light Gallery</b><span class="sub">Dark text on a light background, easy in daylight</span></span></button>
           </div>
+        </div>
+
+        <div class="card stack tour-card" id="poc-card" hidden>
+          <h3>Proof of concept</h3>
+          <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
+          <div class="toggle-row" data-toggle-row>
+            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
+            <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
+            <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
+          </div>
+        </div>
+
+        <!-- Last on the page, where the Members app's Profile has the way to this app (owner, 2026-12-13). -->
+        <div class="card stack">
+          <div class="section-title"><h3>Your own membership</h3><p class="muted">Your club card, renewal and profile are in the Members app.</p></div>
+          <a class="btn btn-secondary" href="/members/" style="text-decoration:none">Open the Members app</a>
         </div>
 
       </div>
@@ -1322,7 +1326,7 @@ body.signed-out .tabbar { display: none; }
       const m = c.querySelector('[data-install-manual]');
       m.hidden = !manual;
       m.textContent = inMembersApp
-        ? "You opened this from inside the Members app, which can't install a second app. Tap \u22EE at the top right and choose Open in Chrome. The Install button is there."
+        ? `You opened this from inside the Members app, which can't install a second app. ${DEVICE === 'computer' ? 'Click' : 'Tap'} \u22EE at the top right and choose Open in Chrome. The Install button is there.`
         : matchMedia('(pointer: coarse)').matches
         ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
         : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
@@ -1425,7 +1429,7 @@ body.signed-out .tabbar { display: none; }
   const money = v => '$' + Number(v).toFixed(2);
   const BADGE = {
     current: ['ok', 'Current'], soon: ['wait', 'Renewal due'], grace: ['stop', 'Grace period'], lapsed: ['stop', 'Lapsed'],
-    lifetime: ['ok', 'Lifetime'], candidate: ['wait', 'New member'], none: ['muted', 'Not paid']
+    lifetime: ['ok', 'Lifetime'], candidate: ['wait', 'New member'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
   };
   const badge = m => { const [c, t] = BADGE[m.status] || BADGE.none; return `<span class="badge ${c}"><span class="led"></span>${t}</span>`; };
   const statusLine = m => {
@@ -1436,6 +1440,7 @@ body.signed-out .tabbar { display: none; }
       case 'soon': return `Renewal due ${fmtLong(m.term_end)}`;
       case 'grace': return `Ended ${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`;
       case 'lapsed': return `Ended ${fmtLong(m.term_end)}`;
+      case 'removed': return `Off the roster since ${fmtLong(m.removed_on)}. ${m.reason}.`;
       default: return 'No dues paid yet';
     }
   };
@@ -1848,14 +1853,14 @@ body.signed-out .tabbar { display: none; }
   });
 
   /* ---------- Members ---------- */
-  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['candidate', 'New'], ['none', 'Not paid']];
+  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['candidate', 'New'], ['none', 'Not paid'], ['removed', 'Off the roster']];
   let filter = 'soon', memberSeq = 0;
   const renderMembers = async () => {
     const q = $('#member-search').value.trim(), mine = ++memberSeq;
     let r;
     try { r = await api(`sc/people?status=${filter}&q=${encodeURIComponent(q)}`); } catch (e) { return fail(e); }
     if (mine !== memberSeq) return;
-    const shownFilters = FILTERS.filter(([k]) => (k !== 'candidate' || ME.a6) && (k !== 'none' || r.counts.none));
+    const shownFilters = FILTERS.filter(([k]) => (k !== 'candidate' || ME.a6) && (k !== 'none' || r.counts.none) && (k !== 'removed' || r.counts.removed));
     $('#status-pills').innerHTML = shownFilters.map(([k, t]) => `<button class="pill" type="button" data-filter="${k}" aria-pressed="${k === filter && !q}"><span class="tick"><svg aria-hidden="true"><use href="#i-check"/></svg></span>${t}<span class="pill-count num">${r.counts[k] || 0}</span></button>`).join('');
     $('#member-list').innerHTML = r.people.length ? r.people.map(p => rowBtn(p)).join('') : `<li class="row-static empty">${q ? 'No one by that name.' : 'No one right now.'}</li>`;
   };
@@ -1937,7 +1942,8 @@ body.signed-out .tabbar { display: none; }
     let p;
     try { p = (await api('sc/person/' + id)).person; } catch (e) { return fail(e); }
     let m = p.membership, ed = p.edit;
-    const canEdit = !!ed && !ed.self;
+    // Someone off the roster (DESIGN.md D26) has a record to read, not to change, until they're put back.
+    let canEdit = !!ed && !ed.self && m.status !== 'removed';
     const first = p.name.split(' ')[0];
     const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false, house: false, houseQ: '' };
     let addrs = [], intTimer = null, changedAny = false, saving = Promise.resolve(), pick = '';
@@ -1960,7 +1966,8 @@ body.signed-out .tabbar { display: none; }
         const w = when();
         // Officers see the dates on the Membership card below; everyone else sees them here.
         const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
-        return `<div>${badge(m)}</div><h2 id="m-name">${esc(p.name)}</h2>${rows.length ? kv(rows) : ''}
+        const off = m.status === 'removed' ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Off the roster since ${fmtLong(m.removed_on)}. ${esc(m.reason)}.${m.note ? ` ${esc(m.note)}${/[.!?]$/.test(m.note) ? '' : '.'}` : ''}${m.by ? ` Taken off by ${esc(m.by)}.` : ''}${m.erased ? ' Their details were erased.' : ' They can\'t sign in, and their old club card doesn\'t work.'}</span></div>` : '';
+        return `<div>${badge(m)}</div><h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
           ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}`;
       },
       contact: () => !editing.contact ? `
@@ -2064,13 +2071,14 @@ body.signed-out .tabbar { display: none; }
       },
       acts: () => {
         const due = ['soon', 'grace', 'lapsed'].includes(m.status);
-        const payable = !['lifetime', 'candidate'].includes(m.status) && ME.can.door;
+        const payable = !['lifetime', 'candidate', 'removed'].includes(m.status) && ME.can.door;
+        const links = ME.can.links && m.status !== 'removed';
         // The main button is what this member's status calls for: a renewal for someone due, in grace or lapsed.
-        const main = !due ? '' : ME.can.links ? 'link' : payable ? 'pay' : '';
+        const main = !due ? '' : links ? 'link' : payable ? 'pay' : '';
         // Right under the name: an officer opening a member who is due usually came to send the renewal.
         return `
           <div class="btn-row">
-            ${ME.can.links ? `<button class="btn ${main === 'link' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${due ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
+            ${links ? `<button class="btn ${main === 'link' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="link"><svg aria-hidden="true"><use href="#i-mail"/></svg>${due ? 'Email a renewal link' : 'Email a sign-in link'}</button>` : ''}
             ${payable ? `<button class="btn ${main === 'pay' ? 'btn-primary' : 'btn-secondary'}" type="button" data-m="pay">Record cash or check</button>` : ''}
           </div>`;
       },
@@ -2081,8 +2089,13 @@ body.signed-out .tabbar { display: none; }
             ${ed.roles.length ? `<ul class="rows">${ed.roles.map(r => `<li class="row-static role-row"><div class="who"><b>${esc(r.label)}</b></div>${canEdit && !r.fixed ? `<button class="btn btn-secondary" type="button" data-m="end" data-id="${r.id}" data-what="${esc(r.label)}">End role</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No Steering Committee role.</p>'}
             ${canEdit ? '<button class="btn btn-secondary" type="button" data-m="give">Give a role</button>' : ''}
           </div>` : '';
+        // Off the roster (D26): last before Close, away from the everyday buttons.
+        const officer = ed && !ed.self;
+        const roster = !officer ? '' : m.status !== 'removed' ? '<button class="btn btn-secondary" type="button" data-m="remove">Remove from the roster</button>'
+          : m.erased ? '' : '<button class="btn btn-secondary" type="button" data-m="restore">Put back on the roster</button>';
         return `
           ${roles}
+          ${roster}
           <button class="btn btn-secondary" type="button" data-m="close">Close</button>
           <p class="muted">Opening this record was noted in the audit log${canEdit ? ', and so is every change' : ''}.</p>`;
       }
@@ -2114,6 +2127,52 @@ body.signed-out .tabbar { display: none; }
         <div class="seg-stack" role="radiogroup" aria-labelledby="m-name">${Object.keys(ROLE_WHAT).map(k => `<button type="button" class="seg-option" role="radio" aria-checked="false" data-pick="${k}"><span class="dot"></span><span><b>${esc(ROLE_NAMES[k])}</b><span class="sub">${esc(ROLE_WHAT[k])}</span></span></button>`).join('')}</div>
         <button class="btn btn-primary" type="button" data-m="grant" disabled>Give this role</button>
         <button class="btn btn-secondary" type="button" data-m="back">Back</button>`;
+    };
+
+    // Taking someone off the roster asks why, in this panel (D26). Nothing is sent to them.
+    let reason = '';
+    const REASON_WHAT = {
+      moved: 'They moved away from the area.',
+      died: 'They passed away. Nobody is emailed.',
+      left: 'They no longer wish to be a member.',
+      sc: 'By a decision of the Steering Committee.',
+      duplicate: 'Added by mistake, or twice. Their details are erased, and this can\'t be undone.',
+      other: 'Please say why in the note below.'
+    };
+    const removeView = () => {
+      const blocked = ed.admin ? `${first} has the prototype admin role, which only the server can end.`
+        : ed.leads ? `${first} leads a household. Make someone else in it the leader first (open their record, then Household), or take its members out.` : '';
+      $('#member-body').innerHTML = blocked ? `
+        <h2 id="m-name">Remove ${esc(p.name)} from the roster?</h2>
+        <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>${esc(blocked)}</span></div>
+        <button class="btn btn-secondary" type="button" data-m="back">Back</button>` : `
+        <h2 id="m-name">Remove ${esc(p.name)} from the roster?</h2>
+        <p>${esc(first)} will be gone from every list, signed out, and their club card will stop working. Their roles end. Their payments stay in the club's records. The app doesn't email them, so let them know yourself if that's right.</p>
+        <div class="field"><span class="label" id="rm-why">Why are they leaving?</span>
+          <div class="seg-stack" role="radiogroup" aria-labelledby="rm-why">${ed.reasons.map(r => `<button type="button" class="seg-option" role="radio" aria-checked="${r.key === reason}" data-reason="${r.key}"><span class="dot"></span><span><b>${esc(r.label)}</b><span class="sub">${esc(REASON_WHAT[r.key] || '')}</span></span></button>`).join('')}</div></div>
+        <div class="field"><label for="rm-note">A note for the other officers <span class="optional" id="rm-opt">(optional)</span></label><input class="input" id="rm-note" maxlength="200" autocomplete="off"></div>
+        <p class="error" role="alert" data-err hidden></p>
+        <button class="btn btn-danger" type="button" data-m="remove-go" disabled>Remove from the roster</button>
+        <button class="btn btn-secondary" type="button" data-m="back">Back</button>`;
+    };
+    const removeGo = async b => {
+      const err = $('#member-body [data-err]');
+      b.disabled = true;
+      try {
+        const r = await api(`sc/person/${p.id}/remove`, { reason, note: v('rm-note') });
+        const name = p.name;
+        p = r.person; m = p.membership; ed = p.edit; canEdit = false; changedAny = true;
+        if (m.erased) { toast(`${name}'s record is removed and its details erased.`); closeSheets(); return; }
+        toast(`${name} is off the roster.`); view(); top();
+      } catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; }
+    };
+    const restore = async () => {
+      if (!await ask(`Put ${p.name} back on the roster?`, `Their membership is as it was before. They can sign in again with an emailed code, and the app shows their new club card; the old one won't work. Roles they had don't come back.`, 'Put them back')) return;
+      try {
+        const r = await api(`sc/person/${p.id}/restore`, {});
+        p = r.person; m = p.membership; ed = p.edit; canEdit = !!ed && !ed.self; changedAny = true;
+        loadAddrs(); toast(`${p.name} is back on the roster.`); view(); top();
+      } catch (e) { fail(e); }
     };
 
     // One save at a time, in order. The reply is the whole record, so the cards redraw from it.
@@ -2188,7 +2247,7 @@ body.signed-out .tabbar { display: none; }
         if (q.length < 2) { $('#hh-results').innerHTML = ''; return; }
         try {
           const r = await api('sc/people?q=' + encodeURIComponent(q));
-          const list = r.people.filter(x => x.id !== p.id).slice(0, 8);
+          const list = r.people.filter(x => x.id !== p.id && x.membership.status !== 'removed').slice(0, 8);
           $('#hh-results').innerHTML = list.length ? list.map(x => `<li><button class="row-btn" type="button" data-m="house-pick" data-id="${x.id}" data-name="${esc(x.name)}"><div class="who"><b>${esc(x.name)}</b></div></button></li>`).join('')
             : '<li class="row-static empty">No member by that name.</li>';
         } catch (err) { showErr('mc-house', err.message); }
@@ -2217,6 +2276,16 @@ body.signed-out .tabbar { display: none; }
       const int = e.target.closest('[data-int]');
       if (int) { int.setAttribute('aria-pressed', String(int.getAttribute('aria-pressed') !== 'true')); clearTimeout(intTimer); intTimer = setTimeout(saveInts, 800); return; }
       if (e.target.closest('#e-life')) { e.stopPropagation(); return lifetime($('#e-life')); }
+      const why = e.target.closest('[data-reason]');
+      if (why) {
+        reason = why.dataset.reason;
+        $$('#member-body [data-reason]').forEach(x => x.setAttribute('aria-checked', String(x === why)));
+        $('#rm-opt').hidden = reason === 'other';
+        const g = $('#member-body [data-m=remove-go]');
+        g.disabled = false;
+        g.textContent = reason === 'duplicate' ? 'Remove and erase this record' : `Remove ${first} from the roster`;
+        return;
+      }
       const choice = e.target.closest('[data-pick]');
       if (choice) {
         pick = choice.dataset.pick;
@@ -2263,6 +2332,9 @@ body.signed-out .tabbar { display: none; }
         if (await houseSend({ make_leader: true })) toast(`${p.name} now leads the household.`);
       }
       if (act === 'give') { pick = ''; give(); top(); }
+      if (act === 'remove') { reason = ''; removeView(); top(); }
+      if (act === 'remove-go' && reason) removeGo(b);
+      if (act === 'restore') restore();
       if (act === 'back') { view(); top(); }
       if (act === 'link') {
         b.disabled = true;

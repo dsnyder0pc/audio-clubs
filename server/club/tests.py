@@ -49,7 +49,7 @@ class SignInTests(Base):
         r = self.post("/api/auth/email", {"email": " Robert.Hennessey@example.com "})
         self.assertEqual(r.status_code, 200)
         m, code, token = last_mail()
-        self.assertIn(code, m.subject)
+        self.assertNotIn(code, m.subject)
         self.assertTrue(token)
         self.assertEqual(self.post("/api/auth/code", {"email": self.bob.email, "code": code}).status_code, 200)
         self.assertTrue(self.client.get("/api/me").json()["signed_in"])
@@ -529,7 +529,7 @@ class EmailChangeTests(Base):
         self.assertEqual(self.bob.phone, "(623) 555-0000", "the other changes are saved straight away")
         self.assertEqual(r.json()["person"]["email_pending"], "bob.typo@exmaple.com")
         self.assertEqual(m.to, "bob.typo@exmaple.com")
-        self.assertIn("confirms your new", m.subject)
+        self.assertEqual(m.subject, "Confirm your new AZAVClub email address")
 
     def test_the_right_code_switches_and_tells_the_old_address(self):
         _, _, code = self.change("bob.new@example.org")
@@ -573,11 +573,12 @@ class HostileInputTests(Base):
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
-             "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check"]
+             "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
+             "sc/person/1/remove", "sc/person/1/restore"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared", "reason"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -1146,6 +1147,149 @@ class OfficerEditTests(Base):
         self.client.post("/api/auth/signout")
         self.sign_in_as(greeter)
         self.assertEqual(self.edit(self.bob, name="Bob").status_code, 403)
+
+
+class EmailSubjectTests(Base):
+    """Subjects say what the email is about, never a code (owner, 2026-12-13)."""
+    def test_no_code_in_any_subject(self):
+        self.post("/api/auth/email", {"email": self.bob.email})
+        m, code, _ = last_mail()
+        self.assertEqual(m.subject, "Your AZAVClub sign-in code")
+        self.assertIn(code, m.body)
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        self.post("/api/sc/send-link", {"person_id": self.bob.pk, "purpose": "renew"})
+        self.assertEqual(last_mail()[0].subject, "Renew your AZAVClub membership")
+        self.post("/api/sc/send-link", {"person_id": self.bob.pk})
+        self.assertEqual(last_mail()[0].subject, "Sign in to the AZAVClub app")
+        self.assertFalse(OutboxEmail.objects.filter(subject__regex=r"\d{6}").exists())
+
+
+class RosterRemovalTests(Base):
+    """Officers take people off the roster: moved, died, left, removed, or a test record (DESIGN.md D26)."""
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="treasurer")
+        self.officer = Client()
+        self.client, self.officer = self.officer, self.client  # sign_in_as uses self.client
+        self.sign_in_as(self.linda)
+        self.client, self.officer = self.officer, self.client
+        # Bob is signed in on his own device, with a passkey and an unused sign-in code.
+        self.sign_in_as(self.bob)
+        Passkey.objects.create(person=self.bob, credential_id=b"x", credential_id_b64="eA", public_key=b"k")
+        self.post("/api/auth/email", {"email": self.bob.email})
+
+    def remove(self, who, **data):
+        return self.officer.post(f"/api/sc/person/{who.pk}/remove", json.dumps(data), content_type="application/json")
+
+    def test_moved_away_takes_them_off_every_list_and_signs_them_out(self):
+        token = self.bob.card_token
+        Role.objects.create(person=self.bob, role="greeter")
+        self.assertEqual(self.client.get("/api/me").status_code, 200)
+        r = self.remove(self.bob, reason="moved", note="To Oregon")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["person"]["membership"]["status"], "removed")
+        self.bob.refresh_from_db()
+        self.assertEqual(rules.status(self.bob), "removed")
+        self.assertNotEqual(self.bob.card_token, token)
+        self.assertEqual(self.bob.name, "Robert Hennessey")  # kept: only a test record is erased
+        self.assertFalse(self.bob.passkeys.exists())
+        self.assertEqual(self.bob.roles_now(), [])
+        self.assertTrue(AuditEntry.objects.filter(action="role-end", subject=self.bob, detail="greeter").exists())
+        e = AuditEntry.objects.filter(action="member-remove", subject=self.bob).get()
+        self.assertEqual((e.actor, e.detail), (self.linda, "Moved away; To Oregon"))
+        # Signed out at once, and the unused code no longer works.
+        self.assertEqual(self.client.get("/api/me").json().get("person"), None)
+        _, code, _ = last_mail()
+        self.assertEqual(self.post("/api/auth/code", {"email": self.bob.email, "code": code}).status_code, 400)
+        # A new request gets a "membership has ended" email, with no code.
+        self.post("/api/auth/email", {"email": self.bob.email})
+        m, code, link = last_mail()
+        self.assertIn("membership has ended", m.body)
+        self.assertEqual((code, link), (None, None))
+        # Not at the door: by card, by name, by id, or as a "new" guest.
+        o = lambda url, d: self.officer.post(url, json.dumps(d), content_type="application/json")
+        self.assertTrue(o("/api/sc/checkin", {"code": token}).json().get("unknown"))
+        self.assertEqual(o("/api/sc/checkin", {"person_id": self.bob.pk}).status_code, 404)
+        self.assertEqual(self.officer.get("/api/sc/search?q=Robert").json()["people"], [])
+        self.assertEqual(o("/api/sc/guest", {"name": "Robert Hennessey"}).status_code, 409)
+        self.assertEqual(o("/api/sc/payment", {"person_id": self.bob.pk, "method": "cash"}).status_code, 404)
+        # Gone from the member lists, except the officers' own "Off the roster" filter.
+        people = self.officer.get("/api/sc/people?status=current").json()
+        self.assertEqual(people["counts"].get("removed"), 1)
+        self.assertNotIn(self.bob.pk, [p["id"] for p in people["people"]])
+        self.assertEqual([p["id"] for p in self.officer.get("/api/sc/people?status=removed").json()["people"]], [self.bob.pk])
+        from club import newsletter
+        self.assertNotIn(self.bob, newsletter.recipients())
+        # Nothing to edit, email or grant until they're put back.
+        self.assertEqual(self.officer.post(f"/api/sc/person/{self.bob.pk}/edit", json.dumps({"phone": "1"}),
+                                           content_type="application/json").status_code, 409)
+        self.assertEqual(o("/api/sc/send-link", {"person_id": self.bob.pk}).status_code, 409)
+        self.assertEqual(o("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "greeter"}).status_code, 409)
+        # Joining again with the same address sends them to an officer, not round in circles.
+        r = self.post("/api/join", {"addresses": HOME, "name": "Robert Hennessey", "email": self.bob.email})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("ended", r.json()["error"])
+
+    def test_put_back_on_the_roster(self):
+        before = rules.status(self.bob)
+        self.remove(self.bob, reason="left")
+        r = self.officer.post(f"/api/sc/person/{self.bob.pk}/restore", "{}", content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.bob.refresh_from_db()
+        self.assertEqual(rules.status(self.bob), before)
+        self.assertTrue(AuditEntry.objects.filter(action="member-restore", subject=self.bob).exists())
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.sign_in_as(self.bob).status_code, 200)
+
+    def test_a_test_record_is_erased_but_payments_and_the_audit_log_stay(self):
+        Payment.objects.create(person=self.bob, purpose="renew", amount=35, method="cash")
+        r = self.remove(self.bob, reason="duplicate")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.bob.refresh_from_db()
+        self.assertEqual((self.bob.name, self.bob.email, self.bob.phone, self.bob.addresses), ("Removed record", None, "", []))
+        self.assertIsNone(self.bob.home_lat)
+        self.assertTrue(self.bob.payments.exists())
+        self.assertIn("was Robert Hennessey", AuditEntry.objects.get(action="member-remove").detail)
+        self.assertEqual(AuditEntry.verify_chain()[1], None)
+        self.assertEqual(self.officer.get("/api/sc/people?status=removed").json()["people"], [])
+        r = self.officer.post(f"/api/sc/person/{self.bob.pk}/restore", "{}", content_type="application/json")
+        self.assertEqual(r.status_code, 409)
+        # The address is free for a fresh join.
+        self.assertFalse(Person.objects.filter(email="robert.hennessey@example.com").exists())
+
+    def test_what_is_refused(self):
+        self.assertEqual(self.remove(self.bob).status_code, 400)  # a reason is needed
+        self.assertEqual(self.remove(self.bob, reason="because").status_code, 400)
+        self.assertEqual(self.remove(self.bob, reason="other").status_code, 400)  # "other" says why
+        self.assertEqual(self.remove(self.linda, reason="moved").status_code, 403)  # never yourself
+        deb = Person.objects.create(name="Deb Hennessey", email="deb.h@example.com", household_of=self.bob)
+        r = self.remove(self.bob, reason="died")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("leads a household", r.json()["error"])
+        # A household member can go; the leader's membership is untouched.
+        self.assertEqual(self.remove(deb, reason="moved").status_code, 200)
+        deb.refresh_from_db()
+        self.assertIsNone(deb.household_of)
+        self.assertEqual(self.remove(self.bob, reason="died").status_code, 200)
+        self.assertEqual(self.remove(self.bob, reason="died").status_code, 409)  # already off
+        # Members and greeters can't do it.
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(Person.objects.get(email="mike.brandt@example.com"))
+        self.assertEqual(self.post(f"/api/sc/person/{self.linda.pk}/remove", {"reason": "moved"}).status_code, 403)
+
+    def test_reminders_skip_people_off_the_roster(self):
+        from club import reminders
+        Person.objects.filter(pk=self.bob.pk).update(term_end=rules.today() + timedelta(days=7), lifetime=False,
+                                                     awaiting_welcome=False)
+        self.remove(self.bob, reason="moved")
+        reminders.send_due(only=self.bob.email)
+        self.assertFalse(self.bob.reminders.exists())
+        self.officer.post(f"/api/sc/person/{self.bob.pk}/restore", "{}", content_type="application/json")
+        reminders.send_due(only=self.bob.email)
+        self.assertTrue(self.bob.reminders.exists())  # so the filter, not something else, held it back
 
 
 class JoinAddressTests(Base):

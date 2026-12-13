@@ -92,7 +92,11 @@ def signin_email(person, token, code, kind="self", issued_by=None, purpose=""):
                  "tap \"I already have a code\" and type the code.")
               .button("Sign in to the club app", link_url(token))
               .small(f"{life} If you didn't expect this email, you can ignore it. Nobody can sign in without the code or link."))
-    mail.send(person.inbox, f"{code} is your AZAVClub sign-in code", letter)
+    # The subject says what the email is for, never the code itself (owner, 2026-12-13): a number in
+    # the subject looks like spam to some filters, and the code is the first thing in the email.
+    subject = ("Your AZAVClub sign-in code" if kind != "officer" else
+               "Renew your AZAVClub membership" if purpose == "renew" else "Sign in to the AZAVClub app")
+    mail.send(person.inbox, subject, letter)
 
 
 def fmt_date(d):
@@ -164,7 +168,16 @@ def email_request(request):
         return err("We've sent this address a lot of codes today. Please use the newest one, try again tomorrow, or ask an officer.", 429)
     person = Person.objects.filter(email=email).first()
     try:
-        if person:
+        if person and person.removed_on:
+            # Off the roster (D26). Nothing to sign in to; the inbox's owner already knows they were a member.
+            SignIn.objects.create(email=email, kind="self", token_hash=SignIn.hash(secrets.token_urlsafe(32)),
+                                  ip=ip, expires=since, replaced=True)
+            mail.send(email, "Signing in to AZAVClub", mail.Letter()
+                      .p("Someone asked to sign in to the AZAVClub app with this email address, "
+                         "but the club's records show this membership has ended.")
+                      .p("If you'd like to be a member again, any club officer can help at a meeting.")
+                      .small("If it wasn't you, you can ignore this email."))
+        elif person:
             token, code = issue(person, email, "self", purpose, ip=ip)
             signin_email(person, token, code)
         else:
@@ -224,10 +237,13 @@ PICK_MINUTES = 10
 
 
 def _sharers(p):
-    return [p] + list(p.household.filter(email__isnull=True).order_by("name")) if not p.household_of_id else [p]
+    return ([p] + list(p.household.filter(email__isnull=True, removed_on__isnull=True).order_by("name"))
+            if not p.household_of_id else [p])
 
 
 def _signed_in_from_inbox(request, s, how):
+    if s.person.removed_on:  # taken off the roster after this code was sent (D26)
+        return err("That code has expired or was already used. Ask for a new one.", 400, expired=True)
     people = _sharers(s.person) if s.kind == "self" else [s.person]
     if len(people) == 1:
         sign_in(request, s.person, how)
@@ -249,7 +265,7 @@ def pick(request):
         return err("That took a while, so please ask for a new code.", 410, expired=True)
     if pk not in w.get("ids", []):
         return err("Please pick one of the names shown.", 400)
-    p = Person.objects.filter(pk=pk).first()
+    p = Person.objects.filter(pk=pk, removed_on__isnull=True).first()
     if not p:
         return err("Not found.", 404)
     sign_in(request, p, w.get("how", "code"))  # which also uses up the choice
@@ -355,7 +371,8 @@ def passkey_login_verify(request):
     challenge = request.session.pop("auth_challenge", None)
     if not challenge:
         return err("Please start again.")
-    k = Passkey.objects.select_related("person").filter(credential_id_b64=str(cred.get("id", ""))).first()
+    k = Passkey.objects.select_related("person").filter(credential_id_b64=str(cred.get("id", "")),
+                                                        person__removed_on__isnull=True).first()
     if not k:
         return err("This phone's fingerprint or face sign-in isn't on file anymore. Use an emailed code instead.", 400, unknown=True)
     try:

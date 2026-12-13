@@ -160,7 +160,12 @@ def join(request):
         missing = address_missing(a)
         if missing:
             return err(missing[1], field=("j-" if i == 0 else "j-b") + missing[0])
-    if Person.objects.filter(email=data["email"]).exists():
+    on_file = Person.objects.filter(email=data["email"]).first()
+    if on_file and on_file.removed_on:
+        # Off the roster (D26): an officer puts them back, so a member the SC removed can't simply rejoin.
+        return err("That email address is already on file, but the membership has ended. "
+                   "Any club officer can help at a meeting.", 409, field="email")
+    if on_file:
         return err("That email address is already on file. Sign in to renew instead.", 409, field="email", exists=True)
     if Checkout.waiting().filter(purpose="join", join_data__email=data["email"]).exists():
         return err(PENDING_AGAIN, 409, field="email")
@@ -417,7 +422,7 @@ def profile_save(request):
         SignIn.objects.filter(person=p, kind="email", used_at__isnull=True).update(replaced=True)  # only the newest counts
         _, code = issue(p, new_email, "email", ip=client_ip(request), life=timedelta(minutes=settings.SELF_LINK_MINUTES))
         try:
-            mail.send(new_email, f"{code} confirms your new AZAVClub email address", mail.Letter(p.first)
+            mail.send(new_email, "Confirm your new AZAVClub email address", mail.Letter(p.first)
                       .p("You asked the club to use this email address for you from now on. Type this code "
                          "on the Profile tab of the club app to make the change.")
                       .code(code)

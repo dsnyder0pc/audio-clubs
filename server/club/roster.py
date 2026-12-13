@@ -315,6 +315,10 @@ def merge(e, report):
     start, end = max(terms, key=lambda t: t[1]) if terms else (None, None)
 
     p = _find(e)
+    if p and p.removed_on:
+        # Taken off the roster in the app (DESIGN.md D26): the sheet never puts them back.
+        report.skipped.append((r.name, "taken off the roster in the SC app; an officer can put them back"))
+        return p
     created = p is None
     if created:
         p = Person(email=e.key, name=r.name)
@@ -422,14 +426,15 @@ def import_roster(tabs, since=2026):
             p = _household_member(k, r, lead_name, report)
             if p:
                 seen.add(p.pk)
-        report.gone = list(Person.objects.exclude(sheet_row={}).exclude(pk__in=seen).values_list("name", flat=True))
+        report.gone = list(Person.objects.exclude(sheet_row={}).exclude(pk__in=seen).filter(removed_on__isnull=True)
+                           .values_list("name", flat=True))
     return report
 
 
 def _household_member(email, r, lead_name, report):
     """Someone on the same tab as the member whose email they share: a household member who
     uses that address and signs in by picking their name (DESIGN.md D25)."""
-    lead = Person.objects.filter(email=email).first()
+    lead = Person.objects.filter(email=email, removed_on__isnull=True).first()
     if not lead or lead.household_of_id:
         report.skipped.append((r.name, f"{r.year} tab row {r.line}: shares {lead_name}'s email, but "
                                        f"{lead_name} wasn't imported, so there's no membership to add them to"))

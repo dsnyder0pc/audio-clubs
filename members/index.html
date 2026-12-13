@@ -1157,9 +1157,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="card stack tour-card" id="poc-card" hidden>
           <div class="section-title"><h3>Proof of concept</h3><p class="muted" id="poc-note">Test data only. Names here are made up.</p></div>
-          <div class="btn-row">
-            <a class="btn btn-secondary" href="/sc/" style="text-decoration:none" id="poc-sc" hidden>Open the Steering Committee app</a>
-          </div>
+        </div>
+
+        <!-- Last on the page, where the SC app's Settings has the way back here (owner, 2026-12-13).
+             Only for someone with a Steering Committee role. -->
+        <div class="card stack" id="sc-card" hidden>
+          <div class="section-title"><h3>Your Steering Committee work</h3><p class="muted">The door, welcome calls and your other club jobs are in the Steering Committee app.</p></div>
+          <a class="btn btn-secondary" href="/sc/" style="text-decoration:none" id="sc-open">Open the Steering Committee app</a>
         </div>
       </div>
     </section>
@@ -1268,6 +1272,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <!-- The list comes first; the filters open on request (ux-review 2026-12-09). Members at any
              distance can be listed (John, 2026-12-12); under 45 minutes is the starting filter. -->
+        <!-- Same label and place as the SC app's Members tab: a name searches everyone, whatever the
+             filters say, nearest first (owner, 2026-12-13). -->
+        <div class="field">
+          <label for="mf-search">Find a member</label>
+          <input class="input" id="mf-search" type="search" autocomplete="off" placeholder="First or last name" enterkeyhint="search">
+        </div>
         <p class="muted" id="mf-count" aria-live="polite"></p>
         <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Filters</button>
         <div class="card stack" id="mf-filter" hidden>
@@ -2310,7 +2320,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $$('[data-dist]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.dist) === maxMins)));
     renderFinder();
   });
+  // Each word typed must start a word of the member's name, or their nickname: "mi" finds Mike Brandt
+  // and Jim Mitchell, "mike b" only Mike Brandt.
+  const nameWords = m => `${m.name} ${m.first}`.toLowerCase().split(/[\s.'-]+/).filter(Boolean);
+  const nameMatch = (m, q) => q.every(w => nameWords(m).some(n => n.startsWith(w)));
   const renderFinder = () => {
+    const q = $('#mf-search').value.trim().toLowerCase().split(/[\s.'-]+/).filter(Boolean);
+    if (q.length) {
+      const found = NEARBY_MEMBERS.filter(m => nameMatch(m, q));
+      filterLabel();
+      $('#mf-list').innerHTML = found.map(m => `<li class="card">${finderCard(m, pillSel.profile)}</li>`).join('');
+      $('#mf-count').textContent = !found.length ? 'No one by that name.'
+        : `${plural(found.length, 'member')} by that name, nearest first, at any distance.`;
+      return;
+    }
     const want = pillSel.finder;
     const within = NEARBY_MEMBERS.filter(m => maxMins == null || (m.mins != null && m.mins <= maxMins));
     const matches = within.filter(m => !want.size || m.interests.some(i => want.has(i)));
@@ -2395,6 +2418,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         + ` within about ${d.minutes || 30} minutes of you.`;
   };
   $('#mf-az').addEventListener('switch', renderFinder);
+  let mfTimer;
+  $('#mf-search').addEventListener('input', () => { clearTimeout(mfTimer); mfTimer = setTimeout(renderFinder, 200); });
 
   /* ---------- What other members see (My Profile) ---------- */
   const monthsHere = () => ({ 'Summer Away': 'October to April', 'Winter Away': 'May to September' })[profile.addresses[1] && profile.addresses[1].season] || null;
@@ -2609,10 +2634,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       : 'Test data only. Names here are made up. ') + (SITE.paypal === 'sandbox'
       ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4012 0000 7777 7777 (or 4005 5192 0000 0004 if that's declined), or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
       : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
-    $('#poc-sc').hidden = !sc;
+    $('#sc-card').hidden = !sc;
     // From inside the installed Members app, /sc/ opens in the app's own window, which can't install
     // another app. Tell the SC app, so its Install card can say how to get to Chrome (owner, 2026-12-11).
-    $('#poc-sc').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
+    $('#sc-open').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
     dirty = false; $('#p-note-save').hidden = true;
     renderContact(); renderAddresses(); renderHousehold(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();

@@ -38,10 +38,12 @@ def leader(p):
 
 
 def status(p, on=None):
-    """current, soon, grace, lapsed, lifetime, candidate or none (never paid).
-    A household member has their leader's status, except that a lifetime leader's family are
-    current members (lifetime is granted to one person)."""
+    """current, soon, grace, lapsed, lifetime, candidate, none (never paid) or removed (off the
+    roster, DESIGN.md D26). A household member has their leader's status, except that a lifetime
+    leader's family are current members (lifetime is granted to one person)."""
     on = on or today()
+    if p.removed_on:
+        return "removed"
     lead = leader(p)
     if lead and not leader(lead):
         s = status(lead, on)
@@ -90,6 +92,11 @@ def votes(p, on=None):
 
 def summary(p, on=None):
     on = on or today()
+    if p.removed_on:
+        return {"status": "removed", "removed_on": p.removed_on.isoformat(), "reason": p.get_removed_reason_display(),
+                "note": p.removed_note, "by": p.removed_by.name if p.removed_by_id else "",
+                "term_end": p.term_end.isoformat() if p.term_end else None, "member_since": p.member_since,
+                "lifetime": p.lifetime, "calendar_term": False, "votes": False, "erased": p.erased}
     lead = leader(p)
     if lead and not leader(lead):
         # Dates and status are the leader's; there is nothing for this person to renew.
@@ -141,6 +148,8 @@ def door_verdict(p, on=None):
     """What the greeter sees. The app decides, so it's never personal. A household member never
     renews at the door: their leader does."""
     s = status(p, on)
+    if s == "removed":  # never found at the door, but say no if they ever are
+        return {"tone": "stop", "enter": False, "renew": None}
     if leader(p):
         return {"tone": "ok" if s in ("current", "soon", "candidate") else "wait" if s == "grace" else "stop",
                 "enter": s in ("current", "soon", "candidate", "grace"), "renew": None}

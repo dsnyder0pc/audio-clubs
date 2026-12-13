@@ -53,7 +53,8 @@ def current_person(request):
     pid = request.session.get("person_id")
     if not pid:
         return None
-    return Person.objects.filter(pk=pid).prefetch_related("roles").first()
+    # Someone taken off the roster is signed out everywhere at once (DESIGN.md D26).
+    return Person.objects.filter(pk=pid, removed_on__isnull=True).prefetch_related("roles").first()
 
 
 def sign_in(request, person, how):
