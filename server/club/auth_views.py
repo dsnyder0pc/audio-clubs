@@ -145,7 +145,7 @@ def me(request):
     from . import paypal
     return ok({
         "signed_in": bool(p), "person": person_json(p) if p else None, "pending": _pending(p),
-        "today": rules.today().isoformat(), "dues": str(rules.dues()), "a6": rules.a6_on(),
+        "today": rules.today().isoformat(), "dues": str(rules.dues()),
         "grace_days": settings.GRACE_DAYS, "soon_days": settings.SOON_DAYS,
         "paypal": paypal.mode(), "mail": settings.MAIL_BACKEND, "poc": settings.POC,
         # The test site holds real members and emails only its testers (DESIGN.md D15).

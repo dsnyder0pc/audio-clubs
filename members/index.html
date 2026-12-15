@@ -959,7 +959,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="dues-line"><span>Monthly gatherings &amp; shootouts</span><span class="amt">Included</span></div>
             <div class="dues-line"><span>Expert help &amp; members near you</span><span class="amt">Included</span></div>
             <div class="dues-total"><span>Due today</span><span class="amt num"><span data-dues></span></span></div>
-            <p class="muted" style="margin-top:6px" data-a6-dues>Your 12 months begin the day you're welcomed in as a full member, so the wait for your welcome call doesn't count against you.</p>
           </div>
 
           <div class="toggle-row" data-toggle-row data-auto-ready hidden>
@@ -995,9 +994,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="section-title"><h2>What happens next</h2></div>
             <ol class="steps">
               <li class="done"><span class="mark"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Dues paid</b><p class="num" data-join-today></p></div></li>
-              <li class="next" data-a6-step><span class="mark">2</span><div><b>A welcome call</b><p>Within a week, a member of our Steering Committee will call you or meet you for coffee. You'll hear about the club and can ask anything you like.</p></div></li>
-              <li data-a6-step><span class="mark">3</span><div><b>Full membership</b><p>After that conversation, you're a full member. Your 12 months start that day.</p></div></li>
-              <li data-no-a6-step hidden><span class="mark">2</span><div><b>You're a member now</b><p>Your membership runs through <span class="num" data-join-end></span>.</p></div></li>
+              <li class="done"><span class="mark"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>You're a member now</b><p>Your membership runs through <span class="num" data-join-end></span>.</p></div></li>
+              <li class="next" data-welcome-step><span class="mark">3</span><div><b>A welcome from the club</b><p>Within a week, a member of our Steering Committee will call you, or say hello at your first meeting. You'll hear about the club and can ask anything you like.</p></div></li>
             </ol>
           </div>
 
@@ -1005,7 +1003,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="section-title"><h2>Until then</h2></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter comes to your email, starting with the next issue.</p></div></div>
-            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names after your welcome call. Every new member is welcomed the same way, and it protects you too.</p></div></div>
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names once we've welcomed you, by that call or at your first meeting. Every new member is welcomed the same way, and it protects you too.</p></div></div>
           </div>
 
           <div class="card stack">
@@ -1145,7 +1143,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
         <div class="card stack" id="share-card">
-          <div class="section-title"><h3>What other members see</h3><p class="muted">Visitors, and new members waiting for their welcome call, never see your name.</p></div>
+          <div class="section-title"><h3>What other members see</h3><p class="muted">Visitors, and new members the club hasn't welcomed yet, never see your name.</p></div>
           <div class="notice"><svg aria-hidden="true"><use href="#i-shield"/></svg><span data-share-who>Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.</span></div>
 
           <div class="toggle-row" data-toggle-row>
@@ -1297,10 +1295,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="notice" id="mf-lapsed" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span><span data-mf-lapsed></span> <a href="#renew">Renew now</a></span></div>
         <div class="notice" id="mf-missing" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span><span data-mf-missing></span> <a href="#profile" data-goto-address>Check my address</a></span></div>
 
-        <!-- Candidates (paid, waiting for the welcome call) see no names (A6). -->
+        <!-- New members see no names until the club has welcomed them (D19). -->
         <div class="stack-lg" id="mf-candidate" hidden>
           <div class="card stack">
-            <div class="section-title"><h3>You'll see members' names after your welcome call</h3><p class="muted" data-mf-counts-lead>Until then, here's how many members within about 30 minutes of your home share the interests you picked.</p></div>
+            <div class="section-title"><h3>You'll see members' names once we've welcomed you</h3><p>A member of the Steering Committee will call you, or say hello at your first meeting.</p><p class="muted" data-mf-counts-lead>Until then, here's how many members within about 30 minutes of your home share the interests you picked.</p></div>
             <ul class="counts" data-mf-counts></ul>
             <p class="muted" data-mf-counts-foot></p>
           </div>
@@ -1844,7 +1842,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     renderCounts();
   };
 
-  // Candidates see how many members nearby share each interest, never who they are.
+  // Before joining, people see how many members share each interest, never who they are.
   // Sample counts. Anything under 3 shows as "a few" so nobody can be singled out.
   let NEARBY_BY_INTEREST = {}, NEARBY_TOTAL = 0;  // from /api/interest-counts: counts only, never names
   const renderCounts = () => {
@@ -1856,7 +1854,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       const label = !c ? 'None yet' : c === 'few' || c < 3 ? '1 or 2 members' : `${c} members`;
       return `<li><span>${esc(n)}</span><span class="n">${label}</span></li>`;
     }).join('');
-    $('[data-counts-foot]').innerHTML = `The club has <span class="num">${NEARBY_TOTAL}</span> members. You'll see who they are after your welcome call.`;
+    $('[data-counts-foot]').innerHTML = `The club has <span class="num">${NEARBY_TOTAL}</span> members.`;
   };
   $$('#view-join [data-next]').forEach(b => b.addEventListener('click', async () => {
     if (step === 2) {
@@ -1893,7 +1891,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     ppContext = ctx; ppCheckout = checkout;
     const auto = autoState[ctx];
     $('#pp-billing').textContent = auto ? 'Yearly, auto-renew' : 'One-time, 1 year';
-    $('#pp-next').textContent = auto ? (ctx === 'join' ? 'A year after your welcome call' : fmtShort(newTerm()[1])) : 'None. We\'ll email a reminder.';
+    $('#pp-next').textContent = auto ? (ctx === 'join' ? fmtShort(addYear(TODAY)) : fmtShort(newTerm()[1])) : 'None. We\'ll email a reminder.';
     $('#pp-scrim').hidden = false;
     $('#pp-confirm').focus();
   };
@@ -1930,7 +1928,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#renew-title').textContent = 'Renew your membership';
     if (ME) renderRenewBenefits();
     if (membership.leader) return renderHouseholdStatus();
-    if (['lifetime', 'candidate', 'none'].includes(membership.kind)) return renderSpecialStatus();
+    if (['lifetime', 'none'].includes(membership.kind)) return renderSpecialStatus();
     if (SITE.pending) return renderPendingStatus();
     $('#renew-pitch').hidden = false;
     $('#renew-pay').hidden = false;
@@ -2037,17 +2035,16 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#renew-title').textContent = k === 'none' ? 'Renew your membership' : 'Your membership';
     $('#renew-pitch').hidden = k !== 'none';
     $('#card-renew').hidden = true;
-    $('[data-status-date-label]').textContent = 'Renewal date';  // lifetime members and those awaiting their call have nothing to renew
+    $('[data-status-date-label]').textContent = 'Renewal date';  // lifetime members have nothing to renew
     const [badgeKind, badgeText, line] = {
       lifetime: ['ok', 'Lifetime member', 'You\'re a lifetime member. There are no dues to pay, ever.'],
-      candidate: ['wait', 'Welcome call coming', 'Your dues are paid. A member of the Steering Committee will call you soon, and your 12 months start that day.'],
       none: ['due', 'Not a member yet', 'Your dues aren\'t paid yet. You can pay on the Join tab.']
     }[k];
     $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${badgeText}</span>`);
-    // A candidate's year starts at the welcome call, and a lifetime member never renews: say so, not "None".
-    $('[data-status-date]').textContent = { lifetime: 'Never needed', candidate: 'Set at your welcome call' }[k]
+    // A lifetime member never renews: say so, not "None".
+    $('[data-status-date]').textContent = { lifetime: 'Never needed' }[k]
       || (membership.end ? fmtLong(membership.end) : 'Not a member yet');
-    $('[data-status-when]').textContent = k === 'candidate' ? 'Your 12 months start that day' : '';
+    $('[data-status-when]').textContent = '';
     $('[data-status-note]').hidden = true;
     $('#renew-pay').hidden = true;
     $('#renew-done').hidden = false;
@@ -2504,7 +2501,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       $('#met-again').hidden = false;
       $('#met-again').lastChild.textContent = 'Scan another card';
       metMsg(r.self ? "That's your own card. Scan another member's card."
-        : r.new ? "A new member! Their name shows here after their welcome call. Say hello."
+        : r.new ? "A new member! Their name shows here once the club has welcomed them. Say hello."
         : "This card doesn't show anyone. It may not be a current member's card.");
     } catch (e) {
       metNoCamera(e.message);
@@ -2645,9 +2642,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-goto-address]').hidden = why === 'unchecked';
     $('[data-goto-address]').textContent = why === 'no-address' ? 'Add my address' : 'Check my address';
   };
-  // A candidate (paid, waiting for the welcome call) sees unnamed counts by interest, never names.
+  // A new member the club hasn't welcomed yet sees unnamed counts by interest, never names (D19).
   const renderMembersTab = async () => {
-    const candidate = membership.kind === 'candidate';
+    const candidate = membership.welcomed === false && ['current', 'soon', 'grace'].includes(membership.kind);
     $('#mf-candidate').hidden = !candidate;
     $('#mf-finder').hidden = candidate;
     $('#mf-lapsed').hidden = true;
@@ -2747,7 +2744,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     else delete cf.dataset.face;
     if (p.portrait) {
       const st = p.membership.status;
-      const who = st === 'candidate' ? 'Other members will see it beside your name after your welcome call.'
+      const who = p.membership.welcomed === false ? 'Other members will see it beside your name once the club has welcomed you.'
         : ['current', 'soon', 'grace', 'lifetime'].includes(st) ? 'Other members see it beside your name, and so does the greeter at the door.'
         : 'Other members will see it beside your name again once you renew.';
       card.innerHTML = `<div class="section-title"><h3>Your picture</h3></div>
@@ -2856,7 +2853,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   let walletPick = 'google';
   const passStatus = () => {
     if (membership.kind === 'lifetime') return 'Lifetime member';
-    if (membership.kind === 'candidate') return 'New member';
     const s = statusOf(), end = fmtShort(membership.end);
     if (membership.renewed || s === 'current') return `Current through ${end}`;
     if (s === 'soon') return `Renewal due ${end}`;
@@ -2926,6 +2922,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (!p) { CARD_CODE = ''; return; }
     const m = p.membership;
     membership.kind = m.status;
+    membership.welcomed = m.welcomed;
     membership.end = m.term_end ? isoDate(m.term_end) : null;
     membership.calendar = !!m.calendar_term;
     membership.leader = m.household_leader || null;  // a household member: their membership comes with this person's
@@ -2942,11 +2939,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#av-busy').value = sh.busy || '';
     showNames();
     $$('[data-me-since]').forEach(el => el.textContent = m.member_since || TODAY.getFullYear());
-    const joinedOnly = m.status === 'candidate';  // not a full member until the welcome call
-    $$('[data-me-sinceline]').forEach(el => el.textContent = `${joinedOnly ? 'Joined' : 'A member since'} ${m.member_since || TODAY.getFullYear()}`);
-    $('[data-since-label]').textContent = joinedOnly ? 'Joined' : 'Member since';
-    // Names, and the card scanner that shows them, are for approved members only (CLAUDE.md privacy rules).
-    const approved = ['current', 'soon', 'grace', 'lifetime'].includes(m.status);
+    $$('[data-me-sinceline]').forEach(el => el.textContent = `A member since ${m.member_since || TODAY.getFullYear()}`);
+    $('[data-since-label]').textContent = 'Member since';
+    // Names, and the card scanner that shows them, are for welcomed members only (CLAUDE.md privacy rules, D19).
+    const approved = ['current', 'soon', 'grace', 'lifetime'].includes(m.status) && m.welcomed !== false;
     $('#met-card').hidden = !approved;
     if (approved) { paintMetIntro(); loadMet(); } else { MET.list = []; renderMetList(); }
     $('[data-share-who]').textContent = m.status === 'lapsed'
@@ -3114,9 +3110,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('[data-join-first]').textContent = ME.first;
     $('[data-join-email]').textContent = ME.email;
     $('[data-join-today]').textContent = `Today, ${fmtShort(TODAY)}`;
-    const a6 = ME.membership.status === 'candidate';
-    $$('[data-a6-step]').forEach(el => el.hidden = !a6);
-    $$('[data-no-a6-step]').forEach(el => el.hidden = a6);
+    $$('[data-welcome-step]').forEach(el => el.hidden = ME.membership.welcomed !== false);
     if (membership.end) $('[data-join-end]').textContent = fmtLong(membership.end);
     pillSel.join = new Set(ME.interests);
     $('#join-passkey').hidden = !canBio || hasPasskeyHere();
@@ -3557,7 +3551,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const boot = async () => {
     try { await refreshMe(); }
     catch (e) { toast(e.message); }
-    $('[data-a6-dues]').hidden = !SITE.a6;
     if (NEXT === '/sc/' && !location.hash) { auth.after = 'sc'; location.hash = auth.signedIn ? '' : 'signin'; if (auth.signedIn) { location.href = '/sc/'; return; } }
     route();
   };

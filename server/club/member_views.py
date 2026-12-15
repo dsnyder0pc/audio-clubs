@@ -184,8 +184,6 @@ def renew(request):
         return err(f"Your membership comes with {lead.name}'s. {lead.first} renews for your household.", why="household")
     if p.lifetime:
         return err("Lifetime members pay no dues.")
-    if p.awaiting_welcome:
-        return err("Your dues are already paid. Your year starts after your welcome call.")
     if Checkout.waiting().filter(person=p).exists():
         return err(PENDING_AGAIN, 409)
     opens = p.term_end - timedelta(days=settings.RENEW_WINDOW_DAYS) if p.term_end else None
@@ -252,9 +250,10 @@ def _receipt(c, p):
         if c.purpose == "join":
             # The welcome email doubles as a way in from any phone: 7 days, like an officer link.
             token, code = issue(p, p.email, "self", "profile", life=timedelta(days=settings.OFFICER_LINK_DAYS))
-            next_step = ("Within a week, a member of the Steering Committee will call you or meet you for coffee. "
-                         "Your 12 months start that day." if p.awaiting_welcome else
-                         f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
+            next_step = (f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}. "
+                         + ("Within a week, a member of the Steering Committee will call to welcome you, or say hello at "
+                            "your first meeting. After that, you'll see other members' names in the club app."
+                            if p.awaiting_welcome else ""))
             mail.send(p.email, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
                       .p(_thanks(c, "joining")).p(next_step)
                       .p("To open the club app on another phone or computer, tap the button. Or, on the app's "
@@ -483,7 +482,7 @@ def email_cancel(request):
     return ok({"person": person_json(request.person)})
 
 
-APPROVED = ("current", "soon", "grace", "lifetime")
+APPROVED = rules.MEMBER  # in good standing; names also need a welcome (rules.named, D19)
 
 
 def _city(p):
@@ -502,7 +501,7 @@ def nearby(request):
     examples, led by members who share their interests. The pick is the same all day, so the
     page doesn't change on every visit."""
     me = current_person(request)
-    members = [p for p in Person.objects.all() if rules.status(p) in APPROVED]
+    members = [p for p in Person.objects.all() if rules.named(p)]
     per_city = {}
     for p in members:
         per_city[_city(p)] = per_city.get(_city(p), 0) + 1
@@ -537,7 +536,7 @@ def nearby(request):
         if len(examples) == (8 if me else 5):
             break
     out = {"examples": examples, "total": len(members), "region": settings.CLUB_REGION}
-    if me and rules.status(me) == "candidate":
+    if me and rules.status(me) in APPROVED and not rules.welcomed(me):
         out["drive"] = _drive_counts(me, members)
     return ok(out)
 
@@ -566,7 +565,7 @@ def _no_drive_reason(me):
 
 
 def _drive_counts(me, members):
-    """For a candidate: how many approved members within the drive limit share each interest.
+    """For a new member not yet welcomed: how many welcomed members within the drive limit share each interest.
     Counts only; 1 or 2 shows as "few", the total too, so the total can't single out
     the member behind an interest's count."""
     near, approx = _drive_times(me, members, settings.NEARBY_MINUTES)
@@ -614,20 +613,23 @@ def _member_card(p, mins):
     return m
 
 
+WELCOME_FIRST = ("You'll see members' names once a Steering Committee member has welcomed you, "
+                 "by a call or at your first meeting.")
+
+
 @require_GET
 @signed_in
 def finder(request):
-    """Every approved member, by name, for approved members only (A6, DESIGN.md D13): name, picked
+    """Every welcomed member, by name, for welcomed members only (DESIGN.md D13, D19): name, picked
     interests, a drive time rounded up to 5 minutes (None if unknown), and only what each member
     chose to share. Nearest first; the page filters by distance (John, 2026-12-12).
     Never a city or an address. Every look is recorded in the audit log."""
     me = request.person
-    st = rules.status(me)
-    if st == "candidate":
-        return err("You'll see members' names after your welcome call.", 403, why="candidate")
-    if st not in APPROVED:
+    if rules.status(me) not in APPROVED:
         return err("Your membership has lapsed. Renew to see members near you again.", 403, why="lapsed")
-    members = [p for p in Person.objects.all() if rules.status(p) in APPROVED]
+    if not rules.welcomed(me):
+        return err(WELCOME_FIRST, 403, why="welcome")
+    members = [p for p in Person.objects.all() if rules.named(p)]
     near, approx = _drive_times(me, members)
     if near is None:
         return ok({"missing": _no_drive_reason(me), "members": []})
@@ -666,8 +668,8 @@ def interest_counts(request):
 
 # ---------- Scanning another member's card (DESIGN.md D28) ----------
 # An approved member scans a fellow member's club card at a gathering and sees what the Members tab
-# would show them, then keeps a note that only they can see. Nobody new is named before their
-# welcome call, and a card that isn't current shows nothing at all.
+# would show them, then keeps a note that only they can see. Nobody new is named before the club
+# has welcomed them, and a card that isn't current shows nothing at all.
 
 CARD_RE = re.compile(r"([A-Z2-9]{4}-[A-Z2-9]{4})\s*$", re.I)
 SCAN_MISSES_PER_HOUR = 12  # card codes are guessable only by brute force; this keeps it that way
@@ -676,11 +678,11 @@ NOTE_MAX = 2000
 
 def _scanner(request):
     """The signed-in member if they may scan cards, else an error response."""
-    st = rules.status(request.person)
-    if st == "candidate":
-        return None, err("You'll be able to scan members' cards after your welcome call.", 403, why="candidate")
-    if st not in APPROVED:
+    if rules.status(request.person) not in APPROVED:
         return None, err("Your membership has lapsed. Renew to scan members' cards again.", 403, why="lapsed")
+    if not rules.welcomed(request.person):
+        return None, err("You'll be able to scan members' cards once a Steering Committee member has welcomed you, "
+                         "by a call or at your first meeting.", 403, why="welcome")
     return request.person, None
 
 
@@ -709,8 +711,8 @@ def met_scan(request):
     if p and p.pk == me.pk:
         return ok({"self": True})
     st = rules.status(p) if p else None
-    if st == "candidate":
-        return ok({"new": True})  # no name before the welcome call (D13)
+    if st in APPROVED and not rules.welcomed(p):
+        return ok({"new": True})  # no name before the club has welcomed them (D13, D19)
     if st not in APPROVED:
         # Unknown, off the roster or lapsed all read the same, so a scan never tells anyone who lapsed.
         audit(request, "members", "met-scan-unknown", detail=str(code)[-20:] if isinstance(code, str) else "")
@@ -731,7 +733,7 @@ def met_list(request):
     if no:
         return no
     rows = [m for m in Met.objects.filter(owner=me).select_related("person").order_by("-last_at")
-            if not m.person.removed_on and rules.status(m.person) in APPROVED]
+            if not m.person.removed_on and rules.named(m.person)]
     near, _ = _drive_times(me, [m.person for m in rows])
     mins = {p.pk: t for p, t in (near or [])}
     if rows:
@@ -773,7 +775,7 @@ def met_forget(request, pk):
 # lives at an address. A household member's membership follows the leader's.
 
 HOUSEHOLD_MAX = 6
-CAN_LEAD = ("current", "soon", "grace", "lifetime", "candidate")
+CAN_LEAD = ("current", "soon", "grace", "lifetime")
 
 
 def household_json(p):

@@ -12,7 +12,7 @@ The proof of concept runs on the owner's personal server, with real members load
 - **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists eight testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
 - **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
-- **The A6 welcome-call switch is on**, with a note that it shows how things work "if members pass" A6. See D19 for the change the owner now favours.
+- **The A6 welcome-call switch is on** there until D19 is deployed. D19 (built 2026-12-15, not yet deployed) removes the switch: term from payment, names after a welcome call or first check-in. Deploying runs migration 0020, which gives anyone still waiting the year their payment bought.
 - **The public site's mock-up** leads with the Budget Hi-Fi Showcase on Jan 27, 2027, copied from azavclub.com on 2026-12-15 (its "today" is Dec 15).
 
 Rules for working on the test site: read only counts and statuses, never members' details. Never run `seed_demo` there. Never change the older `azavclub` database on that server.
@@ -35,7 +35,7 @@ Everything between today and members using production on the club's droplet: the
 
 - [ ] The dues amount (`DUES`).
 - [ ] Whether the app becomes the only way to renew from Jan 1.
-- [ ] A6 (welcome call first) or D19 (members from payment) at launch. This changes what new members see on day one.
+- [ ] Deploy D19 to the test site (built 2026-12-15; `tools/qa_welcome.py` covers it) and try it: join, a welcome call, a door check-in and its undo.
 - [ ] Whether a grace-period member gets in at the door more than once.
 - [ ] Whether officers may erase a real member's details on request (D26).
 
@@ -74,7 +74,7 @@ Everything between today and members using production on the club's droplet: the
 2. **Install the renewal reminder timer** when the owner says.
 3. **Auto-renew** (D11): no longer due Dec 31 (owner, 2026-12-15). There's a year to build, test and deploy it; nothing built so far stands in the way (checked, D11). A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial, then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones.
 4. **The SC member record lists the renewal reminders sent** (stage and date, from `RenewalReminder`), so whoever follows up knows before calling.
-5. **D19, names after a welcome or first check-in**, once the owner has agreed it with John and the SC.
+5. **D19, names after a welcome or first check-in**, built 2026-12-15; deploy and try on the test site.
 6. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
 7. **Member portraits** (DESIGN.md D27): on the test site since 2026-12-15 (Pillow, migration `0017`, the pages, and a 16 MB upload rule for `/api/sc/person/<id>/portrait` added by hand to the test site's Nginx, old config kept as `/etc/nginx/azavclub.bak-20261215`). Next the owner, as Secretary, adds the three approved portraits from each member's record in the SC app. Selfies go to whoever holds the role in `PORTRAIT_ROLE` (Secretary for now), read from the database. Members without a portrait keep the initials circle they had before.
 8. **Before launch:** a fresh Yahoo and Cox delivery check from production (see "Watching").
@@ -83,7 +83,7 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 
 ## Open questions
 
-- **For the SC:** the dues amount ($35 today; $40 or $45 discussed); whether the app becomes the only renewal path from Jan 1; splitting the bylaw ballot; D19 instead of A6. Also John's mission comment (serve members, keeping social club status) and whether a grace-period member gets in at the door more than once. And whether to open the newsletter to non-members.
+- **For the SC:** the dues amount ($35 today; $40 or $45 discussed); whether the app becomes the only renewal path from Jan 1; splitting the bylaw ballot; Also John's mission comment (serve members, keeping social club status) and whether a grace-period member gets in at the door more than once. And whether to open the newsletter to non-members.
 - **Raised by testers:** Zeffy instead of PayPal for the next year (no fees). Not built; it's an SC question.
 - **Undecided in D11:** a last reminder at 60 days; whether reminder emails carry their own sign-in code; what auto-renew members get instead of reminders.
 - **Taking people off the roster** (DESIGN.md D26): built, for the owner to try. Open: whether officers may also erase the details of a real member who asks to be forgotten (today only a test or duplicate record is erased), and whether the reasons' wording suits the SC.

@@ -9,7 +9,7 @@ time, as often as you like.
   so the next year's reminders start fresh, and nobody who has paid gets one.
 - If a run is missed, only the latest reminder that's due goes out, and its words count the
   real days left. Two reminders are never sent less than SPACING days apart.
-- Lifetime members, candidates awaiting a welcome call, lapsed members past the grace period
+- Lifetime members, lapsed members past the grace period
   and anyone whose bank payment PayPal is still holding get none.
 - Until auto-renew is built (D11), members with the auto-renew switch on get them too: nothing
   charges them yet.
@@ -111,7 +111,7 @@ def send_due(today=None, only=None):
     skip = waiting_ids()
     streak = 0
     # Household members never get reminders: their leader renews (DESIGN.md D25).
-    people = Person.objects.filter(lifetime=False, awaiting_welcome=False, term_end__isnull=False, household_of__isnull=True,
+    people = Person.objects.filter(lifetime=False, term_end__isnull=False, household_of__isnull=True,
                                    removed_on__isnull=True)
     if only:
         people = people.filter(email=only.strip().lower())

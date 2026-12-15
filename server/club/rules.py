@@ -1,8 +1,8 @@
 """Membership rules in one place, so the Members and SC apps always agree.
 
 The proof of concept follows the proposed (post-ballot) rules the screens were
-designed around: anniversary terms, a 60-day grace period and, when the A6
-switch is on, a candidate stage that ends with a welcome call.
+designed around: anniversary terms and a 60-day grace period. A new member is a full member
+from the day they pay; other members' names unlock once the club has welcomed them (DESIGN.md D19).
 """
 from datetime import date, timedelta
 from decimal import Decimal
@@ -10,7 +10,6 @@ from decimal import Decimal
 from django.conf import settings
 from django.utils import timezone
 
-from .models import Setting
 
 
 def today():
@@ -19,10 +18,6 @@ def today():
 
 def dues():
     return Decimal(settings.DUES)
-
-
-def a6_on():
-    return bool(Setting.get("a6", True))
 
 
 def add_year(d):
@@ -38,7 +33,7 @@ def leader(p):
 
 
 def status(p, on=None):
-    """current, soon, grace, lapsed, lifetime, candidate, none (never paid) or removed (off the
+    """current, soon, grace, lapsed, lifetime, none (never paid) or removed (off the
     roster, DESIGN.md D26). A household member has their leader's status, except that a lifetime
     leader's family are current members (lifetime is granted to one person)."""
     on = on or today()
@@ -50,8 +45,6 @@ def status(p, on=None):
         return "current" if s == "lifetime" else s
     if p.lifetime:
         return "lifetime"
-    if p.awaiting_welcome:
-        return "candidate"
     if not p.term_end:
         return "none"
     days = (p.term_end - on).days
@@ -86,7 +79,7 @@ def renewal_term(p, on=None):
 
 def votes(p, on=None):
     """Worked out, never stored (D25): a dues-paying or lifetime member in good standing, and not
-    a household member. Candidates vote once approved."""
+    a household member. A new member votes from the day they pay, welcomed or not (D19)."""
     return not leader(p) and status(p, on) in ("current", "soon", "grace", "lifetime")
 
 
@@ -107,7 +100,8 @@ def summary(p, on=None):
     s = status(p, on)
     out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end else None,
            "member_since": p.member_since, "lifetime": p.lifetime, "calendar_term": calendar_term(p)}
-    if s == "candidate":
+    out["welcomed"] = welcomed(p)
+    if not out["welcomed"]:
         out["paid_on"] = timezone.localtime(p.paid_on).date().isoformat() if p.paid_on else None
     if s in ("current", "soon", "grace", "lapsed", "none"):
         start, end = renewal_term(p, on)
@@ -119,29 +113,46 @@ def summary(p, on=None):
 
 
 def apply_join_payment(p, when):
-    """A new member has paid. With A6 on they wait for a welcome call and their
-    12 months start on approval; otherwise they're members from payment."""
+    """A new member has paid: a full member from today, for 12 months (proposed A4). They see other
+    members' names once the club has welcomed them (D19)."""
     p.paid_on = when
     p.member_since = p.member_since or timezone.localtime(when).year
     d = timezone.localtime(when).date()
-    if a6_on():
+    p.term_start, p.term_end = d, add_year(d)
+    if not p.approved_on:
         p.awaiting_welcome = True
-    else:
-        p.term_start, p.term_end = d, add_year(d)
 
 
 def apply_renewal(p, when):
     start, end = renewal_term(p, timezone.localtime(when).date())
-    if p.awaiting_welcome:  # paying again before approval changes nothing
-        return
     p.term_start, p.term_end = start, end
 
 
-def approve(p, on=None):
-    on = on or today()
+def welcomed(p):
+    """Whether the club has welcomed this member: a welcome call logged as "Talked with them", or a
+    greeter checking them in at a meeting (D19). A household goes with its leader."""
+    lead = leader(p)
+    return not (lead or p).awaiting_welcome
+
+
+MEMBER = ("current", "soon", "grace", "lifetime")
+
+
+def named(p, on=None):
+    """Whether this person may see other members' names, and be seen by name: a member in good
+    standing whom the club has welcomed (D13, D19)."""
+    return status(p, on) in MEMBER and welcomed(p)
+
+
+def welcome(p, on=None):
+    """Mark the member (their household's leader, for a household member) as welcomed. Their term
+    dates don't change: those start at payment. Returns the record changed, to save, or None."""
+    p = leader(p) or p
+    if not p.awaiting_welcome:
+        return None
     p.awaiting_welcome = False
-    p.approved_on = on
-    p.term_start, p.term_end = on, add_year(on)
+    p.approved_on = on or today()
+    return p
 
 
 def door_verdict(p, on=None):
@@ -151,9 +162,9 @@ def door_verdict(p, on=None):
     if s == "removed":  # never found at the door, but say no if they ever are
         return {"tone": "stop", "enter": False, "renew": None}
     if leader(p):
-        return {"tone": "ok" if s in ("current", "soon", "candidate") else "wait" if s == "grace" else "stop",
-                "enter": s in ("current", "soon", "candidate", "grace"), "renew": None}
-    if s in ("current", "lifetime", "candidate", "soon"):
+        return {"tone": "ok" if s in ("current", "soon") else "wait" if s == "grace" else "stop",
+                "enter": s in ("current", "soon", "grace"), "renew": None}
+    if s in ("current", "lifetime", "soon"):
         return {"tone": "ok", "enter": True, "renew": "secondary" if s == "soon" else None}
     if s == "grace":
         return {"tone": "wait", "enter": True, "renew": "primary"}

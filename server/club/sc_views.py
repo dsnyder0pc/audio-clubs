@@ -41,7 +41,7 @@ def sc_me(request):
     p = request.person
     roles = p.roles_now()
     return ok({"name": p.name, "first": p.first, "roles": roles,
-               "can": {area: can(p, area) for area in CAN}, "a6": rules.a6_on(),
+               "can": {area: can(p, area) for area in CAN},
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
                "renew_window": settings.RENEW_WINDOW_DAYS,
                "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
@@ -76,13 +76,21 @@ def _checkin_json(p, request):
         # They've paid; the bank just hasn't cleared. In, with nothing to collect (qa-test 2026-12-09).
         v = {"tone": "ok", "enter": True, "renew": None, "pending": True}
     existing = CheckIn.objects.filter(day=today, person=p).first()
+    welcomed_now = False
     if v["enter"] and not existing:
         c = CheckIn.objects.create(person=p, kind="member", by=request.person)
         at, already, cid = c.at, False, c.pk
+        # A greeter has met them, so the club has welcomed them (D19). Only someone else's check-in counts.
+        if request.person.pk != p.pk:
+            w = rules.welcome(p, today)
+            if w:
+                w.save(update_fields=["awaiting_welcome", "approved_on"])
+                audit(request, "sc", "welcomed-at-door", w, detail=f"check-in {c.pk}")
+                welcomed_now = True
     else:
         at, already, cid = (existing.at if existing else None), bool(existing), (existing.pk if existing else None)
     return {"person": brief(p), "verdict": v, "checked_in_at": clock(at) if at else None, "already": already,
-            "checkin_id": cid}
+            "checkin_id": cid, "welcomed_now": welcomed_now}
 
 
 @require_POST
@@ -125,8 +133,22 @@ def checkin_undo(request, pk):
     if not c:
         return err("That check-in isn't on today's list.", 404)
     audit(request, "sc", "door-checkin-undo", c.person, detail="" if c.person else c.guest_name[:60])
-    c.delete()
+    with transaction.atomic():
+        _unwelcome(request, c)
+        c.delete()
     return ok({"undone": True})
+
+
+def _unwelcome(request, c):
+    """If this check-in was what welcomed them (D19), a mistaken one takes the welcome back too, so a
+    wrong click never shows members' names to someone nobody has met. A welcome call since then stands."""
+    given = AuditEntry.objects.filter(action="welcomed-at-door", detail=f"check-in {c.pk}").first()
+    w = given.subject if given else None
+    if not w or w.awaiting_welcome or WelcomeCall.objects.filter(person=w, outcome=TALKED, at__gte=given.at).exists():
+        return
+    w.awaiting_welcome, w.approved_on = True, None
+    w.save(update_fields=["awaiting_welcome", "approved_on"])
+    audit(request, "sc", "welcome-undone", w, detail="the check-in that welcomed them was undone")
 
 
 @require_GET
@@ -251,8 +273,6 @@ def payment(request):
                 return err(f"{p.name}'s membership comes with {lead.name}'s. Record the payment on {lead.first}'s record.")
             if p.lifetime:
                 return err(f"{p.name} is a lifetime member and pays no dues.")
-            if p.awaiting_welcome:
-                return err(f"{p.name} has already paid. Their year starts after the welcome call.")
             rules.apply_renewal(p, now)
             purpose = "renew"
         p.save()
@@ -344,8 +364,7 @@ def handoff_received(request, pk):
 def _welcome_email(p):
     try:
         token, code = issue(p, p.email, "self", "profile", life=timedelta(days=settings.OFFICER_LINK_DAYS))
-        nxt = ("Within a week, a member of the Steering Committee will call you. Your 12 months start that day."
-               if p.awaiting_welcome else f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
+        nxt = f"Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}."
         from .auth_views import link_url
         mail.send(p.email, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
                   .p(f"Thank you for joining {rules.day_part()}.").p(nxt)
@@ -407,11 +426,12 @@ def candidates(request):
                     "paid_how": last.get_method_display() if last else "",
                     "calls": [{"at": timezone.localtime(c.at).date().isoformat(), "outcome": c.outcome, "note": c.note,
                                "by": c.by.name if c.by else ""} for c in p.calls.order_by("at")]})
-    approved = Person.objects.filter(approved_on=today, removed_on__isnull=True)
-    return ok({"a6": rules.a6_on(), "candidates": out, "approved_today": [brief(p) for p in approved]})
+    welcomed = Person.objects.filter(approved_on=today, removed_on__isnull=True)
+    return ok({"candidates": out, "approved_today": [brief(p) for p in welcomed]})
 
 
 OWN_CALL = "Another welcome caller or officer has to make your own welcome call."
+TALKED = "Talked with them"
 
 
 @require_POST
@@ -423,10 +443,27 @@ def log_call(request):
         return err("Not found.", 404)
     if p.pk == request.person.pk:
         return err(OWN_CALL, 403)
-    WelcomeCall.objects.create(person=p, by=request.person, outcome=str(data.get("outcome", ""))[:40],
-                               note=str(data.get("note", ""))[:1000])
-    audit(request, "sc", "welcome-call", p)
-    return ok()
+    outcome = str(data.get("outcome", ""))[:40]
+    with transaction.atomic():
+        WelcomeCall.objects.create(person=p, by=request.person, outcome=outcome, note=str(data.get("note", ""))[:1000])
+        # Talking with them is the welcome (D19): from now on they see other members' names.
+        w = rules.welcome(p) if outcome == TALKED else None
+        if w:
+            w.save(update_fields=["awaiting_welcome", "approved_on"])
+    audit(request, "sc", "welcome-call", p, detail=outcome)
+    if w:
+        _welcomed_email(p)
+    return ok({"welcomed": bool(w)})
+
+
+def _welcomed_email(p):
+    try:
+        mail.send(p.inbox, "Welcome to the Arizona Audio/Video Club", mail.Letter(p.first)
+                  .p("Thank you for talking with us. You can now see other members' names in the club app, "
+                     "and they can see yours.")
+                  .button("Open the club app", settings.MEMBERS_URL))
+    except mail.MailError:
+        pass
 
 
 @require_POST
@@ -436,19 +473,12 @@ def approve(request):
     with transaction.atomic():
         p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), awaiting_welcome=True, removed_on__isnull=True).first()
         if not p:
-            return err("Not found, or already approved.", 404)
+            return err("Not found, or already welcomed.", 404)
         if p.pk == request.person.pk:  # your own status is always changed by someone else (DESIGN.md D7)
             return err(OWN_CALL, 403)
-        rules.approve(p)
-        p.save()
-    audit(request, "sc", "approve", p)
-    try:
-        mail.send(p.inbox, "You're a full member of the Arizona Audio/Video Club", mail.Letter(p.first)
-                  .p(f"Welcome in. Your membership runs through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}.")
-                  .p("You can now see other members' names in the club app.")
-                  .button("Open the club app", settings.MEMBERS_URL))
-    except mail.MailError:
-        pass
+        rules.welcome(p).save(update_fields=["awaiting_welcome", "approved_on"])
+    audit(request, "sc", "approve", p, detail="welcomed without a call")
+    _welcomed_email(p)
     return ok({"person": brief(p)})
 
 
@@ -610,8 +640,6 @@ def person_edit(request, pk):
                 return err("Please pick a date for Member through.")
             if not date(2000, 1, 1) <= changes["term_end"] <= rules.today().replace(year=rules.today().year + 5):
                 return err("Member through should be within the next five years.")
-    if p.awaiting_welcome and changes.get("term_end", p.term_end) != p.term_end:
-        return err("Their 12 months start at the welcome call. Approve them on the Welcome tab instead.")
     if "lifetime" in data:
         if not isinstance(data.get("lifetime"), bool):
             return err("Lifetime should be on or off.")
@@ -827,7 +855,9 @@ def _audit_text(e):
         "door-checkin-self": f"{who} checked in at the door",
         "door-checkin-undo": f"{who} undid the check-in of {whom or e.detail or 'a guest'} at the door",
         "welcome-call": f"{who} logged a welcome call with {whom}",
-        "approve": f"{who} approved {whom}'s membership",
+        "approve": f"{who} marked {whom} as welcomed without a call",
+        "welcomed-at-door": f"{who} welcomed {whom} by checking them in at the door",
+        "welcome-undone": f"{who} took back {whom}'s welcome with the check-in that gave it",
         "send-link": f"{who} emailed {whom} a sign-in link",
         "map-lookup": f"{who} looked up {whom}'s address on the map again",
         "map-point": f"{who} placed {whom}'s home on the map",
@@ -958,15 +988,6 @@ def outbox(request):
     return ok({"backend": settings.MAIL_BACKEND, "emails": [
         {"to": m.to, "subject": m.subject, "body": m.body, "status": m.status, "error": m.error,
          "at": timezone.localtime(m.created).strftime("%b %d, %I:%M %p")} for m in rows]})
-
-
-@require_POST
-@_poc
-@needs("poc")
-def set_a6(request):
-    on = bool(body(request).get("on"))
-    Setting.objects.update_or_create(key="a6", defaults={"value": on})
-    return ok({"a6": on})
 
 
 @require_POST

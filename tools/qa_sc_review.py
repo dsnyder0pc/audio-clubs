@@ -1,5 +1,5 @@
 """QA for the SC app fixes from the 2026-12-09 UX review: the door puts its real work first,
-welcome calls lead with the call (and approve within it), risky changes ask in the app's own
+welcome calls lead with the call (and a talk welcomes them, D19), risky changes ask in the app's own
 panel, a member's record leads with what their status calls for, and Payments shows only real
 totals. Run against the local server, freshly seeded, with these roles given:
 
@@ -9,7 +9,7 @@ totals. Run against the local server, freshly seeded, with these roles given:
   manage.py grant_role ray.lindqvist@example.com president
 
   python tools/qa_sc_review.py
-It changes the local data (approves the first new member waiting, ends Gary's role, records a payment), so
+It changes the local data (welcomes the first new member waiting, ends Gary's role, records a payment), so
 reseed before running it again.
 """
 import pathlib, re, subprocess, sys
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     go(pg, "settings")
     check("settings: no second Check myself in button", pg.locator("#view-settings [data-self-checkin]").count() == 0)
 
-    # 2 and 3. Welcome: Log a call leads; nothing preselected; approve within the call.
+    # 2 and 3. Welcome: Log a call leads; nothing preselected; talking with them welcomes them (D19).
     pg = session("linda.park@example.com"); go(pg, "welcome")
     first = pg.locator("#queue .btn-primary").first.inner_text()
     check("welcome: Log a call is the main button", first == "Log a call", first)
@@ -65,17 +65,14 @@ with sync_playwright() as p:
     check("call: nothing picked at first", pg.locator("#call-outcome [aria-checked='true']").count() == 0)
     check("call: Save waits for a pick", pg.is_disabled("#call-ok") and pg.is_visible("#call-pick"))
     pg.click("#call-outcome [data-outcome='Left a message']")
-    check("call: a message doesn't offer approval", pg.is_hidden("#call-approve-row") and pg.inner_text("#call-ok") == "Save")
+    check("call: a message isn't a welcome", pg.is_hidden("#call-welcome-what") and pg.inner_text("#call-ok") == "Save")
     pg.click("#call-outcome [data-outcome='Talked with them']")
-    check("call: a talk offers approval, on by default", pg.is_visible("#call-approve-row") and pg.inner_text("#call-ok") == "Save and approve")
-    check("call: the approval says when the year starts", "12 months start today" in pg.inner_text("#call-approve-row"))
-    pg.click("#call-approve")
-    check("call: turning approval off makes it a plain save", pg.inner_text("#call-ok") == "Save")
-    pg.click("#call-approve")
+    check("call: a talk says it welcomes them", pg.is_visible("#call-welcome-what") and pg.inner_text("#call-ok") == "Save and welcome them")
+    check("call: and what that means", "other members' names" in pg.inner_text("#call-welcome-what"))
     who = pg.inner_text("#call-title").replace("Call with ", "")
     before = pg.locator("#queue article").count()
     pg.click("#call-ok"); pg.wait_for_timeout(900)
-    check("call: Save and approve approves them", pg.locator("#queue article").count() == before - 1 and "is a member through" in pg.inner_text("#toast-msg"), f"{who}: {pg.inner_text('#toast-msg')}")
+    check("call: Save and welcome them welcomes them", pg.locator("#queue article").count() == before - 1 and "is welcomed" in pg.inner_text("#toast-msg"), f"{who}: {pg.inner_text('#toast-msg')}")
 
     # 4 and 5. Officer: End role asks in the app's panel; a due member's record leads with renewal.
     pg = session("ray.lindqvist@example.com"); go(pg, "settings")
@@ -94,7 +91,8 @@ with sync_playwright() as p:
     pg.locator("#member-list [data-id]").first.click(); pg.wait_for_timeout(600)
     main = pg.locator("#member-body .btn-primary").all_inner_texts()
     check("record: a due member's main button is the renewal link", main == ["Email a renewal link"], str(main))
-    check("record: Edit is not the main button", pg.locator("#member-body [data-m='edit'].btn-secondary").count() == 1)
+    check("record: Edit is not the main button", pg.locator("#member-body .btn-primary[data-m^='edit']").count() == 0
+          and pg.locator("#member-body [data-m^='edit']").count() >= 1)
     pg.locator("#member-body [data-m='end'], #member-body [data-m='give']").count()  # present for officers
 
     # 6. Payments: Record first, no rows of zeros, real totals after a payment.

@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from club import mail, rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, Checkout, Handoff, Met, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn
+from club.models import AuditEntry, CheckIn, Checkout, Handoff, Met, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn, WelcomeCall
 
 
 # A made-up address that's complete, for joining (the Join form needs one, owner 2026-12-13).
@@ -151,7 +151,12 @@ class MembershipTests(Base):
         r = self.post(f"/api/pay/pretend/{cid}")
         p = Person.objects.get(email="peggy@example.org")
         self.assertEqual(p.interests, ["Vinyl Collecting"])
-        self.assertEqual(rules.status(p), "candidate")  # A6 on by default
+        # A full member from the day they pay, not yet welcomed (D19).
+        self.assertEqual(rules.status(p), "current")
+        self.assertEqual(p.term_start, rules.today())
+        self.assertEqual(p.term_end, rules.add_year(rules.today()))
+        self.assertTrue(rules.votes(p))
+        self.assertFalse(rules.welcomed(p))
         self.assertTrue(self.client.get("/api/me").json()["signed_in"])
         self.assertEqual(Payment.objects.filter(person=p).count(), 1)
         self.assertEqual(self.post(f"/api/pay/pretend/{cid}").status_code, 200)
@@ -265,7 +270,11 @@ class DoorTests(Base):
         self.assertEqual(self.post("/api/sc/guest", {"name": "Floyd Toole", "kind": "speaker"}).json()["kind"], "speaker")
         self.assertIn("member", self.post("/api/sc/guest", {"name": "frank delgado"}).json())
         r = self.post("/api/sc/payment", {"join": {"name": "Ken Albright", "email": "ken@example.org"}, "method": "cash"})
-        self.assertEqual(r.json()["person"]["membership"]["status"], "candidate")
+        m = r.json()["person"]["membership"]
+        self.assertEqual(m["status"], "current")
+        # Joining at the door checks them in, so the greeter has welcomed them in person (D19).
+        self.assertTrue(r.json()["checkin"]["welcomed_now"])
+        self.assertTrue(rules.welcomed(Person.objects.get(email="ken@example.org")))
 
     def test_audit_chain(self):
         self.post("/api/sc/checkin", {"code": self.bob.card_token})
@@ -378,9 +387,9 @@ class NearbyTests(Base):
         cities = {e["city"] for e in self.client.get("/api/nearby").json()["examples"]}
         self.assertTrue(cities <= {"Peoria", "Sun City West", "Glendale"}, cities)
 
-    def test_candidates_and_members_see_more_led_by_their_interests(self):
+    def test_new_and_welcomed_members_see_more_led_by_their_interests(self):
         mike = Person.objects.get(email="mike.brandt@example.com")
-        self.assertEqual(rules.status(mike), "candidate")
+        self.assertFalse(rules.welcomed(mike))
         self.sign_in_as(mike)
         ex = self.client.get("/api/nearby").json()["examples"]
         self.assertGreater(len(ex), 5)
@@ -393,9 +402,9 @@ class NearbyTests(Base):
 
 
 class DriveTimeTests(Base):
-    """Drive times from a member's Arizona home (DESIGN.md D13). Names only for approved members."""
+    """Drive times from a member's Arizona home (DESIGN.md D13). Names only for welcomed members (D19)."""
 
-    def test_a_candidate_gets_counts_by_interest_never_names(self):
+    def test_a_member_not_yet_welcomed_gets_counts_by_interest_never_names(self):
         mike = Person.objects.get(email="mike.brandt@example.com")
         self.sign_in_as(mike)
         r = self.client.get("/api/nearby").json()
@@ -405,7 +414,9 @@ class DriveTimeTests(Base):
         self.assertEqual(set(d["counts"]), set(mike.interests))
         for v in d["counts"].values():
             self.assertTrue(v == "few" or v == 0 or v >= 3, v)
-        self.assertEqual(self.client.get("/api/finder").status_code, 403)
+        r = self.client.get("/api/finder")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()["why"], "welcome")
 
     def test_a_lapsed_member_is_told_to_renew_not_to_wait_for_a_call(self):
         """Frank (lapsed) was told "after your welcome call", and his screen said no one lived nearby (2026-12-09)."""
@@ -442,7 +453,7 @@ class DriveTimeTests(Base):
             self.assertNotIn(leak, text)
         names = [m["name"] for m in r["members"]]
         self.assertNotIn("Robert Hennessey", names, "not myself")
-        self.assertNotIn("Mike Brandt", names, "candidates aren't listed")
+        self.assertNotIn("Mike Brandt", names, "members not yet welcomed aren't listed")
         timed = [m["mins"] for m in r["members"] if m["mins"] is not None]
         for mins in timed:
             self.assertEqual(mins % 5, 0)
@@ -458,9 +469,8 @@ class DriveTimeTests(Base):
         """John (2026-12-12): members should find each other however far apart they live. The
         page filters by distance; the server lists every approved member, nearest first, and
         members with no map point last."""
-        from club.member_views import APPROVED
         others = [p for p in Person.objects.exclude(pk=self.bob.pk).filter(home_lat__isnull=False).order_by("pk")
-                  if rules.status(p) in APPROVED]
+                  if rules.named(p)]
         far, lost = others[0], others[1]
         Person.objects.filter(pk=far.pk).update(home_lat=35.2, home_lon=-111.65)  # Flagstaff, hours north
         Person.objects.filter(pk=lost.pk).update(home_lat=None, home_lon=None)
@@ -618,7 +628,7 @@ class HostileInputTests(Base):
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
-             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
+             "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
              "met/scan", "met/1/note", "met/1/forget", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
@@ -696,7 +706,7 @@ class HostileInputTests(Base):
     def test_stranger_cannot_reach_sc(self):
         self.post("/api/auth/signout")
         self.sign_in_as(self.bob)  # a member with no role
-        for ep in ["sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6"]:
+        for ep in ["sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link"]:
             self.assertEqual(self.post(f"/api/{ep}", {"person_id": self.bob.pk}).status_code, 403, ep)
         for ep in ["sc/people", "sc/person/1", "sc/payments", "sc/candidates", "sc/audit", "sc/poc/outbox"]:
             self.assertEqual(self.client.get(f"/api/{ep}").status_code, 403, ep)
@@ -2264,6 +2274,125 @@ class OwnWelcomeCallTests(Base):
         self.assertEqual(self.post("/api/sc/approve", {"person_id": other.pk}).status_code, 200)
 
 
+class WelcomeTests(Base):
+    """D19: a new member is a full member from the day they pay, and sees other members' names once
+    the club has welcomed them: a welcome call logged as "Talked with them", or a greeter checking
+    them in. Only someone else's action counts, and a mistaken check-in takes its welcome back."""
+
+    def setUp(self):
+        super().setUp()
+        self.tom = Person.objects.get(email="tom.reyes@example.com")
+        self.caller = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.caller, role="welcome_caller")
+        self.assertFalse(rules.welcomed(self.tom))
+        self.end = self.tom.term_end
+
+    def finder_as(self, p):
+        self.client.cookies.clear()
+        self.sign_in_as(p)
+        return self.client.get("/api/finder")
+
+    def test_talking_with_them_welcomes_them_and_leaves_their_dates_alone(self):
+        self.assertEqual(self.finder_as(self.tom).json()["why"], "welcome")
+        self.client.cookies.clear()
+        self.sign_in_as(self.caller)
+        r = self.post("/api/sc/call", {"person_id": self.tom.pk, "outcome": "Left a message"})
+        self.assertFalse(r.json()["welcomed"], "a message isn't a welcome")
+        self.tom.refresh_from_db()
+        self.assertTrue(self.tom.awaiting_welcome)
+        r = self.post("/api/sc/call", {"person_id": self.tom.pk, "outcome": "Talked with them"})
+        self.assertTrue(r.json()["welcomed"])
+        m, _, _ = last_mail()
+        self.assertEqual(m.to, self.tom.email)
+        self.assertIn("other members' names", m.body)
+        self.tom.refresh_from_db()
+        self.assertFalse(self.tom.awaiting_welcome)
+        self.assertEqual(self.tom.approved_on, rules.today())
+        self.assertEqual(self.tom.term_end, self.end, "the year still runs from payment")
+        self.assertNotIn(self.tom.pk, [c["id"] for c in self.client.get("/api/sc/candidates").json()["candidates"]])
+        r = self.finder_as(self.tom)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["members"])
+        self.client.cookies.clear()
+        self.sign_in_as(self.bob)
+        self.assertIn("Tom Reyes", [m["name"] for m in self.client.get("/api/finder").json()["members"]])
+
+    def test_a_greeter_checking_them_in_welcomes_them(self):
+        self.sign_in_as(self.caller)
+        r = self.post("/api/sc/checkin", {"code": self.tom.card_token}).json()
+        self.assertTrue(r["verdict"]["enter"])
+        self.assertTrue(r["welcomed_now"])
+        self.assertTrue(r["person"]["membership"]["welcomed"])
+        self.assertFalse(self.post("/api/sc/checkin", {"code": self.tom.card_token}).json()["welcomed_now"])
+        self.assertTrue(AuditEntry.objects.filter(action="welcomed-at-door", subject=self.tom).exists())
+        self.assertEqual(self.finder_as(self.tom).status_code, 200)
+
+    def test_checking_yourself_in_is_not_a_welcome(self):
+        Role.objects.create(person=self.tom, role="greeter")
+        self.sign_in_as(self.tom)
+        r = self.post("/api/sc/checkin-me").json()
+        self.assertFalse(r["welcomed_now"])
+        self.tom.refresh_from_db()
+        self.assertTrue(self.tom.awaiting_welcome)
+
+    def test_undoing_the_check_in_takes_its_welcome_back(self):
+        self.sign_in_as(self.caller)
+        cid = self.post("/api/sc/checkin", {"person_id": self.tom.pk}).json()["checkin_id"]
+        self.assertEqual(self.post(f"/api/sc/checkin/{cid}/undo").status_code, 200)
+        self.tom.refresh_from_db()
+        self.assertTrue(self.tom.awaiting_welcome)
+        self.assertIsNone(self.tom.approved_on)
+        self.assertEqual(self.finder_as(self.tom).json()["why"], "welcome")
+
+    def test_a_welcome_call_since_the_check_in_stands_when_it_is_undone(self):
+        self.sign_in_as(self.caller)
+        cid = self.post("/api/sc/checkin", {"person_id": self.tom.pk}).json()["checkin_id"]
+        self.tom.refresh_from_db()
+        WelcomeCall.objects.create(person=self.tom, by=self.caller, outcome="Talked with them")
+        self.post(f"/api/sc/checkin/{cid}/undo")
+        self.tom.refresh_from_db()
+        self.assertFalse(self.tom.awaiting_welcome)
+
+    def test_undoing_a_welcomed_members_check_in_changes_nothing(self):
+        self.sign_in_as(self.caller)
+        cid = self.post("/api/sc/checkin", {"person_id": self.bob.pk}).json()["checkin_id"]
+        self.post(f"/api/sc/checkin/{cid}/undo")
+        self.bob.refresh_from_db()
+        self.assertFalse(self.bob.awaiting_welcome)
+
+    def test_before_their_welcome_they_vote_renew_and_get_the_newsletter(self):
+        from club import newsletter
+        self.assertEqual(rules.status(self.tom), "current")
+        self.assertTrue(rules.votes(self.tom))
+        self.assertIn(rules.status(self.tom), newsletter.RECIPIENTS)
+        s = rules.summary(self.tom)
+        self.assertFalse(s["welcomed"])
+        self.assertTrue(s["paid_on"])
+
+    def test_a_household_follows_its_leader(self):
+        lead = self.tom
+        fam = Person.objects.create(name="Rita Reyes", email="rita.reyes@example.com", household_of=lead)
+        self.assertFalse(rules.welcomed(fam))
+        self.assertFalse(rules.named(fam))
+        self.sign_in_as(self.caller)
+        r = self.post("/api/sc/checkin", {"person_id": fam.pk}).json()
+        self.assertTrue(r["welcomed_now"], "one membership: meeting either of them welcomes the household")
+        lead.refresh_from_db()
+        self.assertFalse(lead.awaiting_welcome)
+        self.assertTrue(rules.welcomed(fam))
+
+    def test_nobody_already_waiting_is_left_without_a_year(self):
+        """The migration gives anyone waiting under the old A6 rule the year their payment bought."""
+        import importlib
+        from django.apps import apps
+        mig = importlib.import_module("club.migrations.0020_welcome_d19")
+        Person.objects.filter(pk=self.tom.pk).update(term_start=None, term_end=None)
+        mig.forwards(apps, None)
+        self.tom.refresh_from_db()
+        paid = timezone.localtime(self.tom.paid_on).date()
+        self.assertEqual((self.tom.term_start, self.tom.term_end), (paid, rules.add_year(paid)))
+
+
 class DoorPaymentGuardTests(Base):
     """The door never takes a second payment by mistake (qa-test 2026-12-09)."""
 
@@ -2310,19 +2439,19 @@ class DoorPaymentGuardTests(Base):
         self.assertFalse(Person.objects.filter(email="nina.park@example.com").exists())
 
 
-class CandidateTermEditTests(Base):
-    def test_an_officer_cannot_set_member_through_before_the_welcome_call(self):
-        officer = Person.objects.get(email="sandra.liu@example.com")
+class NewMemberTermEditTests(Base):
+    def test_an_officer_can_correct_a_new_members_date_and_it_doesnt_welcome_them(self):
+        """Their year starts at payment (D19), so Member through is an ordinary field; editing it
+        is not a welcome."""
+        officer = Person.objects.get(email="hal.simmons@example.com")
         Role.objects.create(person=officer, role="secretary")
         tom = Person.objects.get(email="tom.reyes@example.com")
         self.sign_in_as(officer)
         r = self.post(f"/api/sc/person/{tom.pk}/edit", {"term_end": "2027-06-01"})
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("welcome call", r.json()["error"])
+        self.assertEqual(r.status_code, 200, r.content)
         tom.refresh_from_db()
-        self.assertIsNone(tom.term_end)
-        # The edit form sends an empty Member through for them; that's no change, and other fields still save.
-        self.assertEqual(self.post(f"/api/sc/person/{tom.pk}/edit", {"term_end": "", "phone": "(480) 555-0000"}).status_code, 200)
+        self.assertEqual(tom.term_end, date(2027, 6, 1))
+        self.assertTrue(tom.awaiting_welcome)
 
 
 class RenewalReminderTests(Base):
@@ -2392,21 +2521,25 @@ class RenewalReminderTests(Base):
         self.run_on(date(2028, 2, 14))  # 30 days before the new date
         self.assertEqual(len(self.mails()), 2)
 
-    def test_no_reminders_for_lifetime_candidates_lapsed_or_payments_on_their_way(self):
+    def test_no_reminders_for_lifetime_lapsed_or_payments_on_their_way(self):
         day = self.END - timedelta(days=7)
         self.bob.lifetime = True
         self.bob.save()
         self.run_on(day)
-        self.bob.lifetime, self.bob.awaiting_welcome = False, True
-        self.bob.save()
-        self.run_on(day)
-        self.bob.awaiting_welcome = False
+        self.bob.lifetime = False
         self.bob.save()
         Checkout.objects.create(purpose="renew", person=self.bob, amount=35, pending_since=timezone.now())
         self.run_on(day)
         Checkout.objects.all().delete()
         self.run_on(self.END + timedelta(days=61))  # lapsed
         self.assertEqual(self.mails(), [])
+
+    def test_a_new_member_not_yet_welcomed_still_gets_reminders(self):
+        """Their year runs from payment (D19), so it ends like anyone's."""
+        self.bob.awaiting_welcome = True
+        self.bob.save()
+        self.run_on(self.END - timedelta(days=7))
+        self.assertEqual(len(self.mails()), 1)
 
     def test_a_calendar_year_member_hears_that_the_day_they_pay_becomes_their_date(self):
         self.bob.term_end, self.bob.sheet_row = date(2026, 12, 31), {"name": self.bob.name}
@@ -2479,7 +2612,7 @@ class PortraitTests(Base):
         Role.objects.create(person=self.officer, role="secretary", start=date(2026, 1, 1))
         self.friend = Person.objects.get(email="linda.park@example.com")
         st = {p: rules.status(p) for p in Person.objects.all()}
-        self.candidate = next(p for p, s in st.items() if s == "candidate")
+        self.candidate = next(p for p in st if not rules.welcomed(p) and st[p] == "current")  # joined, not yet welcomed (D19)
         self.lapsed = next(p for p, s in st.items() if s == "lapsed")
         self.assertIn(st[self.bob], ("current", "soon", "grace", "lifetime"))
         self.assertIn(st[self.friend], ("current", "soon", "grace", "lifetime"))
@@ -2670,7 +2803,7 @@ class MetTests(Base):
         st = {p: rules.status(p) for p in Person.objects.all()}
         approved = ("current", "soon", "grace", "lifetime")
         self.friend = Person.objects.get(email="linda.park@example.com")
-        self.candidate = next(p for p, s in st.items() if s == "candidate")
+        self.candidate = next(p for p in st if not rules.welcomed(p) and st[p] == "current")  # joined, not yet welcomed (D19)
         self.lapsed = next(p for p, s in st.items() if s == "lapsed")
         self.assertIn(st[self.bob], approved)
         self.assertIn(st[self.friend], approved)

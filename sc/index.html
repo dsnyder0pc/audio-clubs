@@ -898,13 +898,11 @@ body.signed-out .tabbar { display: none; }
       <div class="stack-lg">
         <div class="stack">
           <h1 id="welcome-title">Welcome calls</h1>
-          <p style="color:var(--text-2)">New members who have paid and are waiting for a friendly call. Approving them starts their 12 months.</p>
+          <p style="color:var(--text-2)">New members waiting for a friendly call. They're full members from the day they paid. Once you've talked with them, or a greeter has checked them in at a meeting, they can see other members' names.</p>
         </div>
-        <div class="notice" id="a6-off" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>The welcome call step is off. It switches on only if members pass amendment A6 in the February ballot. Until then, people who join are members as soon as they pay.</span></div>
-        <div class="notice on" id="a6-on"><svg aria-hidden="true"><use href="#i-info"/></svg><span>This shows how it will work if members pass amendment A6 in the February ballot.</span></div>
         <div class="stack" id="queue"></div>
         <div class="card stack" id="approved-card" hidden>
-          <h3>Approved today</h3>
+          <h3>Welcomed today</h3>
           <ul class="rows" id="approved-list"></ul>
         </div>
         <p class="muted">Opening this list is recorded in the audit log, like every view of member information.</p>
@@ -1065,10 +1063,6 @@ body.signed-out .tabbar { display: none; }
         <div class="card stack tour-card" id="poc-card" hidden>
           <h3>Proof of concept</h3>
           <p style="color:var(--text-2)" id="poc-text">All the sample names are made up and their emails end in example.com. Changes here are saved in the test database.</p>
-          <div class="toggle-row" data-toggle-row>
-            <div class="txt"><b>Welcome call step</b><span>On after the ballot, if amendment A6 passes</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="true" id="a6-switch" aria-label="Welcome call step"><span class="state on">ON</span><span class="state off">OFF</span></button>
-          </div>
           <div class="toggle-row" data-toggle-row id="pretend-row" hidden>
             <div class="txt"><b>Pretend payments</b><span>If PayPal's test site or the Wi-Fi misbehaves during a demo. Joining and renewing then show a pretend PayPal screen. Turn it off to use the PayPal sandbox again.</span></div>
             <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
@@ -1191,30 +1185,27 @@ body.signed-out .tabbar { display: none; }
         <textarea class="input" id="call-note"></textarea>
         <span class="help">Seen by welcome callers and officers only.</span>
       </div>
-      <!-- After a good call, approving is part of the same step (owner's review, 2026-12-09). -->
-      <div class="toggle-row" data-toggle-row id="call-approve-row" hidden>
-        <div class="txt" id="call-approve-lbl"><b>Approve them now</b><span id="call-approve-what"></span></div>
-        <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="call-approve-lbl" id="call-approve"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
-      </div>
+      <!-- Talking with them is the welcome (D19): nothing more to decide. -->
+      <p class="notice on" id="call-welcome-what" hidden></p>
       <p class="help" id="call-pick" role="status">Pick how the call went.</p>
       <div class="btn-row">
         <button class="btn btn-primary" type="button" id="call-ok" disabled>Save</button>
         <button class="btn btn-secondary" type="button" data-close>Cancel</button>
       </div>
-      <!-- The exception path, kept out of the way: the welcome call is the point of A6 (ux-review 2026-12-09). -->
-      <p class="help">Already welcomed them in person? <button class="text-btn" type="button" id="call-skip">Approve without a call</button></p>
+      <!-- The exception path, kept out of the way: the call is the point (ux-review 2026-12-09). -->
+      <p class="help">Already welcomed them in person? <button class="text-btn" type="button" id="call-skip">Mark as welcomed without a call</button></p>
     </div>
   </div>
 </div>
 
-<!-- ============ APPROVE A NEW MEMBER ============ -->
+<!-- ============ MARK A NEW MEMBER AS WELCOMED ============ -->
 <div class="scrim" id="approve-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="approve-title">
     <div class="stack">
-      <h2 id="approve-title">Approve</h2>
+      <h2 id="approve-title">Mark as welcomed</h2>
       <p id="approve-text"></p>
       <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="approve-ok">Approve</button>
+        <button class="btn btn-primary" type="button" id="approve-ok">Mark as welcomed</button>
         <button class="btn btn-secondary" type="button" data-close>Cancel</button>
       </div>
     </div>
@@ -1485,7 +1476,7 @@ body.signed-out .tabbar { display: none; }
   const money = v => '$' + Number(v).toFixed(2);
   const BADGE = {
     current: ['ok', 'Current'], soon: ['wait', 'Renewal due'], grace: ['stop', 'Grace period'], lapsed: ['stop', 'Lapsed'],
-    lifetime: ['ok', 'Lifetime'], candidate: ['wait', 'New member'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
+    lifetime: ['ok', 'Lifetime'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
   };
   const badge = m => { const [c, t] = BADGE[m.status] || BADGE.none; return `<span class="badge ${c}"><span class="led"></span>${t}</span>`; };
   // "Member through ..." needs an end date. The family of a Lifetime member is current with none
@@ -1495,8 +1486,7 @@ body.signed-out .tabbar { display: none; }
   const statusLine = m => {
     switch (m.status) {
       case 'lifetime': return `Lifetime member since ${m.member_since}`;
-      case 'candidate': return `Paid ${fmtLong(m.paid_on)}. Welcome call to come.`;
-      case 'current': return throughText(m);
+      case 'current': return throughText(m) + (m.welcomed === false ? '. New, not welcomed yet' : '');
       case 'soon': return `Renewal due ${fmtLong(m.term_end)}`;
       case 'grace': return `Ended ${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`;
       case 'lapsed': return `Ended ${fmtLong(m.term_end)}`;
@@ -1624,7 +1614,6 @@ body.signed-out .tabbar { display: none; }
     switch (m.status) {
       case 'current': return ['Welcome in', `${throughText(m)}.`];
       case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
-      case 'candidate': return ['Welcome in', `New member. They paid on ${fmtLong(m.paid_on)}, and their welcome call is still to come.`];
       case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in the Members app.`];
       case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and ${dayPart()} is a good time to renew.`];
       case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay ${dayPart()}: ${money(DUES)} by cash or check.`];
@@ -1661,8 +1650,10 @@ body.signed-out .tabbar { display: none; }
       if (v.pending) top = '<span class="badge wait"><span class="led"></span>Payment on its way</span>';
       [verdict, line] = v.pending ? ['Welcome in', `Their payment by bank through PayPal is still clearing, so there's nothing to collect. It finishes by itself.`] : verdictText(p.membership, v);
       if (r.data.checked_in_at) note = r.data.already ? `Already checked in at ${r.data.checked_in_at}.` : `Checked in at ${r.data.checked_in_at}.`;
+      // Their first meeting since joining: the greeter's hello is their welcome (D19).
+      if (r.data.welcomed_now) line = `A new member the club hasn't welcomed yet. Please say hello and welcome them. From now on they can see other members' names.`;
       renewFirst = v.renew === 'primary';
-      const payable = !['lifetime', 'candidate'].includes(p.membership.status);
+      const payable = p.membership.status !== 'lifetime';
       if (v.renew && payable) acts += `<button class="btn ${renewFirst ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="renew">Renew now: ${money(DUES)}</button>`;
     } else if (r.kind === 'unknown') {
       tone = 'stop'; name = 'Card not recognized'; verdict = 'Find them by name';
@@ -2011,7 +2002,7 @@ body.signed-out .tabbar { display: none; }
     if (opts.join) {
       $('#pay-title').textContent = 'Join the club';
       $('#pj-name').value = opts.join.name || ''; $('#pj-email').value = opts.join.email || '';
-      $('#pay-what').textContent = ME.a6 ? `${money(DUES)} for a year. Their 12 months start when a welcome caller approves them.` : `${money(DUES)} for a year, starting today.`;
+      $('#pay-what').textContent = `${money(DUES)} for a year, starting today.`;
     } else {
       const m = opts.person.membership;
       $('#pay-title').textContent = 'Renew: ' + opts.person.name;
@@ -2049,14 +2040,14 @@ body.signed-out .tabbar { display: none; }
   });
 
   /* ---------- Members ---------- */
-  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['candidate', 'New'], ['none', 'Not paid'], ['removed', 'Off the roster']];
+  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['none', 'Not paid'], ['removed', 'Off the roster']];
   let filter = 'soon', memberSeq = 0;
   const renderMembers = async () => {
     const q = $('#member-search').value.trim(), mine = ++memberSeq;
     let r;
     try { r = await api(`sc/people?status=${filter}&q=${encodeURIComponent(q)}`); } catch (e) { return fail(e); }
     if (mine !== memberSeq) return;
-    const shownFilters = FILTERS.filter(([k]) => (k !== 'candidate' || ME.a6) && (k !== 'none' || r.counts.none) && (k !== 'removed' || r.counts.removed));
+    const shownFilters = FILTERS.filter(([k]) => (k !== 'none' || r.counts.none) && (k !== 'removed' || r.counts.removed));
     $('#status-pills').innerHTML = shownFilters.map(([k, t]) => `<button class="pill" type="button" data-filter="${k}" aria-pressed="${k === filter && !q}"><span class="tick"><svg aria-hidden="true"><use href="#i-check"/></svg></span>${t}<span class="pill-count num">${r.counts[k] || 0}</span></button>`).join('');
     $('#member-list').innerHTML = r.people.length ? r.people.map(p => rowBtn(p)).join('') : `<li class="row-static empty">${q ? 'No one by that name.' : 'No one right now.'}</li>`;
   };
@@ -2155,7 +2146,7 @@ body.signed-out .tabbar { display: none; }
     // The badge says the status; this row gives the date it turns on (ux-review 2026-12-09).
     const when = () => ({ current: () => m.term_end ? ['Member through', fmtLong(m.term_end)] : null, soon: () => ['Renewal date', fmtLong(m.term_end)],
       grace: () => ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: () => ['Ended', fmtLong(m.term_end)],
-      candidate: () => ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
+      none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
 
     const cards = {
       head: () => {
@@ -2246,7 +2237,7 @@ body.signed-out .tabbar { display: none; }
         <p>${(p.interests || []).length ? esc(p.interests.join(', ')) : '<span class="muted">None picked yet.</span>'}</p>`,
       mem: () => {
         const w = when();
-        const through = ed.awaiting_welcome ? 'Starts at the welcome call' : ed.term_end ? fmtLong(ed.term_end) : 'Not set';
+        const through = ed.term_end ? fmtLong(ed.term_end) : 'Not set';
         const life = `
           <div class="toggle-row">
             <div class="txt" id="e-life-lbl"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
@@ -2254,12 +2245,12 @@ body.signed-out .tabbar { display: none; }
           </div>`;
         return !editing.mem ? `
           <div class="card-head"><h3>Membership</h3>${editBtn('edit-mem')}</div>
-          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(p.household && p.household.leader ? `${m.term_end ? fmtLong(m.term_end) : 'Not set'}, with ${p.household.leader.name}'s` : through)], ['Votes', m.votes ? 'Yes' : 'No']])}
+          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(p.household && p.household.leader ? `${m.term_end ? fmtLong(m.term_end) : 'Not set'}, with ${p.household.leader.name}'s` : through)], ['Votes', m.votes ? 'Yes' : 'No'], ...(m.welcomed === false ? [['Welcomed', 'Not yet. They see no other members\' names until a welcome call or their first check-in.']] : [])])}
           ${life}${errBox}` : `
           <div class="card-head"><h3>Edit membership</h3></div>
           <div class="stack">
             ${pfield('sc-since', 'Member since (year)', ed.since, 'inputmode="numeric" maxlength="4"')}
-            ${ed.awaiting_welcome ? '<p class="muted">Their 12 months start at the welcome call, from the Welcome tab.</p>' : pfield('sc-through', 'Member through', ed.term_end, 'type="date"')}
+            ${pfield('sc-through', 'Member through', ed.term_end, 'type="date"')}
             ${errBox}
             ${doneCancel('done-mem', 'cancel-mem')}
           </div>${life}`;
@@ -2286,7 +2277,7 @@ body.signed-out .tabbar { display: none; }
         // is always offered too: someone due may only need to get into the app (owner, 2026-12-15).
         const daysLeft = m.term_end ? Math.round((isoDate(m.term_end) - isoDate(ME.today)) / 864e5) : null;
         const due = ['grace', 'lapsed'].includes(m.status) || (m.status === 'soon' && daysLeft !== null && daysLeft <= (ME.renew_window ?? 45));
-        const payable = !['lifetime', 'candidate', 'removed'].includes(m.status) && ME.can.door;
+        const payable = !['lifetime', 'removed'].includes(m.status) && ME.can.door;
         const links = ME.can.links && m.status !== 'removed';
         // The main button is what this member's status calls for: a renewal for someone due, in grace or lapsed.
         const main = !due ? '' : links ? 'link' : payable ? 'pay' : '';
@@ -2612,8 +2603,7 @@ body.signed-out .tabbar { display: none; }
     let r;
     try { r = await api('sc/candidates'); } catch (e) { return fail(e); }
     queue = r.candidates;
-    $('#a6-off').hidden = r.a6; $('#a6-on').hidden = !r.a6 || !ME.poc;  // "if members pass A6" is a test-site note
-    $('#queue').innerHTML = !r.a6 && !queue.length ? '' : queue.length ? queue.map(p => {
+    $('#queue').innerHTML = queue.length ? queue.map(p => {
       const contact = [p.phone && `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`, `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`].filter(Boolean).join('<br>');
       const w = p.waiting_days;
       return `<article class="card stack" aria-labelledby="q-${p.id}">
@@ -2622,10 +2612,10 @@ body.signed-out .tabbar { display: none; }
         <p>${contact}</p>
         ${(p.same_home || []).length ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Same home address as ${esc(listAnd(p.same_home))}. Ask whether they meant to join that household instead. If so, an officer can move them in from their record and refund their dues. They were never told this.</span></div>` : ''}
         ${p.calls.length ? `<ul class="calls">${p.calls.map(c => `<li class="num">${fmtShort(c.at)}: ${esc(c.outcome)}, ${esc(c.by)}${c.note ? `. ${esc(c.note)}` : ''}</li>`).join('')}</ul>` : ''}
-        ${p.self ? '<p class="muted">This is you. Another welcome caller or officer will call you and approve you.</p>'
+        ${p.self ? '<p class="muted">This is you. Another welcome caller or officer will call you.</p>'
           : `<button class="btn btn-primary" type="button" data-q="call" data-id="${p.id}">Log a call</button>`}
       </article>`;
-    }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call.</p></div>';
+    }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call. When someone joins in the Members app, they show here.</p></div>';
     $('#approved-card').hidden = !r.approved_today.length;
     $('#approved-list').innerHTML = r.approved_today.map(p => `<li class="row-static">${face(p)}<div class="who"><b>${esc(p.name)}</b><span>${esc(statusLine(p.membership))}</span></div></li>`).join('');
   };
@@ -2638,8 +2628,7 @@ body.signed-out .tabbar { display: none; }
       $('#call-title').textContent = 'Call with ' + p.name;
       radio($('#call-outcome'), null);  // nothing picked: a voicemail must never be saved as a talk
       $('#call-note').value = '';
-      $('#call-approve').setAttribute('aria-checked', 'true');
-      $('#call-approve-what').textContent = `${yearText()} ${p.first || p.name.split(' ')[0]} will get a welcome email.`;
+      $('#call-welcome-what').textContent = `Saving this welcomes ${p.first || p.name.split(' ')[0]}: from now on they can see other members' names, and they'll get an email saying so.`;
       callSheetState();
       openSheet('call-scrim');
     }
@@ -2648,35 +2637,25 @@ body.signed-out .tabbar { display: none; }
     const p = callFor;
     closeSheets();
     approveFor = p;
-    $('#approve-title').textContent = `Approve ${p.name} without a call?`;
-    $('#approve-text').textContent = `Use this only when someone has already welcomed them, such as at a meeting. ${yearText()} They'll get a welcome email.`;
+    $('#approve-title').textContent = `Mark ${p.name} as welcomed without a call?`;
+    $('#approve-text').textContent = `Use this only when a Steering Committee member has already welcomed them in person. From now on they can see other members' names, and they'll get an email saying so.`;
     openSheet('approve-scrim', '#approve-ok');
   });
-  const yearText = () => {
-    const start = new Date(), end = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate());
-    const f = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    return `Their 12 months start today: ${f(start)} to ${f(end)}.`;
-  };
   const callSheetState = () => {
     const o = picked($('#call-outcome')), talked = !!o && o.dataset.outcome === 'Talked with them';
-    const approving = talked && $('#call-approve').getAttribute('aria-checked') === 'true';
-    $('#call-approve-row').hidden = !talked;
+    $('#call-welcome-what').hidden = !talked;
     $('#call-pick').hidden = !!o;
     $('#call-ok').disabled = !o;
-    $('#call-ok').textContent = approving ? 'Save and approve' : 'Save';
+    $('#call-ok').textContent = talked ? 'Save and welcome them' : 'Save';
   };
   $('#call-outcome').addEventListener('change', callSheetState);
-  $('#call-approve').addEventListener('change', callSheetState);
   $('#call-ok').addEventListener('click', async () => {
     const o = picked($('#call-outcome'));
     if (!o) return;
-    const approving = o.dataset.outcome === 'Talked with them' && $('#call-approve').getAttribute('aria-checked') === 'true';
     try {
-      await api('sc/call', { person_id: callFor.id, outcome: o.dataset.outcome, note: $('#call-note').value.trim() });
-      if (!approving) { closeSheets(); toast('Call saved.'); render(); return; }
-      const r = await api('sc/approve', { person_id: callFor.id });
+      const r = await api('sc/call', { person_id: callFor.id, outcome: o.dataset.outcome, note: $('#call-note').value.trim() });
       closeSheets();
-      toast(`Call saved. ${r.person.name} is a member through ${fmtLong(r.person.membership.term_end)}, and a welcome email is on its way.`);
+      toast(r.welcomed ? `Call saved. ${callFor.name} is welcomed, and an email is on its way.` : 'Call saved.');
       render();
     } catch (e) { fail(e); render(); }
   });
@@ -2684,7 +2663,7 @@ body.signed-out .tabbar { display: none; }
     try {
       const r = await api('sc/approve', { person_id: approveFor.id });
       closeSheets();
-      toast(`${r.person.name} is a member through ${fmtLong(r.person.membership.term_end)}. A welcome email is on its way.`);
+      toast(`${r.person.name} is welcomed. An email is on its way.`);
       render();
     } catch (e) { fail(e); }
   });
@@ -2713,19 +2692,10 @@ body.signed-out .tabbar { display: none; }
   wireSearch($('#pay-search'), $('#pay-results'), p => {
     const s = p.membership.status;
     if (s === 'lifetime') { toast(`${p.name} is a lifetime member and pays no dues.`); return; }
-    if (s === 'candidate') { toast(`${p.name} already paid. Their year starts after the welcome call.`); return; }
     openPay({ person: p });
   }, 'No one by that name.');
 
   /* ---------- Proof-of-concept tools ---------- */
-  $('#a6-switch').addEventListener('change', async () => {
-    const on = $('#a6-switch').getAttribute('aria-checked') === 'true';
-    try {
-      await api('sc/poc/a6', { on });
-      ME.a6 = on;
-      toast(on ? 'Welcome call step on, as it would be after A6 passes.' : 'Welcome call step off, as under the current bylaws.');
-    } catch (e) { fail(e); }
-  });
   const renderPretend = () => {
     const on = !!ME && ME.roles.includes('admin') && ME.paypal === 'pretend';
     $('#pretend-on').hidden = !on;
@@ -2758,7 +2728,7 @@ body.signed-out .tabbar { display: none; }
     s.onload = ok; s.onerror = () => { qrLoading = null; no(new Error("The code drawing library didn't load.")); };
     document.head.appendChild(s);
   }));
-  const STATUS_WORD = { current: 'Current', soon: 'Renewal due', grace: 'Grace period', lapsed: 'Lapsed', lifetime: 'Lifetime', candidate: 'New member', none: 'Not paid' };
+  const STATUS_WORD = { current: 'Current', soon: 'Renewal due', grace: 'Grace period', lapsed: 'Lapsed', lifetime: 'Lifetime', none: 'Not paid' };
   // Draw a QR code as SVG from the library's module grid. qrcodejs 1.0.0 skips its own
   // canvas-to-image step on any browser whose user agent says "Android 10" or later
   // (its version check only reads one digit), so we only use it to compute the pattern.
@@ -3018,7 +2988,6 @@ body.signed-out .tabbar { display: none; }
     $('#poc-card').hidden = !(ME.poc && admin);
     if (ME.real_members) $('#poc-text').textContent = "These are the club's real members. The test site emails only its testers, and nothing here carries over to the live app. These tools are for demos.";
     $('#sim-card').hidden = !(ME.poc && admin);
-    $('#a6-switch').setAttribute('aria-checked', String(ME.a6));
     $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
     renderPretend();
     if (ME.poc && admin) loadSamples().catch(() => {});

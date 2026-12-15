@@ -46,9 +46,9 @@ class Person(models.Model):
     lifetime = models.BooleanField(default=False)
     term_start = models.DateField(null=True, blank=True)
     term_end = models.DateField(null=True, blank=True)
-    awaiting_welcome = models.BooleanField(default=False)  # paid, candidate stage (A6)
+    awaiting_welcome = models.BooleanField(default=False)  # joined in the app, not yet welcomed (D19): no names yet
     paid_on = models.DateTimeField(null=True, blank=True)  # first payment, exact time
-    approved_on = models.DateField(null=True, blank=True)
+    approved_on = models.DateField(null=True, blank=True)  # the day the club welcomed them (D19)
     auto_renew = models.BooleanField(default=False)
     # A household member (DESIGN.md D25): their membership comes with this leader's. Only the leader
     # adds them (or an officer). No dues of their own, no vote, no reminders. Null: their own membership.
@@ -266,7 +266,7 @@ class Met(models.Model):
 
 
 class Setting(models.Model):
-    """Rule switches that change when the ballot passes (A6 and so on)."""
+    """Small site switches kept in the database, such as pretend payments on the test site."""
     key = models.CharField(max_length=40, primary_key=True)
     value = models.JSONField()
 

@@ -22,7 +22,6 @@ MAX_MB = 15
 SIZES = {"s": 256, "l": 1024}
 ORIGINAL_MAX = 2048
 FORMATS = {"JPEG", "PNG", "WEBP"}
-APPROVED = ("current", "soon", "grace", "lifetime")
 TOKEN_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 
 # Refuse a "decompression bomb": a small file that opens into an enormous picture.
@@ -131,8 +130,8 @@ def may_see(viewer, target):
     - Their own, always.
     - Anyone with an SC role: the SC app shows names at the door, on the welcome list and in records.
     - A household: the leader and the people they added see each other's names on Profile.
-    - Approved members see other approved members, as in the finder (D13). Never candidates,
-      lapsed members or the public.
+    - Welcomed members see other welcomed members, as in the finder (D13, D19). Never members not
+      yet welcomed, lapsed members or the public.
     Someone off the roster is shown to no one."""
     if not viewer or not target or target.removed_on or not target.portrait:
         return False
@@ -144,7 +143,7 @@ def may_see(viewer, target):
     if target.household_of_id == viewer.pk or viewer.household_of_id == target.pk or (
             viewer.household_of_id and viewer.household_of_id == target.household_of_id):
         return True
-    return rules.status(viewer) in APPROVED and rules.status(target) in APPROVED
+    return rules.named(viewer) and rules.named(target)
 
 
 def keeper(person):

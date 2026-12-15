@@ -59,12 +59,12 @@ Each feature belongs to exactly one app, chosen by its subject (`DESIGN.md` D3).
 
 Follow them in every app. The rules live in `server/club/rules.py`.
 
-- **Anniversary terms:** a membership runs 12 months from the day it's paid (or approved, while A6 is on), with a 60-day grace period. Calendar-year terms and quarterly dues won't be built. Each payment's exact date is recorded.
+- **Anniversary terms:** a membership runs 12 months from the day it's paid, with a 60-day grace period. Calendar-year terms and quarterly dues won't be built. Each payment's exact date is recorded.
 - **Dues** come from config (`DUES`), never hard-coded. $35 today; the SC may change it.
 - **Guests:** someone who has never been a member gets one free visit, then joins. A lapsed member renews at the door. No guest fees. The app decides at the door, so the greeter never has to.
 - **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Only the leader adds them, from Profile; a joiner is never told who lives at an address (D25).
 - **Lifetime members** (granted by a 2/3 SC vote) pay no dues, never expire and get no renewal reminders.
-- **New members:** while A6 is on, a joiner waits for a welcome call before their year starts (D17). The owner now favours D19 instead: members from payment, with names unlocked by a welcome call or first check-in.
+- **New members** (D19): a joiner is a full member from the day they pay. Other members' names unlock once the club has welcomed them: a welcome call logged as "Talked with them", or a greeter checking them in. The welcome call is club practice, not a bylaw.
 - Every paid member gets the newsletter by email, with no opt-out. The club sends nothing by postal mail, and no screen may promise to.
 - PayPal, cash and check renewals all stay open.
 
@@ -72,8 +72,8 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 
 - **More at each step, never less** (D13). Each step toward membership shows more about fellow members, never less.
 - **Visitors (public Join page):** no names. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. A city is named only if 3 or more members live there.
-- **Candidates (paid, before the welcome call):** no names. Counts by interest and drive times from their address.
-- **Approved members:** name, portrait (D27: a face counts as a name), picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
+- **New members not yet welcomed (paid, before a welcome call or their first check-in):** no names. Counts by interest and drive times from their address.
+- **Welcomed members:** name, portrait (D27: a face counts as a name), picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
 - **Addresses** go to OpenStreetMap's lookup with no name attached. Map points never leave the server; only rounded drive times and counts do.
 - **Club card QR:** an opaque token only, never a name, number or address. Scanning another member's card shows no more than the Members tab would (D28), and a scanner's notes on another member are private to them.
 

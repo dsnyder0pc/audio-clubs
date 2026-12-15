@@ -112,8 +112,10 @@ class Command(BaseCommand):
             p, _ = Person.objects.get_or_create(email=email_for(name), defaults={"name": name})
             place(p, name, 20 + i)
             p.name, p.interests, p.phone, p.awaiting_welcome = name, interests, phone, True
-            p.term_start = p.term_end = None
             p.paid_on = timezone.now() + timedelta(days=paid_days)
+            p.approved_on = None
+            p.term_start = timezone.localtime(p.paid_on).date()  # a member from the day they paid (D19)
+            p.term_end = p.term_start.replace(year=p.term_start.year + 1)
             p.member_since = today.year
             p.save()
         mike = Person.objects.get(email=email_for("Mike Brandt"))

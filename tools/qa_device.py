@@ -38,7 +38,8 @@ with sync_playwright() as p:
     check("no reader: Profile says to use an emailed code here", "doesn't have a fingerprint reader" in sec and "this computer" in sec, sec[:200])
     pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
     check("computer: no wallet card", pg.locator("#wallet-card").count() == 0)
-    txt = pg.inner_text("#view-card")
+    # Scanning a card needs a camera, so on a computer My Card points to a phone or tablet on purpose (D28).
+    txt = pg.inner_text("#view-card").replace("open My Card on your phone or tablet", "open My Card")
     check("computer: My Card doesn't say phone or tap", not re.search(r"\bphone\b|\btap\b", txt, re.I), re.findall(r"[^.]*\b(?:phone|tap)\b[^.]*", txt, re.I))
     pg.goto(f"{B}/members/#renew"); pg.wait_for_timeout(600)
     rt = pg.inner_text("#view-renew")

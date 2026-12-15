@@ -21,8 +21,8 @@ from .models import Newsletter, NewsletterSend, Person, Role, Setting
 from .util import OFFICERS
 
 log = logging.getLogger(__name__)
-# Who gets it: paid up, including the 60-day grace period and new members awaiting their welcome call.
-RECIPIENTS = ("current", "soon", "grace", "lifetime", "candidate")
+# Who gets it: paid up, including the 60-day grace period and new members not yet welcomed.
+RECIPIENTS = ("current", "soon", "grace", "lifetime")
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]
 

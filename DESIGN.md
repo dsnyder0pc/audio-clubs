@@ -253,7 +253,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 ## D17. Welcome calls and approval (A6)
 
-- **Status:** decided (dsnyder, 2026-12-08 and 2026-12-09) and built; switched on by config once members pass amendment A6 in the February ballot. The owner now favours replacing A6 with the informal welcome of D19 (2026-12-12), pending John and the SC. On the test site it's on, with a note saying it shows how it will work "if members pass" A6 (the note is shown only on the test site).
+- **Status:** decided (dsnyder, 2026-12-08 and 2026-12-09) and built. **Superseded in part by D19 (2026-12-15):** A6 is no longer on the ballot, so approval will no longer set the start of a member's year. The Welcome tab, the call panel and the rule that no one logs their own call all stay. On the test site it's on, with a note saying it shows how it will work "if members pass" A6 (the note is shown only on the test site).
 - **Decision:** someone who joins in the app pays, then waits for a friendly call from a welcome caller or officer. Their 12 months start the day they're approved, not the day they paid.
   - The Welcome tab lists everyone waiting, oldest first, with their interests, phone, email and any earlier calls. Each card has one main button, **Log a call**.
   - The call panel asks how it went (talked, left a message, no answer; nothing picked at first, so a voicemail is never saved as a talk) with optional notes. After "Talked with them" the same panel offers **Approve them now**, on by default, and says when their year will run.
@@ -282,9 +282,9 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - "Member through" can't be set for someone waiting for their welcome call; the edit form says the call starts their year.
 - **Where it applies:** `members/index.html`, `sc/index.html`; checked by the `ux-review` and `qa-test` skills, `tools/qa_sc_review.py` and `tools/qa_profile_autosave.py`.
 
-## D19. Names unlock after a welcome call or the first meeting check-in (proposed)
+## D19. Names unlock after a welcome call or the first meeting check-in
 
-- **Status:** proposed (dsnyder, 2026-12-12), after John's markup of the bylaw draft. Not built. It waits until the owner has agreed it with John and the SC.
+- **Status:** decided (dsnyder, 2026-12-15) and built the same day. The bylaw set sent to John on 2026-12-15 drops A6 and says a new member's term starts the day their dues are received; the SC proposal keeps the welcome call as club practice. To be built for the Dec 31 launch, replacing the A6 switch. Owner: "As a club member, I feel safer knowing that new members received at least some contact before being turned loose on the apps and seeing the information I'm sharing. That, and it's a much nicer experience for new folks to receive a personal communication from a club leader." Not everything the club does needs to be in the bylaws.
 - **Proposal:**
   - Drop or defer amendment A6. A new member is a full member from the day they pay: the vote, the door, the newsletter and their 12 months all start then (`rules.apply_join_payment` with A6 off).
   - The welcome call stays, as informal club practice rather than a bylaw. The SC app keeps the Welcome tab and "Talked with them" (D17).
@@ -292,7 +292,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - "Welcomed" is set by whichever comes first: a welcome call logged as "Talked with them", or the member's first check-in at a meeting. Owner: "At that moment, we'll know that an SC member has locked eyes on them."
   - Nothing unlocks after a set number of days (owner, 2026-12-12). A member who can't get to a meeting waits for a call, which gives the welcome caller a reason to make it.
 - **Why:** John found A6 too complex for a club that has never needed it, and asked who would train callers and make the calls. The owner agrees the formal stage can go, but wants each new member welcomed personally, and the member directory protected, before they see other members' names. Seeing names is a privacy rule, so it belongs in the privacy rules of the SC proposal, not in the bylaws.
-- **How it would be built:** a separate `welcomed` flag on the member, apart from `awaiting_welcome` and the term dates, set by `log_call` and by the first door check-in. The member finder checks `welcomed` instead of candidate status. Members from the spreadsheet count as welcomed (D15). Tests for both unlock paths, and that only a call or check-in recorded by someone else counts (D6, D17).
+- **How it's built:** `awaiting_welcome` now means only "joined in the app, not yet welcomed"; the term dates start at payment (`rules.apply_join_payment`). `rules.welcomed` and `rules.named` gate the finder, card scanning, portraits and the public examples; a household follows its leader. A logged "Talked with them" (`log_call`) or a greeter's check-in (`_checkin_json`, never a self check-in) welcomes them; "Mark as welcomed without a call" stays as the small exception link. Undoing the check-in that welcomed someone takes the welcome back, unless a welcome call has happened since. The A6 switch is gone; migration 0020 gives anyone still waiting the year their payment bought. Members from the spreadsheet count as welcomed (D15). Tests: `WelcomeTests`.
 
 ## D20. Tablets keep the single column for now
 

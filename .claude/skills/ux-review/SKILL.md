@@ -38,7 +38,7 @@ Cover the **persona matrix**. A screen that's right for one person is often wron
 | Persona | Sample (seed_demo) |
 | --- | --- |
 | Visitor, not signed in | no `--as` |
-| Candidate, paid, before the welcome call | `tom.reyes@example.com` |
+| New member, paid, not yet welcomed (D19) | `tom.reyes@example.com` |
 | Current member | `robert.hennessey@example.com` |
 | In grace (term ended under 60 days ago) | `denise.rowan@example.com` |
 | Lapsed | `frank.delgado@example.com` |
