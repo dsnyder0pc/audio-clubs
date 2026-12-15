@@ -122,7 +122,7 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
   - **Server checks, nightly:** sign-in links nobody used, and payments started but never finished.
 - **Where people see it:** an "App health" screen in the SC app for the Webmaster role, and a short daily email digest. Reports are kept 90 days.
 - **Suggested order:** (1) errors, failed API calls and the server checks; (2) funnels and the health screen; (3) struggle signals and the digest.
-- **Open question:** whether a report is tied to the signed-in member (so an officer can call Bob when he's stuck) or stays anonymous. Tying it needs the SC's agreement and a line on the privacy page; until then, anonymous.
+- **Anonymous (owner, 2026-12-15):** reports never name the member; the name isn't needed to troubleshoot and fix problems. The privacy page says so if D9 is built.
 - **Rules:** the beacon is a new endpoint, so D4 applies in full: size and rate limits, no free text from the page stored as markup, and a `HostileInputTests` case. It must never slow or break the page it reports on.
 
 ## D10. Members pay on our page with PayPal's own buttons, by PayPal or by card
@@ -304,10 +304,10 @@ This file records design decisions for the AZAVClub apps, for any human or AI ag
 
 - **Status:** required, because the SC proposal promises it. The log and its hash-chain check are built in the proof of concept, and officers read it in SC Settings; the production database permissions are still to do (`ops/README.md`, Before production).
 - **The audit log:**
-  - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: approximate location (city and region, derived from the IP address and stored at the time of access, since geolocation data changes), the IP address itself, app, device or browser, and the passkey or sign-in session used. Officers see the location first; the IP is there for incidents.
+  - Record every view of member information, by anyone in any role: who, what record or list, when, and from where: the IP address, app, device or browser, and the sign-in session used. **No approximate location (owner, 2026-12-15):** looking up a city from the IP isn't worth building, since VPNs make it unreliable; the IP is kept for incidents, and an officer can look one up by hand. The club isn't subject to GDPR, so logging IPs is fine.
   - Append-only. The app's database user gets INSERT and SELECT on the audit table, never UPDATE or DELETE.
   - Hash-chain each entry to the previous one, so any later tampering is detectable. Copy the log off the droplet nightly with the backups.
-  - Give officers a simple quarterly review screen in the SC app. The log records from the Members app's first day; the first review is due about three months after launch.
+  - **Monthly review (owner, 2026-12-15):** the Secretary reviews the log every month in SC Settings and brings any concerns to that month's SC meeting. The log records from the Members app's first day.
   - **Filters (dsnyder, 2026-12-13):** SC Settings has one **Open the audit log** button. The log opens on **Changes**, with a **Filters** button that works like the Members tab's (one choice or none, and tapping the picked one again shows everything): **Changes**, **Views**, **Check-ins** and **Role changes**. Changes is everything that isn't a view or a check-in, so a new kind of entry is never hidden. Filtering happens on the server, so "the latest 100" means the latest 100 of that kind. Each entry reads as a sentence ("Linda Park opened Robert Hennessey's record"). Where: `audit_log`, `AUDIT_VIEWS`, `AUDIT_CHECKINS` and `_audit_text` in `server/club/sc_views.py`; `loadAudit` in `sc/index.html`. Add a new viewing action to `AUDIT_VIEWS`.
 - **Least privilege by role:** greeter (names and status only), welcome caller, Treasurer, Secretary and so on. Full records only for roles that need them. Remove access the day a term ends.
 
