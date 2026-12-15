@@ -101,6 +101,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - the app icons the manifests use: `azav-icon-192.png` (the 512px logo resized), and `azav-icon-maskable-192.png` and `-512.png` (the logo at 400px centered on a 512px `#18191D` square, so Android's round crop doesn't cut it)
   - the SC app's icons, `azav-sc-icon-192.png`, `azav-sc-icon-maskable-192.png` and `-512.png`: the logo cut to its circle, at 360px on a 512px brass (`#D4A359`) square, so the two installed apps are easy to tell apart
   - the owner's AXPONA 2026 photos
+  - `events/`: pictures that go with an event's announcement on azavclub.com, listed in `EVENT_IMAGES` in `tools/mock_site.py`. `2027-01-budget-hifi.jpg` is the Budget Hi-Fi Showcase drawing, copied from azavclub.com (559 by 420; the owner's larger original is "January Event Photo.jpeg" in their Google Drive)
   - `newsletters/` and `reviews/`: cover images of the 2026 newsletters and event reviews for the public-site mock-up, made from the first page of each PDF on GoDaddy (`pdftoppm -f 1 -l 1 -scale-to-x 480`)
   - `home-theater-center.jpg`, the owner's own center speaker, cropped from their "Temporary Home Theater" album so the TV screen (a concert video) is out of frame. Used on Renew.
   - `home-cinema-placeholder.webp`, a frame from a commercial film. **It must never be published.** No longer used by the prototype; it can be deleted.

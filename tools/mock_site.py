@@ -105,6 +105,11 @@ EVENTS = [  # (date, time, title, where, description, review key)
     (date(2026, 3, 5), "", "Momentum Z debut at LMC Scottsdale", "LMC Scottsdale", "", "lmc-momentum-z"),
     (date(2026, 2, 25), "", "Member music night", "", "", "member-music-night"),
 ]
+# Pictures that go with an event on azavclub.com, by date: (file under /assets/events/, alt text).
+EVENT_IMAGES = {
+    date(2027, 1, 27): ("2027-01-budget-hifi.jpg", "A drawing of a club demo night: a member shows a small hi-fi "
+                        "system on a table to members seated in a church fellowship hall."),
+}
 TODAY = date(2026, 12, 15)  # the mock-up's "today"; the real site will use the date
 
 LEADERS = [
@@ -248,9 +253,16 @@ FORWARD = """<script>
 """
 
 
+def event_image(d):
+    if d not in EVENT_IMAGES:
+        return ""
+    f, alt = EVENT_IMAGES[d]
+    return f'<img class="event-img" src="/assets/events/{f}" alt="{escape(alt)}" width="559" height="420" loading="lazy">'
+
+
 def event_card(e, with_review=True):
     d, when, title, where, desc, review = e
-    bits = [f'<p class="when">{day(d)}{", " + when if when else ""}</p>', f"<h3>{escape(title)}</h3>"]
+    bits = [event_image(d), f'<p class="when">{day(d)}{", " + when if when else ""}</p>', f"<h3>{escape(title)}</h3>"]
     if where:
         bits.append(f'<p class="muted">{escape(where)}</p>')
     for para in ([desc] if isinstance(desc, str) else desc or []):
@@ -303,6 +315,7 @@ def build():
   <section class="grid two">
     <div class="card meeting">
       <h2>Coming up</h2>
+      {event_image(nxt[0])}
       <p class="when">{day(nxt[0])}, {nxt[1]}</p>
       <h3>{escape(nxt[2])}</h3>
       <p class="muted">{escape(nxt[3])}</p>
