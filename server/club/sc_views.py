@@ -9,10 +9,10 @@ from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, newsletter, paypal, portraits, rules
+from . import geo, handoffs, mail, newsletter, paypal, portraits, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import INTERESTS, _clean_addresses, _clean_interests
-from .models import (AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn,
+from .models import (AuditEntry, Checkout, CheckIn, Handoff, Met, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn,
                      WelcomeCall, new_card_token)
 from .util import CAN, SC_ROLES, as_id, audit, body, can, err, needs, ok, signed_in
 
@@ -43,6 +43,7 @@ def sc_me(request):
     return ok({"name": p.name, "first": p.first, "roles": roles,
                "can": {area: can(p, area) for area in CAN}, "a6": rules.a6_on(),
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
+               "renew_window": settings.RENEW_WINDOW_DAYS,
                "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
                "paypal": paypal.mode(), "paypal_configured": paypal.configured_mode(),
                "mail": mail.health() if can(p, "links") else None, "checked_in_at": _my_checkin(p)})
@@ -240,13 +241,89 @@ def payment(request):
             rules.apply_renewal(p, now)
             purpose = "renew"
         p.save()
-        Payment.objects.create(person=p, purpose=purpose, amount=rules.dues(), method=method,
-                               check_number=str(data.get("check_number", "")).strip()[:20], paid_at=now,
-                               recorded_by=request.person, term_end_after=p.term_end)
+        paid = Payment.objects.create(person=p, purpose=purpose, amount=rules.dues(), method=method,
+                                      check_number=str(data.get("check_number", "")).strip()[:20], paid_at=now,
+                                      recorded_by=request.person, term_end_after=p.term_end)
+        # Anyone but the Treasurer now holds dues to hand over (D29).
+        h = handoffs.attach(paid, request.person)
+        if h and not h.planned_on and data.get("handoff_on"):
+            day = handoffs.parse_day(data["handoff_on"])
+            if day:
+                handoffs.set_day(h, day)
     audit(request, "sc", f"payment-{method}", p)
     if purpose == "join":
         _welcome_email(p)
-    return ok({"checkin": _checkin_json(p, request), "person": brief(p)})
+    if h:
+        handoffs.notify_recorded(paid, h)
+    return ok({"checkin": _checkin_json(p, request), "person": brief(p),
+               "handoff": handoffs.to_json(h) if h else None})
+
+
+# ---------- Dues on their way to the Treasurer (DESIGN.md D29) ----------
+
+def _may_collect(p):
+    return can(p, "payments") or can(p, "door")
+
+
+@require_GET
+@signed_in
+def handoff_list(request):
+    """What I'm holding for the Treasurer, and, for the Treasurer, everything everyone is holding."""
+    me = request.person
+    if not _may_collect(me):
+        return err("Your role doesn't include this.", 403)
+    mine = handoffs.open_for(me)
+    out = {"mine": handoffs.to_json(mine) if mine and mine.payments.exists() else None,
+           "treasurer": handoffs.is_treasurer(me),
+           "treasurers": [t.name for t in handoffs.treasurers()], "max_changes": handoffs.MAX_CHANGES}
+    if out["treasurer"]:
+        rows = [h for h in Handoff.objects.filter(done_at__isnull=True).select_related("collector").order_by("created_at")
+                if h.payments.exists()]
+        out["receiving"] = [handoffs.to_json(h) for h in rows]
+        if rows:
+            audit(request, "sc", "handoff-list", detail=f"{len(rows)} hand-offs")
+    return ok(out)
+
+
+@require_POST
+@signed_in
+def handoff_day(request):
+    """The collector sets or changes the day they expect to hand their dues to the Treasurer."""
+    me = request.person
+    if not _may_collect(me):
+        return err("Your role doesn't include this.", 403)
+    h = handoffs.open_for(me)
+    if not h or not h.payments.exists():
+        return err("You're not holding any dues for the Treasurer.", 404)
+    day = handoffs.parse_day(body(request).get("on"))
+    if not day:
+        return err(f"Please choose a day from today to {handoffs.MAX_AHEAD} days from now.", field="on")
+    before = h.planned_on
+    problem = handoffs.set_day(h, day)
+    if problem:
+        return err(problem, 409)
+    if h.planned_on != before:
+        audit(request, "sc", "handoff-day", me, detail=f"{before or 'none'} to {day}")
+        handoffs.notify_day(h)
+    return ok({"mine": handoffs.to_json(h)})
+
+
+@require_POST
+@signed_in
+def handoff_received(request, pk):
+    """The Treasurer has the money and has deposited it: the reminders stop."""
+    me = request.person
+    if not handoffs.is_treasurer(me):
+        return err("Only the Treasurer marks dues received.", 403)
+    with transaction.atomic():
+        h = Handoff.objects.select_for_update().filter(pk=pk, done_at__isnull=True).first()
+        if not h:
+            return err("Not found, or already marked received.", 404)
+        h.done_at, h.done_by = timezone.now(), me
+        h.save(update_fields=["done_at", "done_by"])
+    audit(request, "sc", "handoff-received", h.collector, detail=f"${handoffs.total(h):.2f}")
+    handoffs.notify_done(h)
+    return ok({})
 
 
 def _welcome_email(p):
@@ -655,6 +732,8 @@ def person_remove(request, pk):
         p.save()
     if reason == "duplicate" and p.portrait:
         portraits.remove(p)  # erased with the rest of their details
+    if reason == "duplicate":
+        Met.objects.filter(Q(owner=p) | Q(person=p)).delete()  # and anyone's notes about them (D28)
     for role in ended:
         audit(request, "sc", "role-end", p, detail=role)
     audit(request, "sc", "member-remove", p,
@@ -721,6 +800,13 @@ def _audit_text(e):
         "map-checks": f"{who} opened the addresses to check on the map",
         "audit-view": f"{who} opened the audit log",
         "finder": f"{who} looked at the Members tab",
+        "met-scan": f"{who} scanned {whom}'s club card",
+        "handoff-list": f"{who} opened the dues waiting to reach the Treasurer",
+        "handoff-day": f"{who} set the day to hand their collected dues to the Treasurer",
+        "handoff-received": f"{who} marked the dues {whom} collected as received and deposited",
+        "handoff-reminders": "The app sent the morning's reminders about dues for the Treasurer",
+        "met-list": f"{who} looked at the people they've met",
+        "met-scan-unknown": f"{who} scanned a card that isn't current",
         "door-scan-unknown": f"{who} scanned a card the app didn't recognize",
         "door-checkin": f"{who} checked {whom} in at the door",
         "door-checkin-self": f"{who} checked in at the door",
@@ -748,7 +834,7 @@ def _audit_text(e):
 
 # Looking at member information, as opposed to changing anything or sending anything.
 AUDIT_VIEWS = {"member-view", "members-list", "search", "welcome-list", "payments-list", "map-checks",
-               "audit-view", "finder", "door-scan-unknown"}
+               "audit-view", "finder", "door-scan-unknown", "met-scan", "met-list", "met-scan-unknown", "handoff-list"}
 AUDIT_CHECKINS = {"door-checkin", "door-checkin-self"}
 AUDIT_FILTERS = {"changes": None, "views": AUDIT_VIEWS, "checkins": AUDIT_CHECKINS, "roles": {"role-grant", "role-end"}}
 

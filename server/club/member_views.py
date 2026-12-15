@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import geo, mail, paypal, portraits, rules
 from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
-from .models import Checkout, Payment, Person, SignIn
+from .models import AuditEntry, Checkout, Met, Payment, Person, SignIn
 from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
@@ -188,6 +188,10 @@ def renew(request):
         return err("Your dues are already paid. Your year starts after your welcome call.")
     if Checkout.waiting().filter(person=p).exists():
         return err(PENDING_AGAIN, 409)
+    opens = p.term_end - timedelta(days=settings.RENEW_WINDOW_DAYS) if p.term_end else None
+    if opens and rules.today() < opens and not p.removed_on:
+        return err(f"You're paid through {p.term_end:%B} {p.term_end.day}, {p.term_end.year}. There's nothing to pay now. "
+                   f"Renewing opens on {opens:%B} {opens.day}, {opens.year}.", 409, why="paid-ahead")
     c = Checkout(purpose="renew", person=p, amount=rules.dues(), auto_renew=_auto_renew(request))
     return _start(request, c, "AZAVClub membership renewal, one year", _payer(p.name, p.email, p.addresses))
 
@@ -595,6 +599,21 @@ def _avail(p):
     return text
 
 
+def _member_card(p, mins):
+    """What one approved member may see of another: the Members tab's card, and the same after
+    scanning a club card (D28). Never a city or an address."""
+    share = p.sharing if isinstance(p.sharing, dict) else {}
+    m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
+         "portrait": p.portrait or None}  # a face counts as a name (DESIGN.md D27)
+    if share.get("email"):
+        m["email"] = p.inbox
+    if share.get("phone") and p.phone:
+        m["phone"] = p.phone
+    if share.get("avail") and _avail(p):
+        m["avail"] = _avail(p)
+    return m
+
+
 @require_GET
 @signed_in
 def finder(request):
@@ -612,18 +631,7 @@ def finder(request):
     near, approx = _drive_times(me, members)
     if near is None:
         return ok({"missing": _no_drive_reason(me), "members": []})
-    out = []
-    for p, mins in near:
-        share = p.sharing if isinstance(p.sharing, dict) else {}
-        m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
-             "portrait": p.portrait or None}  # a face counts as a name (DESIGN.md D27)
-        if share.get("email"):
-            m["email"] = p.inbox
-        if share.get("phone") and p.phone:
-            m["phone"] = p.phone
-        if share.get("avail") and _avail(p):
-            m["avail"] = _avail(p)
-        out.append(m)
+    out = [_member_card(p, mins) for p, mins in near]
     audit(request, "members", "finder", detail=f"{len(out)} members listed")
     return ok({"members": out, "approx": approx})
 
@@ -654,6 +662,110 @@ def interest_counts(request):
         for i in p.interests:
             counts[i] = counts.get(i, 0) + 1
     return ok({"total": len(members), "counts": {k: (v if v >= 3 else "few") for k, v in counts.items()}})
+
+
+# ---------- Scanning another member's card (DESIGN.md D28) ----------
+# An approved member scans a fellow member's club card at a gathering and sees what the Members tab
+# would show them, then keeps a note that only they can see. Nobody new is named before their
+# welcome call, and a card that isn't current shows nothing at all.
+
+CARD_RE = re.compile(r"([A-Z2-9]{4}-[A-Z2-9]{4})\s*$", re.I)
+SCAN_MISSES_PER_HOUR = 12  # card codes are guessable only by brute force; this keeps it that way
+NOTE_MAX = 2000
+
+
+def _scanner(request):
+    """The signed-in member if they may scan cards, else an error response."""
+    st = rules.status(request.person)
+    if st == "candidate":
+        return None, err("You'll be able to scan members' cards after your welcome call.", 403, why="candidate")
+    if st not in APPROVED:
+        return None, err("Your membership has lapsed. Renew to scan members' cards again.", 403, why="lapsed")
+    return request.person, None
+
+
+def _met_json(m, mins):
+    return dict(_member_card(m.person, mins), id=m.pk, note=m.note,
+                first_met=timezone.localtime(m.first_at).date().isoformat())
+
+
+def _mins_to(me, p):
+    near, _ = _drive_times(me, [p])
+    return near[0][1] if near else None
+
+
+@require_POST
+@signed_in
+def met_scan(request):
+    me, no = _scanner(request)
+    if no:
+        return no
+    since = timezone.now() - timedelta(hours=1)
+    if AuditEntry.objects.filter(actor=me, action="met-scan-unknown", at__gte=since).count() >= SCAN_MISSES_PER_HOUR:
+        return err("That's a lot of cards that didn't scan. Try again in an hour.", 429)
+    code = body(request).get("code")
+    hit = CARD_RE.search(code) if isinstance(code, str) and len(code) <= 300 else None
+    p = Person.objects.filter(card_token=hit.group(1).upper(), removed_on__isnull=True).first() if hit else None
+    if p and p.pk == me.pk:
+        return ok({"self": True})
+    st = rules.status(p) if p else None
+    if st == "candidate":
+        return ok({"new": True})  # no name before the welcome call (D13)
+    if st not in APPROVED:
+        # Unknown, off the roster or lapsed all read the same, so a scan never tells anyone who lapsed.
+        audit(request, "members", "met-scan-unknown", detail=str(code)[-20:] if isinstance(code, str) else "")
+        return ok({"unknown": True})
+    m, made = Met.objects.get_or_create(owner=me, person=p)
+    if not made:
+        m.last_at = timezone.now()
+        m.save(update_fields=["last_at"])
+    audit(request, "members", "met-scan", p)
+    return ok({"met": _met_json(m, _mins_to(me, p)), "again": not made})
+
+
+@require_GET
+@signed_in
+def met_list(request):
+    """The people I've scanned, newest first, while each is still an approved member."""
+    me, no = _scanner(request)
+    if no:
+        return no
+    rows = [m for m in Met.objects.filter(owner=me).select_related("person").order_by("-last_at")
+            if not m.person.removed_on and rules.status(m.person) in APPROVED]
+    near, _ = _drive_times(me, [m.person for m in rows])
+    mins = {p.pk: t for p, t in (near or [])}
+    if rows:
+        audit(request, "members", "met-list", detail=f"{len(rows)} people")
+    return ok({"met": [_met_json(m, mins.get(m.person_id)) for m in rows]})
+
+
+def _my_met(request, pk):
+    return Met.objects.filter(pk=pk, owner=request.person).select_related("person").first()
+
+
+@require_POST
+@signed_in
+def met_note(request, pk):
+    """Saved as they type (D14). Only the note's owner ever reads it."""
+    m = _my_met(request, pk)
+    if not m:
+        return err("Not found.", 404)
+    note = body(request).get("note")
+    if not isinstance(note, str):
+        return err("A note is plain text.")
+    m.note = note.replace("\x00", "").strip()[:NOTE_MAX]
+    m.save(update_fields=["note"])
+    return ok({"note": m.note})
+
+
+@require_POST
+@signed_in
+def met_forget(request, pk):
+    m = _my_met(request, pk)
+    if not m:
+        return err("Not found.", 404)
+    m.delete()
+    return ok({})
 
 
 # ---------- Households (DESIGN.md D25) ----------

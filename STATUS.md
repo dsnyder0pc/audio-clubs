@@ -2,7 +2,7 @@
 
 This file is the project's working memory, for any person or AI agent picking up the work. `CLAUDE.md` gives the rules and the layout, and `DESIGN.md` records each decision. This file holds what's in progress, what's waiting on someone, and how the test site is set right now. Keep it current with every change that opens or closes an item, and delete finished items: git keeps the history.
 
-Last updated: 2026-12-12, the day of the Steering Committee demo at the end-of-year party.
+Last updated: 2026-12-15, with the launch punch list.
 
 ## The test site right now
 
@@ -10,25 +10,72 @@ The proof of concept runs on the owner's personal server, with real members load
 
 - **Pretend payments is on**, by the owner's choice, so SC testers can renew without typing a sandbox test card. Turn it off only when the owner says. When it goes off, the private tester guide needs its test card steps back.
 - **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists eight testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
+- **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
 - **The A6 welcome-call switch is on**, with a note that it shows how things work "if members pass" A6. See D19 for the change the owner now favours.
-- **The public site's mock-up** still leads with the 12-12 party under "Coming up", on purpose for the demo. See "Next" below.
+- **The public site's mock-up** leads with the Budget Hi-Fi Showcase on Jan 27, 2027, copied from azavclub.com on 2026-12-15 (its "today" is Dec 15).
 
 Rules for working on the test site: read only counts and statuses, never members' details. Never run `seed_demo` there. Never change the older `azavclub` database on that server.
+
+## Launch punch list (2026-12-15)
+
+Everything between today and members using production on the club's droplet: the Members app live by Dec 31, and the SC app ready for door check-in at the Jan 27 meeting. Tick items off by deleting them. Details for the move are in `ops/README.md` ("The club's droplet" and "Before production").
+
+**Waiting on the club or the owner (these gate the rest):**
+
+- [ ] The club's DigitalOcean team, with billing and two officers as owners. The plan aimed for about Dec 20.
+- [ ] The staging and production subdomains of azavclub.com, and their A records at GoDaddy.
+- [ ] The club's Google Cloud project, published "In production", and a Gmail API token for azavclub@gmail.com. The Google Wallet issuer and service account can be made at the same time, for later (D22).
+- [ ] PayPal: the club adds the owner as a limited-role user on its Business account; live REST credentials; return and webhook addresses at the production subdomain.
+- [ ] John's latest dues workbook, to load with `import_roster`.
+
+**Decisions for the SC:**
+
+- [ ] The dues amount (`DUES`).
+- [ ] Whether the app becomes the only way to renew from Jan 1.
+- [ ] A6 (welcome call first) or D19 (members from payment) at launch. This changes what new members see on day one.
+- [ ] Whether a grace-period member gets in at the door more than once.
+- [ ] Whether officers may erase a real member's details on request (D26).
+
+**To build or fix before launch:**
+
+- [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built.
+- [ ] **Least-privilege database logins:** the app's login gets INSERT and SELECT only on the audit table; a separate login runs migrations (D21).
+- [ ] **Off-site copies of the nightly backups** (the club's Google Drive), and a restore test before the first real payment.
+- [ ] **Pin the Python packages** in a lock file, so production gets the tested versions.
+- [ ] **A plain privacy page** in the Members app. Drafted in `PRIVACY-DRAFT.md` (2026-12-15) for the owner and the SC to review; its open questions are at the end. Build the page once the text is agreed.
+- [ ] The SC record lists the renewal reminders sent (item 4 below). Useful, not blocking.
+
+**The move (`ops/README.md`):**
+
+- [ ] Provision the droplet (Reserved IP, weekly backups, swap, OSRM with the Arizona map).
+- [ ] Staging: rehearse, then move the test site from the blog server with its data. Update the PayPal sandbox's addresses. Testers sign in once by email code and set up fingerprint or face again.
+- [ ] The blog server answers its old address with a 301 to staging for two weeks, then is retired.
+- [ ] Production, built fresh: `RP_ID=azavclub.com`, the club's Gmail, live PayPal, `DUES`, `NEXT_MEETING`, `NEWSLETTER_START`, `RENEWAL_REMINDERS=off`, and the 16 MB portrait upload rule in Nginx.
+- [ ] Copy members over, load the dues workbook (report first, then `--apply`), and grant officers their roles.
+- [ ] Nightly backups and timers (reminders, hand-offs, newsletter, pending payments), then remove `RENEWAL_REMINDERS=off` when the SC is ready.
+- [ ] Portraits: copy the approved ones to production (they live outside the database, under `MEDIA_ROOT`).
+
+**Trying it before members do:**
+
+- [ ] Deb's new-member and household feedback, and the card scan test with her card.
+- [ ] A full `qa-test` and `ux-review` pass on staging, on Android phone and tablet and a computer.
+- [ ] One real renewal through live PayPal on production, by the owner.
+- [ ] A fresh Yahoo and Cox delivery check from production (item 8 below).
+- [ ] The SC tries production, then the announcement to members.
+
+**After launch, on purpose:** auto-renew (D11, during 2027), Google Wallet (D22, with the live site), app health monitoring (D9), refunds (D8), the Communications app (Feb 28) and the April cutover to azavclub.com.
 
 ## Next, in order
 
 1. **Whatever the SC decides at the 12-12 demo:** the dues amount, whether the app becomes the only way to renew from Jan 1, and anything the testers ran into.
-2. **Public site, on or after 2026-12-13:** set `TODAY` in `tools/mock_site.py` to the 13th or later, so the Jan 27 meeting leads. Drop the brass "Coming up:" banner, which repeats the "Coming up" card. Rebuild and deploy.
-3. **Install the reminder timer** when the owner says.
-4. **Auto-renew** (D11), the key selling point, due by Dec 31. A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial. Then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones; if they cost more, the SC approves the cost or the club keeps reminders.
-5. **The app picks up a new version by itself.** An open tab or installed app keeps old code after a deploy (seen 2026-12-12). It should check for a newer page when it comes back into view or at sign-out, and reload at a quiet moment.
-6. **Don't offer Renew to a member already paid well ahead.** A record current to Dec 2028 still showed a Renew button.
-7. **The SC member record lists the renewal reminders sent** (stage and date, from `RenewalReminder`), so whoever follows up knows before calling.
-8. **D19, names after a welcome or first check-in**, once the owner has agreed it with John and the SC.
-9. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
-10. **Member portraits** (DESIGN.md D27): on the test site since 2026-12-15 (Pillow, migration `0017`, the pages, and a 16 MB upload rule for `/api/sc/person/<id>/portrait` added by hand to the test site's Nginx, old config kept as `/etc/nginx/azavclub.bak-20261215`). Next the owner, as Secretary, adds the three approved portraits from each member's record in the SC app. Selfies go to whoever holds the role in `PORTRAIT_ROLE` (Secretary for now), read from the database. Members without a portrait keep the initials circle they had before.
-11. **Before launch:** a fresh Yahoo and Cox delivery check from production (see "Watching").
+2. **Install the renewal reminder timer** when the owner says.
+3. **Auto-renew** (D11): no longer due Dec 31 (owner, 2026-12-15). There's a year to build, test and deploy it; nothing built so far stands in the way (checked, D11). A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial, then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones.
+4. **The SC member record lists the renewal reminders sent** (stage and date, from `RenewalReminder`), so whoever follows up knows before calling.
+5. **D19, names after a welcome or first check-in**, once the owner has agreed it with John and the SC.
+6. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
+7. **Member portraits** (DESIGN.md D27): on the test site since 2026-12-15 (Pillow, migration `0017`, the pages, and a 16 MB upload rule for `/api/sc/person/<id>/portrait` added by hand to the test site's Nginx, old config kept as `/etc/nginx/azavclub.bak-20261215`). Next the owner, as Secretary, adds the three approved portraits from each member's record in the SC app. Selfies go to whoever holds the role in `PORTRAIT_ROLE` (Secretary for now), read from the database. Members without a portrait keep the initials circle they had before.
+8. **Before launch:** a fresh Yahoo and Cox delivery check from production (see "Watching").
 
 Later, already recorded: app health monitoring (D9), refunds (D8), the Communications app (roadmap in `CLAUDE.md`).
 
@@ -49,4 +96,5 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 
 - **Wider tablet layouts** (D20).
 - **The video walkthrough script.** The owner records a tour of both apps and drafts a script only when they ask, from fresh local screenshots, never real members' data.
+- **Google Wallet** (D22): built with the live site at azavclub.com, when the owner makes the club's Google Cloud project for the Gmail API.
 - **Apple Wallet** (`CLAUDE.md`, wallet passes).

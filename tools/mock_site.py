@@ -63,9 +63,25 @@ REVIEWS = {  # key: (title, date, file on GoDaddy[, caption in place of the date
 }
 
 FAITH = "Faith Lutheran Church, Parish Hall, 801 E Camelback Rd, Phoenix"
+# A description is one paragraph, or a list of them; a list inside it is shown as bullet points.
 EVENTS = [  # (date, time, title, where, description, review key)
-    (date(2027, 1, 27), "7 PM", "General meeting", "Location to be announced",
-     "The topic will be announced in the January newsletter. (A sample for this mock-up.)", None),
+    (date(2027, 1, 27), "7 to 9 PM", "Budget Hi-Fi Showcase", FAITH, [
+        "How good has modern budget hi-fi really gotten? Kick off 2027 with the club as we put today's most "
+        "talked-about electronics under $300 to the test, hear the latest club news, and spend a relaxed evening "
+        "enjoying great music with fellow audiophiles.",
+        "We'll hear what gear under $300 a component can do in a real room. For the baseline system, David Snyder "
+        "is bringing:",
+        ["Topping Micro 500 balanced amplifier (about 100 watts a channel, $229)",
+         "Topping DX5 II DAC and preamp ($299)",
+         "Fritz Carrera 7 BE monitors with an SVS 3000 Micro R|Evolution subwoofer",
+         "Roon and Diretta as the digital source, streaming from TIDAL and Qobuz"],
+        "We'll also take a few minutes to finalize our officer elections and share the club's plans for the year "
+        "ahead, so it's a great meeting to attend.",
+        "We'd love another budget system or two for comparison, such as the popular Aiyima D20 and A20 monoblocks. "
+        "The one rule: anything brought for comparison should be a budget component still on sale today, under $300 "
+        "a component. If you have one you'd like to hear in the system, let David Snyder know so we can plan the setup.",
+        "Come curious, bring a few favorite tracks to share, and join us for a fun night of music and conversation.",
+    ], None),
     (date(2026, 12, 12), "3 to 9 PM", "Annual end-of-year club party (potluck)", "The Harvells' home. Members get the address by email.",
      "Club President John Harvell and his wife, Ginette, host this potluck in their home. Music on the CLX system in the family room and the Lilium system upstairs.", None),
     (date(2026, 11, 18), "7 to 9 PM", "Subwoofer setup and demo", FAITH,
@@ -89,7 +105,7 @@ EVENTS = [  # (date, time, title, where, description, review key)
     (date(2026, 3, 5), "", "Momentum Z debut at LMC Scottsdale", "LMC Scottsdale", "", "lmc-momentum-z"),
     (date(2026, 2, 25), "", "Member music night", "", "", "member-music-night"),
 ]
-TODAY = date(2026, 12, 8)  # the mock-up's "today"; the real site will use the date
+TODAY = date(2026, 12, 15)  # the mock-up's "today"; the real site will use the date
 
 LEADERS = [
     ("President", "John Harvell"),
@@ -237,8 +253,11 @@ def event_card(e, with_review=True):
     bits = [f'<p class="when">{day(d)}{", " + when if when else ""}</p>', f"<h3>{escape(title)}</h3>"]
     if where:
         bits.append(f'<p class="muted">{escape(where)}</p>')
-    if desc:
-        bits.append(f"<p>{escape(desc)}</p>")
+    for para in ([desc] if isinstance(desc, str) else desc or []):
+        if isinstance(para, list):
+            bits.append("<ul>" + "".join(f"<li>{escape(x)}</li>" for x in para) + "</ul>")
+        elif para:
+            bits.append(f"<p>{escape(para)}</p>")
     if with_review and review:
         bits.append(f'<p><a href="{GD}{REVIEWS[review][2]}">Read the review (PDF)</a></p>')
     return '<article class="card event">' + "".join(bits) + "</article>"
@@ -268,8 +287,8 @@ def build():
     nxt = upcoming[0]
 
     pages = {}
-    pages["/"] = ("Home", f"""  <p class="next"><span><b>Coming up:</b> {escape(nxt[2])}, {day(nxt[0])}, {nxt[1]}</span><a href="/upcoming-events">Details</a></p>
-  <div class="hero">
+    lead = nxt[4] if isinstance(nxt[4], str) else nxt[4][0]  # the home page shows the first paragraph
+    pages["/"] = ("Home", f"""  <div class="hero">
     <img src="/assets/axpona-open-baffle.jpg" alt="Open-baffle speakers and a tube amplifier in a listening room">
     <div class="hero-text">
       <h1>Arizona Audio/Video Club</h1>
@@ -286,8 +305,9 @@ def build():
       <h2>Coming up</h2>
       <p class="when">{day(nxt[0])}, {nxt[1]}</p>
       <h3>{escape(nxt[2])}</h3>
-      <p>{escape(nxt[4])}</p>
-      <p class="muted">Members get the details by email. <a href="/calendar">See the calendar</a>.</p>
+      <p class="muted">{escape(nxt[3])}</p>
+      <p>{escape(lead)}</p>
+      <p><a href="/upcoming-events">Read the whole announcement</a>. <a href="/calendar">See the calendar</a>.</p>
     </div>
     <div class="card">
       <h2>Come as a guest</h2>

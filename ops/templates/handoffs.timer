@@ -1,0 +1,12 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub hand-off reminders, site "@SITE@"
+
+[Timer]
+# Early each morning, Arizona time, so a reminder for a meeting day arrives before a morning event.
+OnCalendar=*-*-* 07:00 America/Phoenix
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

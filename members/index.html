@@ -618,6 +618,22 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 /* ============ MEMBERS NEAR YOU / SHARING PREVIEW ============ */
 .finder-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .finder-card { display: flex; flex-direction: column; gap: 12px; }
+/* Scanning another member's card (DESIGN.md D28) */
+.scanner { position: relative; width: 100%; max-width: 380px; aspect-ratio: 1; margin: 0 auto; border-radius: 20px; overflow: hidden; background: #000; }
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner .aim { position: absolute; inset: 15%; border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+.met-msg { font-weight: 600; }
+.met-msg.bad { color: var(--danger); }
+.met-head { margin: 8px 0 0; font-size: 19px; }
+.met-list { list-style: none; margin: 0; padding: 0; }
+.met-list li + li { border-top: 1px solid var(--line); }
+.met-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 8px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.met-row .face, .met-row .avatar { width: 56px; height: 56px; }
+.met-row .avatar { font-size: 22px; }
+.met-row b { display: block; font-size: 19px; }
+.met-row .sub { display: block; color: var(--text-2); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.met-row .met-text { min-width: 0; flex: 1; }
+.met-row .chev { flex: none; width: 22px; height: 22px; color: var(--text-2); }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
 .finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
 .finder-card .avatar { width: 64px; height: 64px; font-size: 24px; }
@@ -636,6 +652,7 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .qr-frame { background: #fff; border-radius: 16px; padding: 16px; width: 252px; margin: 4px auto; }
 .qr-frame canvas { display: none !important; }
 .qr-frame img, .qr-frame svg { display: block; width: 220px; height: 220px; }
+.qr-missing { margin: 0; color: #222; font-size: 18px; line-height: 1.55; text-align: left; }
 .club-card-name { font-size: 30px; }
 .viewfinder {
   width: 240px; height: 240px; margin: 4px auto; border-radius: 20px;
@@ -1121,7 +1138,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <hr class="divider">
           <div class="field">
             <label for="p-note">My system / focus <span class="optional">(optional)</span></label>
-            <textarea class="input" id="p-note" maxlength="280" rows="4">Restored Marantz 2270 into Klipsch Heresy IIs. Rega P6 for vinyl. Working on room treatment for a bright, tiled living room.</textarea>
+            <textarea class="input" id="p-note" maxlength="280" rows="4"></textarea>
             <p class="help num" id="p-note-count">0 / 280 characters</p>
             <button class="btn btn-primary" type="button" id="p-note-save" hidden>Save my system</button>
           </div>
@@ -1359,11 +1376,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         </div>
 
 
-        <!-- Scanning another member's card isn't built yet (2026-12-09: the mock-up showed the same
-             made-up "Denise Rowan" to everyone). Approved members only: it would show names. -->
+        <!-- Scanning another member's card (DESIGN.md D28). Approved members only: it shows names. -->
         <div class="card stack" id="met-card" hidden>
-          <div class="section-title"><h3>Coming soon: scan a member's card</h3><p class="muted">At a gathering, you'll be able to scan another member's card to see their name and interests, and keep a note that only you can see. Until then, the Members tab shows who else is in the club.</p></div>
-          <a class="btn btn-secondary" href="#members"><svg aria-hidden="true"><use href="#i-people"/></svg> Members near me</a>
+          <div class="section-title"><h3>Met someone?</h3><p class="muted" id="met-intro">Scan another member's club card to see their name and interests, and keep a note that only you can see.</p></div>
+          <button class="btn btn-secondary" type="button" id="met-scan-btn"><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan a member's card</button>
+          <div class="stack" id="met-wrap" hidden>
+            <h4 class="met-head">People you've met</h4>
+            <ul class="met-list" id="met-list"></ul>
+          </div>
         </div>
       </div>
     </section>
@@ -1420,6 +1440,43 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   <p class="qr-full-hint"><span data-tap>Tap</span> anywhere to close</p>
 </div>
 
+<!-- ============ SCAN A MEMBER'S CARD (DESIGN.md D28) ============ -->
+<div class="scrim" id="met-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Scan a member's card">
+    <div class="stack">
+      <h2 id="met-title">Scan a member's card</h2>
+      <div class="stack" id="met-camera">
+        <div class="scanner"><video id="met-video" playsinline muted autoplay></video><div class="aim" aria-hidden="true"></div></div>
+        <p class="muted" id="met-hint">Ask them to open My Card in their club app. Hold their code inside the frame.</p>
+      </div>
+      <p class="met-msg" id="met-msg" role="alert" hidden></p>
+      <div class="stack" id="met-result" hidden>
+        <div id="met-person"></div>
+        <div class="field">
+          <label for="met-note">Your note</label>
+          <textarea class="input" id="met-note" rows="3" maxlength="2000"></textarea>
+          <p class="muted" id="met-note-help">Only you can see it. It saves as you type.</p>
+        </div>
+        <p class="muted num" id="met-when"></p>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button" id="met-again" hidden><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan another card</button>
+        <button class="btn btn-secondary" type="button" id="met-close">Done</button>
+      </div>
+      <div class="stack" id="met-forget-box" hidden>
+        <button class="btn btn-secondary" type="button" id="met-forget"></button>
+        <div class="stack" id="met-forget-ask" hidden>
+          <p id="met-forget-q"></p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="met-forget-yes">Yes, take them off</button>
+            <button class="btn btn-secondary" type="button" id="met-forget-no">Keep them</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ============ A MEMBER'S PORTRAIT, LARGER (DESIGN.md D27) ============ -->
 <div class="scrim" id="face-scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="face-title">
@@ -1448,22 +1505,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <div class="btn-row">
         <button class="btn btn-primary" type="button" id="wallet-ok">Simulate saving the card</button>
         <button class="btn btn-secondary" type="button" id="wallet-cancel">Cancel</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ============ PHONE'S OWN FINGERPRINT / FACE PROMPT (prototype stand-in) ============ -->
-<div class="scrim" id="os-scrim" hidden>
-  <div class="sheet os-sheet" role="dialog" aria-modal="true" aria-labelledby="os-title">
-    <div class="stack">
-      <p class="muted">Prototype: your phone shows its own version of this.</p>
-      <div class="big-icon"><svg aria-hidden="true"><use href="#i-finger"/></svg></div>
-      <h2 id="os-title">Save a sign-in for AZAVClub?</h2>
-      <p style="color:var(--text-2)" id="os-text">Your phone will confirm it's you with your fingerprint, face or screen lock.</p>
-      <div class="btn-row">
-        <button class="btn btn-primary" type="button" id="os-ok">Simulate fingerprint</button>
-        <button class="btn btn-secondary" type="button" id="os-cancel">Cancel</button>
       </div>
     </div>
   </div>
@@ -1628,7 +1669,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $$('[data-toggle-row]').forEach(row => row.addEventListener('click', () => flip($('.switch', row))));
 
   /* ---------- Membership year (anniversary renewals) ----------
-     The prototype's "today" is fixed so the sample dates stay consistent. */
+     "Today" is the server's date, so every screen agrees with the server. */
   let TODAY = new Date();  // replaced by the server's date at start-up
   const SOON_DAYS = 60, GRACE_DAYS = 60;
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -1895,6 +1936,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#renew-pay').hidden = false;
     const s = statusOf(), end = membership.end, d = daysFrom(end);
     const graceEnd = addDays(end, GRACE_DAYS);
+    // Paid well ahead: no Renew button anywhere until renewing opens (owner, 2026-12-15). Someone who
+    // can't remember whether they renewed shouldn't be able to pay a second year by mistake.
+    const win = SITE.renew_window ?? 45;
+    const ahead = !membership.renewed && ['current', 'soon'].includes(s) && d > win;
+    const opens = addDays(end, -win);
+    if (ahead) $('#renew-title').textContent = 'Your membership';
     const [badgeKind, badgeText] = membership.renewed ? ['ok', `Current through ${fmtShort(end)}`] : {
       current: ['ok', `Current through ${fmtShort(end)}`],
       // "Renews in" would promise it happens by itself. Auto-renew records the choice but isn't built (DESIGN.md D11),
@@ -1908,7 +1955,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     // Renew tab
     $('[data-status-date]').textContent = fmtLong(end);
     $('[data-status-date-label]').textContent = s === 'lapsed' ? 'Ended' : s === 'grace' ? 'Was due' : 'Renewal date';
-    $('#card-renew').hidden = membership.renewed || !['soon', 'grace', 'lapsed'].includes(s);
+    $('#card-renew').hidden = ahead || membership.renewed || !['soon', 'grace', 'lapsed'].includes(s);
     $('#card-renew').textContent = s === 'lapsed' ? 'Renew my membership' : 'Renew now';
     $('[data-status-when]').textContent = d > 0 ? `${plural(d, 'day')} from today` : d === 0 ? 'Today' : `${plural(-d, 'day')} ago`;
     const note = $('[data-status-note]');
@@ -1922,9 +1969,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     note.hidden = membership.renewed || !shown;
     if (shown) note.innerHTML = shown;
     $('[data-new-term]').textContent = newTerm().map(fmtShort).join(' to ');
-    $('#renew-pay').hidden = membership.renewed;
-    $('#renew-done').hidden = !membership.renewed;
-    $('#renew-done').innerHTML = `<svg aria-hidden="true"><use href="#i-check"/></svg><span><b>You're renewed.</b> You're current through <span class="num">${fmtLong(end)}</span>. There's nothing more to do.</span>`;
+    $('#renew-pay').hidden = membership.renewed || ahead;
+    $('#renew-pitch').hidden = ahead;
+    $('#renew-done').hidden = !membership.renewed && !ahead;
+    $('#renew-done').innerHTML = membership.renewed
+      ? `<svg aria-hidden="true"><use href="#i-check"/></svg><span><b>You're renewed.</b> You're current through <span class="num">${fmtLong(end)}</span>. There's nothing more to do.</span>`
+      : `<svg aria-hidden="true"><use href="#i-check"/></svg><span><b>You're paid up.</b> You're current through <span class="num">${fmtLong(end)}</span>, so there's nothing to pay now. Renewing opens on <span class="num">${fmtLong(opens)}</span>, and we'll email you a reminder in ${monthName(addDays(end, -30))}.</span>`;
     repaintAuto.renew();
 
     // My Profile
@@ -1939,7 +1989,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       }[s];
     if (membership.calendar && !membership.renewed && (s === 'soon' || s === 'grace'))
       $('[data-status-line]').innerHTML = `Dues used to run by the calendar year, so yours ${s === 'grace' ? 'ran' : 'run'} to <span class="num">${fmtLong(end)}</span>. When you renew, your year starts the day you pay.`;
-    $('[data-status-cta]').hidden = membership.renewed || s === 'current';
+    if (ahead) $('[data-status-line]').innerHTML = `You're current through <span class="num">${fmtLong(end)}</span>. Nothing to do until renewing opens on <span class="num">${fmtLong(opens)}</span>.`;
+    $('[data-status-cta]').hidden = membership.renewed || s === 'current' || ahead;
   };
   const renderPendingStatus = () => {
     // A renewal paid from a bank account: PayPal holds it for a few days. Don't ask for another.
@@ -2292,18 +2343,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
   /* (sign-in lives in the LIVE section below) */
 
-  // A sample pattern that looks like a scan code. It does not encode anything.
-  const sampleCode = () => {
-    const n = 25, cell = 8; let seed = 7;
-    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    const finder = (x, y) => `<rect x="${x*cell}" y="${y*cell}" width="${7*cell}" height="${7*cell}" fill="#111"/><rect x="${(x+1)*cell}" y="${(y+1)*cell}" width="${5*cell}" height="${5*cell}" fill="#fff"/><rect x="${(x+2)*cell}" y="${(y+2)*cell}" width="${3*cell}" height="${3*cell}" fill="#111"/>`;
-    let dots = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const inFinder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
-      if (!inFinder && rnd() > 0.52) dots += `<rect x="${x*cell}" y="${y*cell}" width="${cell}" height="${cell}" fill="#111"/>`;
-    }
-    return `<svg viewBox="0 0 ${n*cell} ${n*cell}" role="img" aria-label="Sample scan code (prototype, not a working code)">${dots}${finder(0,0)}${finder(n-7,0)}${finder(0,n-7)}</svg>`;
-  };
 
   /* ---------- One member, as another member sees them ----------
      Used by Club members (the Members tab), the sharing preview in My Profile, and a scanned card. */
@@ -2337,6 +2376,192 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       ${contact.length ? `<div class="btn-row">${contact.join('')}</div>` : `<p class="fc-line">${esc(m.first)} hasn't shared an email or phone number. Say hello at the next gathering.</p>`}
     </div>`;
   };
+
+
+  /* ---------- Scanning another member's card (DESIGN.md D28) ----------
+     The camera reads the code on their My Card, and the server shows what the Members tab would
+     show this member, never more. Notes are this member's own and save as they type (D14). */
+  const MET = { list: [], open: null, stream: null, raf: 0, busy: false, last: 0, detector: null, canvas: null, saveTimer: 0, saving: null };
+  let jsqrLoading = null;
+  const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = '../vendor/jsQR-1.4.0.js';
+    el.onload = ok; el.onerror = () => { jsqrLoading = null; no(new Error('jsqr')); };
+    document.head.appendChild(el);
+  }));
+  const metMsg = (text, bad) => { const m = $('#met-msg'); m.textContent = text || ''; m.hidden = !text; m.classList.toggle('bad', !!bad); };
+  const metRowHTML = m => {
+    const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
+    const face = m.portrait ? `<span class="face">${faceImg(m.portrait)}</span>` : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
+    const sub = m.note ? m.note.split('\n')[0] : `Met ${fmtLong(isoDate(m.first_met))}`;
+    return `<li><button type="button" class="met-row" data-met="${m.id}">${face}<span class="met-text"><b>${esc(m.name)}</b><span class="sub">${esc(sub)}</span></span><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+  };
+  const renderMetList = () => {
+    $('#met-wrap').hidden = !MET.list.length;
+    $('#met-list').innerHTML = MET.list.map(metRowHTML).join('');
+  };
+  const loadMet = async () => {
+    try { MET.list = (await api('met')).met; } catch (e) { MET.list = []; }
+    renderMetList();
+  };
+  // A phone or tablet can scan; a computer only keeps the list and the notes.
+  const metCanScan = () => matchMedia('(pointer: coarse)').matches;
+  const paintMetIntro = () => {
+    const scan = metCanScan();
+    $('#met-scan-btn').hidden = !scan;
+    $('#met-intro').textContent = scan
+      ? "Scan another member's club card to see their name and interests, and keep a note that only you can see."
+      : "At a gathering, open My Card on your phone or tablet and scan another member's card. The people you meet, and your notes about them, show here too.";
+  };
+
+  const metDecode = async video => {
+    if (MET.detector) { const c = await MET.detector.detect(video); return c.length ? c[0].rawValue : null; }
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return null;
+    const k = Math.min(1, 720 / Math.max(w, h)), cw = Math.round(w * k), ch = Math.round(h * k);
+    const c = MET.canvas || (MET.canvas = document.createElement('canvas'));
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, cw, ch);
+    const hit = window.jsQR(ctx.getImageData(0, 0, cw, ch).data, cw, ch, { inversionAttempts: 'dontInvert' });
+    return hit ? hit.data : null;
+  };
+  const metTick = () => {
+    if (!MET.stream) return;
+    MET.raf = requestAnimationFrame(metTick);
+    const now = performance.now(), video = $('#met-video');
+    if (MET.busy || now - MET.last < 120 || video.readyState < 2) return;
+    MET.last = now; MET.busy = true;
+    metDecode(video).then(code => { MET.busy = false; if (code && MET.stream) metFound(code); }).catch(() => { MET.busy = false; });
+  };
+  const metStop = () => {
+    cancelAnimationFrame(MET.raf);
+    if (MET.stream) MET.stream.getTracks().forEach(t => t.stop());
+    MET.stream = null;
+    $('#met-video').srcObject = null;
+  };
+  const metNoCamera = text => { metStop(); $('#met-camera').hidden = true; metMsg(text, true); $('#met-again').hidden = false; $('#met-again').lastChild.textContent = 'Try again'; };
+  const metStart = async () => {
+    metMsg('');
+    $('#met-result').hidden = true; $('#met-forget-box').hidden = true;
+    $('#met-camera').hidden = false; $('#met-again').hidden = true;
+    $('#met-title').hidden = false;
+    $('#met-scrim .sheet').setAttribute('aria-label', "Scan a member's card");
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      return metNoCamera("This browser can't use the camera here. You can find members by name on the Members tab.");
+    try {
+      if (!MET.detector && 'BarcodeDetector' in window) {
+        try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) MET.detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
+      }
+      const lib = MET.detector ? null : loadJsQR();
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (lib) await lib;
+      if ($('#met-scrim').hidden) { stream.getTracks().forEach(t => t.stop()); return; }
+      MET.stream = stream;
+      const video = $('#met-video');
+      video.srcObject = stream;
+      // Chrome on Android can interrupt the first play() while the stream settles (see the SC app's door).
+      try { await video.play(); } catch (e) { if (!e || e.name !== 'AbortError') throw e; setTimeout(() => { if (MET.stream === stream && video.paused) video.play().catch(() => {}); }, 300); }
+      metTick();
+    } catch (e) {
+      const n = e && e.name;
+      metNoCamera(n === 'NotAllowedError' ? "The camera is turned off for the club app. Allow it in your browser's settings for this site, then try again."
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? "This device's camera isn't available. You can find members by name on the Members tab."
+        : e && e.message === 'jsqr' ? "The code reader didn't load. Check your connection and try again."
+        : "The camera didn't start. Try again.");
+    }
+  };
+  const metShow = (m, again) => {
+    MET.open = m;
+    $('#met-camera').hidden = true;
+    $('#met-title').hidden = true;  // the card below names them
+    $('#met-scrim .sheet').setAttribute('aria-label', m.name);
+    $('#met-person').innerHTML = finderCard(m, pillSel.profile);
+    $('#met-note').value = m.note || '';
+    $('#met-note-help').textContent = 'Only you can see it. It saves as you type.';
+    $('#met-when').textContent = `You first met ${m.first} on ${fmtLong(isoDate(m.first_met))}.`;
+    $('#met-result').hidden = false;
+    $('#met-forget').textContent = `Take ${m.first} off your list`;
+    $('#met-forget-ask').hidden = true; $('#met-forget').hidden = false;
+    $('#met-forget-box').hidden = false;
+    $('#met-again').hidden = !metCanScan();
+    $('#met-again').lastChild.textContent = 'Scan another card';
+    metMsg(again ? `${m.first} is already on your list.` : '');
+  };
+  const metFound = async code => {
+    metStop();
+    try {
+      const r = await api('met/scan', { code });
+      if (r.met) {
+        const i = MET.list.findIndex(x => x.id === r.met.id);
+        if (i >= 0) MET.list.splice(i, 1);
+        MET.list.unshift(r.met);
+        renderMetList();
+        return metShow(r.met, r.again);
+      }
+      $('#met-camera').hidden = true;
+      $('#met-again').hidden = false;
+      $('#met-again').lastChild.textContent = 'Scan another card';
+      metMsg(r.self ? "That's your own card. Scan another member's card."
+        : r.new ? "A new member! Their name shows here after their welcome call. Say hello."
+        : "This card doesn't show anyone. It may not be a current member's card.");
+    } catch (e) {
+      metNoCamera(e.message);
+    }
+  };
+  // Notes save a moment after typing stops, and right away when the panel closes or the app is put away.
+  const metSave = () => {
+    clearTimeout(MET.saveTimer);
+    const m = MET.open, note = $('#met-note').value;
+    if (!m || note === (m.note || '')) return MET.saving;
+    const sent = note;
+    MET.saving = api(`met/${m.id}/note`, { note: sent }).then(r => {
+      m.note = r.note;
+      if (MET.open === m && $('#met-note').value === sent) $('#met-note-help').textContent = 'Saved. Only you can see it.';
+      renderMetList();
+    }).catch(e => { if (MET.open === m) $('#met-note-help').textContent = `Not saved yet. ${e.message}`; });
+    return MET.saving;
+  };
+  $('#met-note').addEventListener('input', () => { clearTimeout(MET.saveTimer); MET.saveTimer = setTimeout(metSave, 700); });
+  $('#met-note').addEventListener('blur', metSave);
+  const metOpen = m => {
+    $('#met-scrim').hidden = false;
+    if (m) { metShow(m); $('#met-close').focus(); } else { metStart(); $('#met-close').focus(); }
+  };
+  const metClose = () => {
+    metSave();
+    metStop();
+    MET.open = null;
+    $('#met-scrim').hidden = true;
+  };
+  $('#met-scan-btn').addEventListener('click', () => metOpen(null));
+  $('#met-again').addEventListener('click', () => { metSave(); MET.open = null; metStart(); });
+  $('#met-close').addEventListener('click', metClose);
+  $('#met-scrim').addEventListener('click', e => { if (e.target.id === 'met-scrim') metClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#met-scrim').hidden && $('#face-scrim').hidden) metClose(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !$('#met-scrim').hidden) { metSave(); metStop(); } });
+  $('#met-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-met]');
+    const m = b && MET.list.find(x => String(x.id) === b.dataset.met);
+    if (m) metOpen(m);
+  });
+  $('#met-forget').addEventListener('click', () => {
+    $('#met-forget-q').textContent = `Take ${MET.open.first} off your list? Your note about them goes too.`;
+    $('#met-forget').hidden = true; $('#met-forget-ask').hidden = false;
+  });
+  $('#met-forget-no').addEventListener('click', () => { $('#met-forget-ask').hidden = true; $('#met-forget').hidden = false; });
+  $('#met-forget-yes').addEventListener('click', async () => {
+    const m = MET.open;
+    clearTimeout(MET.saveTimer);
+    try { await api(`met/${m.id}/forget`, {}); }
+    catch (e) { $('#met-forget-q').textContent = e.message; return; }
+    MET.list = MET.list.filter(x => x.id !== m.id);
+    renderMetList();
+    MET.open = null;
+    metClose();
+    toast(`${m.first} is off your list.`);
+  });
 
   /* ---------- MEMBERS NEAR YOU (sample members, all fictional) ---------- */
   // From /api/finder: approved members only, with each member's own sharing choices (DESIGN.md D13).
@@ -2582,10 +2807,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (!CARD_CODE || box.dataset.done === CARD_CODE) return;
     box.dataset.done = CARD_CODE;
     box.innerHTML = '';
+    // Without the code library there's no code to show. Say so, rather than draw one that won't scan.
     if (window.QRCode) {
       box.innerHTML = qrSVG(CARD_CODE);
     } else {
-      box.innerHTML = sampleCode();
+      box.dataset.done = '';
+      box.innerHTML = `<p class="qr-missing">Your code didn't load. Check your connection, then close the club app and open it again. At the door, the greeter can also find you by name.</p>`;
     }
   };
   const renderQR = () => makeQR($('#qr'), 220);
@@ -2718,9 +2945,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const joinedOnly = m.status === 'candidate';  // not a full member until the welcome call
     $$('[data-me-sinceline]').forEach(el => el.textContent = `${joinedOnly ? 'Joined' : 'A member since'} ${m.member_since || TODAY.getFullYear()}`);
     $('[data-since-label]').textContent = joinedOnly ? 'Joined' : 'Member since';
-    // Names, and the card scanner that will show them, are for approved members only (CLAUDE.md privacy rules).
+    // Names, and the card scanner that shows them, are for approved members only (CLAUDE.md privacy rules).
     const approved = ['current', 'soon', 'grace', 'lifetime'].includes(m.status);
     $('#met-card').hidden = !approved;
+    if (approved) { paintMetIntro(); loadMet(); } else { MET.list = []; renderMetList(); }
     $('[data-share-who]').textContent = m.status === 'lapsed'
       ? `While your membership has lapsed, other members don't see you. Once you renew, they see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee.`
       : `Other members always see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
@@ -3348,6 +3576,61 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   renderFinder();
   renderNearby('join');
   countNote();
+
+  // Members app: never on the way in (joining, signing in), mid-payment or with an editor open.
+  const APP_BUSY = () => {
+    const v = ($$('.view').find(el => !el.hidden) || {}).id || '';
+    if (!['view-members', 'view-card', 'view-renew', 'view-profile'].includes(v)) return true;
+    if ($$('.pp-panel').some(el => !el.hidden)) return true;
+    return editing.contact || editing.addr.some(Boolean);
+  };
+  /* ---------- Picking up a new version by itself (owner, 2026-12-15) ----------
+     The page is served "no-cache" with an ETag, so a reload always gets the newest code. Every 20
+     minutes while the app is open, and when it comes back into view, ask the server whether the
+     page has changed. If it has, reload at a quiet moment: at once while the app is out of sight,
+     or after 2 minutes with no taps or typing. Never with a panel open, the cursor in a field, the
+     camera on, or something typed and not yet saved. The same code is in both apps. */
+  const FRESH = { tag: null, stale: false, checkedAt: 0, usedAt: Date.now(), typed: new Set() };
+  const pageTag = async () => {
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+    return r.ok ? (r.headers.get('ETag') || r.headers.get('Last-Modified')) : null;
+  };
+  const checkFresh = async () => {
+    FRESH.checkedAt = Date.now();
+    try {
+      const tag = await pageTag();
+      if (!tag) return;
+      if (!FRESH.tag) FRESH.tag = tag;
+      else if (tag !== FRESH.tag) FRESH.stale = true;
+    } catch (e) { /* offline: try again next time */ }
+    if (FRESH.stale) reloadIfQuiet();
+  };
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, () => { FRESH.usedAt = Date.now(); }, { passive: true, capture: true }));
+  // Typing that the page hasn't sent anywhere yet: any text field with something in it, still on screen.
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.matches && t.matches('input:not([type=search]):not([type=checkbox]):not([type=radio]), textarea')) FRESH.typed.add(t);
+  }, true);
+  const busy = () => {
+    const a = document.activeElement;
+    if (a && a.matches && a.matches('input, textarea, select')) return true;
+    if ($$('.scrim, .qr-full').some(el => !el.hidden)) return true;
+    if ($$('video').some(v => v.srcObject)) return true;
+    FRESH.typed = new Set([...FRESH.typed].filter(t => t.isConnected && t.value && t.offsetParent));
+    if (FRESH.typed.size) return true;
+    return APP_BUSY();
+  };
+  const reloadIfQuiet = () => {
+    if (!FRESH.stale || busy()) return;
+    if (document.visibilityState === 'hidden' || Date.now() - FRESH.usedAt > 2 * 60e3) location.reload();
+  };
+  setInterval(() => { if (document.visibilityState === 'visible') checkFresh(); }, 20 * 60e3);
+  setInterval(reloadIfQuiet, 30e3);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') reloadIfQuiet();
+    else if (Date.now() - FRESH.checkedAt > 60e3) checkFresh();
+  });
+  checkFresh();
   boot();
 })();
 </script>

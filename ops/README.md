@@ -29,7 +29,7 @@ One server can hold several sites (for example `staging` and `prod`). For a site
 | uWSGI | `/etc/azavclub/SITE.uwsgi.ini`, socket `/run/azavclub-SITE/uwsgi.sock` |
 | Code, Python, pages, uploads | `/srv/azavclub/SITE/app`, `venv`, `www`, `media` |
 | Database | `azavclub_SITE`, user `azavclub_SITE@localhost` |
-| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run), `azavclub-newsletter-SITE.timer` (every 15 minutes) and `azavclub-reminders-SITE.timer` (renewal reminder emails, each morning at 9:30 Arizona time) |
+| Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run), `azavclub-newsletter-SITE.timer` (every 15 minutes) `azavclub-reminders-SITE.timer` (renewal reminder emails, each morning at 9:30 Arizona time) and `azavclub-handoffs-SITE.timer` (reminders about dues on their way to the Treasurer, each morning at 7:00, D29) |
 | Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
 | Maintenance switch | `/var/lib/azavclub/SITE.maintenance`: while it exists, the API answers "moving to a new server, try again in a few minutes" |
 | Nightly backups | `/var/backups/azavclub/` (encrypted, last 14 kept) |
@@ -252,8 +252,8 @@ Then, on the blog server, remove each piece that was added:
 
 ```sh
 # The app service and its timers
-sudo systemctl disable --now azavclub-poc azavclub-pending-poc.timer azavclub-newsletter-poc.timer azavclub-reminders-poc.timer
-sudo rm -f /etc/systemd/system/azavclub-poc.service /etc/systemd/system/azavclub-{pending,newsletter,reminders}-poc.{service,timer}
+sudo systemctl disable --now azavclub-poc azavclub-pending-poc.timer azavclub-newsletter-poc.timer azavclub-reminders-poc.timer azavclub-handoffs-poc.timer
+sudo rm -f /etc/systemd/system/azavclub-poc.service /etc/systemd/system/azavclub-{pending,newsletter,reminders,handoffs}-poc.{service,timer}
 
 # Drive times: the routing engine, its container image and the map (podman itself stays installed)
 sudo systemctl disable --now azavclub-osrm
@@ -300,7 +300,7 @@ Test any script change with a rehearsal or a restore test before relying on it.
 - **Pin the Python packages** (`pip freeze` into a lock file), so a new server gets exactly the tested versions.
 - **MariaDB upgrades.** After a major MariaDB upgrade, run `sudo mariadb-upgrade`. The blog server had skipped it after 10.3 to 10.6, which broke `mysqldump --routines` until the owner ran it on 2026-12-08. `backup.sh` skips stored routines anyway, since the app has none.
 - **The club's real email address.** The test site sends from, and members write to, the testing Gmail account: `MAIL_FROM="AZAVClub <azavclub.testing@gmail.com>"` and `CLUB_EMAIL=azavclub.testing@gmail.com` in `/etc/azavclub/poc.env` (set 2026-12-09). The real site uses the club's own account: set both to `azavclub@gmail.com` in the production settings file, and make the Gmail API token for that account (`server/tools/gmail_token.py`). Staging can keep the testing account.
-- **The next meeting.** `NEXT_MEETING` is one sentence on the Join page, for example `NEXT_MEETING="Our next meeting is the general meeting on Tuesday, January 27."`. Update it after each meeting and restart the app, or clear it so the line is left out. The Communications app will take this over.
+- **The next meeting.** `NEXT_MEETING` is one sentence on the Join page, for example `NEXT_MEETING="Our next meeting is the general meeting on Wednesday, January 27."`. Update it after each meeting and restart the app, or clear it so the line is left out. The Communications app will take this over.
 
 ## The planned production stack
 

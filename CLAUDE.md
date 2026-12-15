@@ -7,7 +7,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | File | Holds |
 | --- | --- |
 | `STATUS.md` | Open work, open questions and the test site's current state. Read it first. |
-| `DESIGN.md` | Each decision (D1 to D27): status, who decided, why, where in the code |
+| `DESIGN.md` | Each decision (D1 to D30): status, who decided, why, where in the code |
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |
@@ -75,7 +75,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **Candidates (paid, before the welcome call):** no names. Counts by interest and drive times from their address.
 - **Approved members:** name, portrait (D27: a face counts as a name), picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
 - **Addresses** go to OpenStreetMap's lookup with no name attached. Map points never leave the server; only rounded drive times and counts do.
-- **Club card QR:** an opaque token only, never a name, number or address. A scanner's notes on another member are private to them.
+- **Club card QR:** an opaque token only, never a name, number or address. Scanning another member's card shows no more than the Members tab would (D28), and a scanner's notes on another member are private to them.
 
 ## Screens and style
 
@@ -93,7 +93,7 @@ Passwords are hard for this audience, so there are none. See `DESIGN.md` D1 befo
 
 - **The emailed 6-digit code is the main way in.** On iPhone an email link opens Safari, not the Home Screen app, and members don't copy and paste links. Every sign-in email carries a code and a link.
 - **Links:** self-requested links expire after 30 minutes; links officers send (by email, or as a code to scan in person at a meeting) expire after 7 days. Links are tap-to-confirm, so email scanners that "click" them don't use them up. A link arrives as `/members/#link:TOKEN`, in the fragment, so it never reaches server logs.
-- **Fingerprint or face (passkeys):** offered after the first sign-in, only where the device has a reader or face unlock. The Sign in screen puts the emailed code first on a device that hasn't used fingerprint or face before (`azav-passkey` in localStorage). Officers must use passkeys. Use `py_webauthn`; never write custom crypto.
+- **Fingerprint or face (passkeys):** offered after the first sign-in, only where the device has a reader or face unlock. The Sign in screen puts the emailed code first on a device that hasn't used fingerprint or face before (`azav-passkey` in localStorage). Officers may sign in any way, like members; fingerprint or face is simply the most convenient (owner, 2026-12-15). Use `py_webauthn`; never write custom crypto.
 - **Passkey domain:** the WebAuthn RP ID is the registrable domain `azavclub.com`, even on a subdomain. Changing it later invalidates every member's passkey.
 
 ## The code

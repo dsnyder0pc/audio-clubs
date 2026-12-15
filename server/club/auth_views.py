@@ -151,6 +151,7 @@ def me(request):
         # The test site holds real members and emails only its testers (DESIGN.md D15).
         "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
         "club_email": settings.CLUB_EMAIL, "next_meeting": settings.NEXT_MEETING,
+        "renew_window": settings.RENEW_WINDOW_DAYS,
         # Who members send a selfie to for their portrait (DESIGN.md D27), or about changing one.
         "portrait_contact": _portrait_contact(p),
         # Public by design: PayPal's script on the page needs it to show its buttons.

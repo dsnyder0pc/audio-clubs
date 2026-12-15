@@ -140,6 +140,22 @@ class Payment(models.Model):
     # "sheet:2026" for a payment loaded from that year's tab of the membership spreadsheet:
     # one per person and tab, so importing the sheet again updates it instead of adding another.
     source = models.CharField(max_length=20, blank=True, db_index=True)
+    # Cash or a check someone other than the Treasurer took, until it reaches the Treasurer (D29).
+    handoff = models.ForeignKey("Handoff", null=True, blank=True, on_delete=models.SET_NULL, related_name="payments")
+
+
+class Handoff(models.Model):
+    """Cash and checks one SC member collected, on their way to the Treasurer (DESIGN.md D29). The
+    collector names the day they expect to hand it over; both get reminders until the Treasurer
+    marks it received and deposited."""
+    collector = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    planned_on = models.DateField(null=True, blank=True)
+    changes = models.PositiveSmallIntegerField(default=0)  # new days after the first one
+    created_at = models.DateTimeField(default=timezone.now)
+    done_at = models.DateTimeField(null=True, blank=True)
+    done_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    collector_reminded_on = models.DateField(null=True, blank=True)
+    treasurer_reminded_on = models.DateField(null=True, blank=True)
 
 
 class Checkout(models.Model):
@@ -234,6 +250,19 @@ class WelcomeCall(models.Model):
     at = models.DateTimeField(default=timezone.now)
     outcome = models.CharField(max_length=40)
     note = models.TextField(blank=True)
+
+
+class Met(models.Model):
+    """One member's own record of another member whose club card they scanned at a gathering
+    (DESIGN.md D28), with a note only they can see. Nobody else, officers included, reads it."""
+    owner = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="met")
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="+")
+    note = models.TextField(blank=True)
+    first_at = models.DateTimeField(default=timezone.now)
+    last_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "person"], name="met_once")]
 
 
 class Setting(models.Model):

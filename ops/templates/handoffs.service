@@ -1,0 +1,16 @@
+# Managed by ops/provision.sh. Reminders about dues on their way to the Treasurer (DESIGN.md D29), site "@SITE@".
+[Unit]
+Description=AZAVClub hand-off reminders, site "@SITE@"
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+User=azavclub
+Group=azavclub
+EnvironmentFile=/etc/azavclub/@SITE@.env
+WorkingDirectory=@APP@/server
+ExecStart=@VENV@/bin/python manage.py handoff_reminders
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

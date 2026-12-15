@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from club import mail, rules
 from club.auth_views import issue
-from club.models import AuditEntry, CheckIn, Checkout, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn
+from club.models import AuditEntry, CheckIn, Checkout, Handoff, Met, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn
 
 
 # A made-up address that's complete, for joining (the Join form needs one, owner 2026-12-13).
@@ -170,6 +170,21 @@ class MembershipTests(Base):
         self.post(f"/api/pay/pretend/{cid}")
         self.bob.refresh_from_db()
         self.assertEqual(self.bob.term_end, rules.add_year(end))
+
+    def test_no_renewing_while_paid_well_ahead(self):
+        """Renewing opens RENEW_WINDOW_DAYS before the renewal date (owner, 2026-12-15), so a member
+        who can't remember whether they renewed can't pay a second year by mistake."""
+        self.sign_in_as(self.bob)
+        self.bob.term_end = rules.today() + timedelta(days=46)
+        self.bob.save()
+        r = self.post("/api/renew")
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()["why"], "paid-ahead")
+        self.assertFalse(Checkout.objects.filter(person=self.bob).exists())
+        self.bob.term_end = rules.today() + timedelta(days=45)
+        self.bob.save()
+        self.assertEqual(self.post("/api/renew").status_code, 200)
+        self.assertEqual(self.client.get("/api/me").json()["renew_window"], 45)
 
     def test_lapsed_renewal_starts_today(self):
         frank = Person.objects.get(email="frank.delgado@example.com")
@@ -501,9 +516,9 @@ class DriveTimeTests(Base):
 class SiteSettingsTests(Base):
     def test_the_page_gets_the_next_meeting_and_club_email_from_settings(self):
         """The Join page once advertised a made-up shootout on Dec 12, the day of the SC demo (2026-12-09)."""
-        with override_settings(NEXT_MEETING="Our next meeting is on Tuesday, January 27.", CLUB_EMAIL="club@example.org"):
+        with override_settings(NEXT_MEETING="Our next meeting is on Wednesday, January 27.", CLUB_EMAIL="club@example.org"):
             r = self.client.get("/api/me").json()
-        self.assertEqual(r["next_meeting"], "Our next meeting is on Tuesday, January 27.")
+        self.assertEqual(r["next_meeting"], "Our next meeting is on Wednesday, January 27.")
         self.assertEqual(r["club_email"], "club@example.org")
         with override_settings(NEXT_MEETING="", CLUB_EMAIL=""):
             r = self.client.get("/api/me").json()
@@ -574,7 +589,8 @@ class HostileInputTests(Base):
     POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
-             "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove"]
+             "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
+             "met/scan", "met/1/note", "met/1/forget", "sc/handoff/day", "sc/handoff/1/received"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
@@ -2061,10 +2077,10 @@ class NewsletterTests(Base):
             self.assertEqual((o["month"], o["late"]), ("2027-02", True))
             self.assertIn("February 17 at 9:00 am", o["scheduled"])
         n = Newsletter.objects.get()
-        with override_settings(NEXT_MEETING="Our next meeting is on Tuesday, January 27."):
+        with override_settings(NEXT_MEETING="Our next meeting is on Wednesday, January 27."):
             text = newsletter.letter(n, self.bob).text()
         self.assertIn("Open the newsletter", text)
-        self.assertIn("Tuesday, January 27", text)
+        self.assertIn("Wednesday, January 27", text)
         OutboxEmail.objects.all().delete()
         n.send_at, n.sent_at = self.at(2027, 1, 14, 9), None
         n.save()
@@ -2608,3 +2624,213 @@ class PortraitTests(Base):
         self.add_for_bob()
         self.sign_in_as(self.bob)  # with a portrait: whom to ask to change it
         self.assertEqual(self.client.get("/api/me").json()["portrait_contact"]["first"], self.friend.first)
+
+
+class MetTests(Base):
+    """Scanning another member's club card (DESIGN.md D28): an approved member sees what the Members
+    tab would show them, keeps a private note, and learns nothing the tab wouldn't tell them."""
+
+    def setUp(self):
+        super().setUp()
+        st = {p: rules.status(p) for p in Person.objects.all()}
+        approved = ("current", "soon", "grace", "lifetime")
+        self.friend = Person.objects.get(email="linda.park@example.com")
+        self.candidate = next(p for p, s in st.items() if s == "candidate")
+        self.lapsed = next(p for p, s in st.items() if s == "lapsed")
+        self.assertIn(st[self.bob], approved)
+        self.assertIn(st[self.friend], approved)
+        self.sign_in_as(self.bob)
+
+    def scan(self, code):
+        return self.post("/api/met/scan", {"code": code})
+
+    def test_scanning_a_member_shows_their_card_and_remembers_them(self):
+        r = self.scan(self.friend.card_token).json()
+        m = r["met"]
+        self.assertEqual(m["name"], self.friend.name)
+        self.assertFalse(r["again"])
+        for never in ("addresses", "city", "email_address", "card_token", "home_lat", "status"):
+            self.assertNotIn(never, m)
+        self.assertNotIn(self.friend.card_token, json.dumps(r))
+        # The card's QR code as the app draws it, lower case and all, finds them too.
+        r = self.scan("AZAVClub card " + self.friend.card_token.lower()).json()
+        self.assertTrue(r["again"])
+        self.assertEqual(Met.objects.filter(owner=self.bob).count(), 1)
+        self.assertTrue(AuditEntry.objects.filter(actor=self.bob, action="met-scan", subject=self.friend).exists())
+        self.assertEqual([x["name"] for x in self.client.get("/api/met").json()["met"]], [self.friend.name])
+
+    def test_cards_that_arent_current_tell_nothing(self):
+        self.assertEqual(self.scan(self.candidate.card_token).json(), {"new": True})
+        self.assertEqual(self.scan(self.bob.card_token).json(), {"self": True})
+        unknown = [self.scan(c).json() for c in (self.lapsed.card_token, "ZZZZ-ZZZZ", "", "x" * 5000)]
+        self.assertTrue(all(u == {"unknown": True} for u in unknown), unknown)
+        self.assertFalse(Met.objects.exists())
+        self.friend.removed_on = date(2026, 12, 1)
+        self.friend.save()
+        self.assertEqual(self.scan(self.friend.card_token).json(), {"unknown": True})
+
+    def test_only_approved_members_scan(self):
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.scan(self.friend.card_token).status_code, 401)
+        self.assertEqual(self.client.get("/api/met").status_code, 401)
+        for who in (self.candidate, self.lapsed):
+            self.client.post("/api/auth/signout")
+            self.sign_in_as(who)
+            self.assertEqual(self.scan(self.friend.card_token).status_code, 403)
+            self.assertEqual(self.client.get("/api/met").status_code, 403)
+        self.assertEqual(self.client.get("/api/met/scan").status_code, 405)
+
+    def test_notes_are_private_to_whoever_wrote_them(self):
+        mid = self.scan(self.friend.card_token).json()["met"]["id"]
+        r = self.post(f"/api/met/{mid}/note", {"note": "  Has a pair of Quads.\x00 "})
+        self.assertEqual(r.json()["note"], "Has a pair of Quads.")
+        self.assertEqual(self.post(f"/api/met/{mid}/note", {"note": "x" * 9000}).json()["note"], "x" * 2000)
+        self.assertEqual(self.post(f"/api/met/{mid}/note", {"note": ["x"]}).status_code, 400)
+        # Someone else can neither read nor change it, and the friend never learns of it.
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.friend)
+        self.assertEqual(self.post(f"/api/met/{mid}/note", {"note": "mine now"}).status_code, 404)
+        self.assertEqual(self.post(f"/api/met/{mid}/forget").status_code, 404)
+        self.assertEqual(self.client.get("/api/met").json()["met"], [])
+        self.assertNotIn("x" * 50, self.client.get("/api/me").content.decode())
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.post(f"/api/met/{mid}/forget").status_code, 200)
+        self.assertFalse(Met.objects.exists())
+
+    def test_someone_who_lapses_drops_off_the_list(self):
+        self.scan(self.friend.card_token)
+        Payment.objects.filter(person=self.friend).delete()
+        self.friend.lifetime = False
+        self.friend.term_end = date(2020, 1, 1)
+        self.friend.household_of = None
+        self.friend.save()
+        self.assertNotIn(rules.status(self.friend), ("current", "soon", "grace", "lifetime"))
+        self.assertEqual(self.client.get("/api/met").json()["met"], [])
+        self.assertEqual(Met.objects.count(), 1, "kept, in case they renew")
+
+    def test_guessing_card_codes_is_cut_off(self):
+        for i in range(12):
+            self.assertEqual(self.scan(f"ZZZZ-ZZ{i:02d}").status_code, 200)
+        self.assertEqual(self.scan(self.friend.card_token).status_code, 429)
+
+    def test_erasing_a_duplicate_takes_notes_about_them(self):
+        self.scan(self.friend.card_token)
+        officer = Person.objects.get(email="hal.simmons@example.com")
+        Role.objects.create(person=officer, role="secretary", start=date(2026, 1, 1))
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(officer)
+        self.assertEqual(self.post(f"/api/sc/person/{self.friend.pk}/remove", {"reason": "duplicate"}).status_code, 200)
+        self.assertFalse(Met.objects.exists())
+
+
+class HandoffTests(Base):
+    """Dues collected by anyone but the Treasurer (DESIGN.md D29): the Treasurer hears at once, and
+    both get reminders on the planned day and every day after, until it's marked received."""
+
+    def setUp(self):
+        super().setUp()
+        from club import handoffs
+        self.h = handoffs
+        Role.objects.filter(role="treasurer").delete()
+        self.treasurer = Person.objects.get(email="hal.simmons@example.com")
+        Role.objects.create(person=self.treasurer, role="treasurer", start=date(2026, 1, 1))
+        self.collector = Person.objects.get(email="linda.park@example.com")
+        Role.objects.filter(person=self.collector).delete()
+        Role.objects.create(person=self.collector, role="president", start=date(2026, 1, 1))
+        self.frank = Person.objects.get(email="frank.delgado@example.com")
+        self.today = rules.today()
+        self.sign_in_as(self.collector)
+        OutboxEmail.objects.all().delete()
+
+    def to(self, person):
+        return list(OutboxEmail.objects.filter(to=person.email).order_by("id").values_list("subject", flat=True))
+
+    def record(self, who, **extra):
+        return self.post("/api/sc/payment", {"method": "cash", "person_id": who.pk, **extra})
+
+    def test_recording_tells_the_treasurer_with_the_day(self):
+        day = self.today + timedelta(days=3)
+        r = self.record(self.bob, handoff_on=day.isoformat()).json()
+        self.assertEqual(r["handoff"]["planned_on"], day.isoformat())
+        self.assertEqual(r["handoff"]["changes_left"], 2)
+        m = OutboxEmail.objects.get(to=self.treasurer.email)
+        self.assertIn("Linda took dues", m.subject)
+        self.assertIn(f"{day:%B} {day.day}", m.body)
+        self.assertIn(self.bob.name, m.body)
+        # A second payment joins the same hand-off, and the Treasurer hears about that too.
+        self.record(self.frank)
+        self.assertEqual(Handoff.objects.count(), 1)
+        self.assertEqual(Handoff.objects.get().payments.count(), 2)
+        self.assertIn("$70.00", OutboxEmail.objects.filter(to=self.treasurer.email).last().body)
+
+    def test_the_treasurers_own_collections_need_no_handoff(self):
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.treasurer)
+        OutboxEmail.objects.all().delete()
+        self.assertIsNone(self.record(self.bob).json()["handoff"])
+        self.assertFalse(Handoff.objects.exists())
+        self.assertEqual(OutboxEmail.objects.count(), 0)
+
+    def test_a_day_set_later_is_a_second_email_and_changes_are_limited(self):
+        self.record(self.bob)
+        self.assertIn("hasn't said yet", OutboxEmail.objects.get(to=self.treasurer.email).body)
+        for n in range(1, 4):
+            r = self.post("/api/sc/handoff/day", {"on": (self.today + timedelta(days=n)).isoformat()})
+            self.assertEqual(r.status_code, 200, n)
+        self.assertEqual(r.json()["mine"]["changes_left"], 0)
+        self.assertEqual(len(self.to(self.treasurer)), 4)  # recorded, then each new day
+        r = self.post("/api/sc/handoff/day", {"on": (self.today + timedelta(days=9)).isoformat()})
+        self.assertEqual(r.status_code, 409)
+        for bad in ["", "yesterday", (self.today - timedelta(days=1)).isoformat(), (self.today + timedelta(days=91)).isoformat(), ["x"]]:
+            self.assertEqual(self.post("/api/sc/handoff/day", {"on": bad}).status_code, 400, bad)
+
+    def test_reminders_on_the_day_and_every_day_after(self):
+        day = self.today + timedelta(days=2)
+        self.record(self.bob, handoff_on=day.isoformat())
+        OutboxEmail.objects.all().delete()
+        self.assertEqual(self.h.send_due(self.today + timedelta(days=1)), 0)
+        self.assertEqual(self.h.send_due(day), 2)
+        self.assertEqual(self.h.send_due(day), 0, "once a day")
+        self.assertIn("Today", self.to(self.collector)[0])
+        self.assertIn("expects to hand you dues today", self.to(self.treasurer)[0])
+        self.assertEqual(self.h.send_due(day + timedelta(days=1)), 2)
+        self.assertEqual(self.h.send_due(day + timedelta(days=2)), 2)
+        self.assertIn("Dues still with Linda", self.to(self.treasurer)[-1])
+
+    def test_no_day_means_daily_reminders_from_the_next_morning(self):
+        self.record(self.bob)
+        OutboxEmail.objects.all().delete()
+        self.assertEqual(self.h.send_due(self.today), 0)
+        self.assertEqual(self.h.send_due(self.today + timedelta(days=1)), 2)
+        self.assertIn("choose the day", OutboxEmail.objects.get(to=self.collector.email).body)
+
+    def test_only_the_treasurer_marks_it_received_and_that_stops_everything(self):
+        self.record(self.bob)
+        hid = self.client.get("/api/sc/handoffs").json()["mine"]["id"]
+        self.assertEqual(self.post(f"/api/sc/handoff/{hid}/received").status_code, 403)
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.treasurer)
+        listed = self.client.get("/api/sc/handoffs").json()
+        self.assertTrue(listed["treasurer"])
+        self.assertEqual([x["collector"] for x in listed["receiving"]], [self.collector.name])
+        OutboxEmail.objects.all().delete()
+        self.assertEqual(self.post(f"/api/sc/handoff/{hid}/received").status_code, 200)
+        self.assertEqual(self.post(f"/api/sc/handoff/{hid}/received").status_code, 404)
+        self.assertIn("deposited", self.to(self.collector)[0])
+        self.assertEqual(self.h.send_due(self.today + timedelta(days=5)), 0)
+        self.assertEqual(self.client.get("/api/sc/handoffs").json()["receiving"], [])
+        self.assertTrue(AuditEntry.objects.filter(action="handoff-received", subject=self.collector).exists())
+
+    def test_a_greeter_at_the_door_gets_the_same(self):
+        greeter = Person.objects.get(email="denise.rowan@example.com")
+        Role.objects.filter(person=greeter).delete()
+        Role.objects.create(person=greeter, role="greeter", start=date(2026, 1, 1))
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(greeter)
+        self.assertIsNotNone(self.record(self.bob, handoff_on=self.today.isoformat()).json()["handoff"])
+        mine = self.client.get("/api/sc/handoffs").json()
+        self.assertEqual(mine["mine"]["state"], "today")
+        self.assertNotIn("receiving", mine)
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.client.get("/api/sc/handoffs").status_code, 401)

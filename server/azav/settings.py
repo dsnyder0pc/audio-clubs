@@ -89,6 +89,9 @@ X_FRAME_OPTIONS = "DENY"
 DUES = env("DUES", "35.00")
 GRACE_DAYS = int(env("GRACE_DAYS", "60"))
 SOON_DAYS = int(env("SOON_DAYS", "60"))
+# Renewing opens this many days before a member's renewal date. Earlier, the app shows no Renew
+# button, so nobody pays a second year by mistake because they couldn't remember (owner, 2026-12-15).
+RENEW_WINDOW_DAYS = int(env("RENEW_WINDOW_DAYS", "45"))
 # Renewal reminder emails (club/reminders.py, DESIGN.md D11): this many days from a member's
 # renewal date, negative before it. "off" stops them all, such as before production's first day.
 REMINDER_DAYS = [int(d) for d in env("REMINDER_DAYS", "-30,-7,0,30").split(",") if d.strip()]
@@ -140,7 +143,7 @@ CLUB_EMAIL = env("CLUB_EMAIL", "" if "noreply" in _from_addr or "no-reply" in _f
 # gets a message from it. "name+anything@" matches "name@". Empty (production) sends to anyone.
 MAIL_ONLY_TO = [a.strip().lower() for a in env("MAIL_ONLY_TO", "").split(",") if a.strip()]
 # One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
-# general meeting on Tuesday, January 27." Empty shows nothing. The Communications app will own this.
+# general meeting on Wednesday, January 27." Empty shows nothing. The Communications app will own this.
 NEXT_MEETING = env("NEXT_MEETING", "")
 GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
