@@ -16,7 +16,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 
 ## Never break these
 
-- **The repo is public.** Never commit secrets, settings files, real member data, the owner's personal domain or private links. Sample data stays fictional (`@example.com`). Secrets and site config live on the server under `/etc/azavclub/`.
+- **The repo is public.** Never commit secrets, settings files, real member data, the owner's personal domain or private links. In notes, comments, tests and commit messages, refer to club people by their role ("the President", "a tester"), never by name; the git-ignored `TODO.md` may use names. Sample data stays fictional (`@example.com`). Secrets and site config live on the server under `/etc/azavclub/`.
 - **Members' privacy.** Follow the privacy rules below, the security rules in `DESIGN.md` D4 (treat every request as hostile; add a `HostileInputTests` case for any new endpoint) and the audit log rules in D21.
 - **The test site has real members.** Read only counts and statuses there, never members' details. Never run `seed_demo` there. It emails only the testers in `MAIL_ONLY_TO`. It runs on the owner's personal server, which hosts other sites and an older `azavclub` database: never change that server's existing schemas; the test site uses only `azavclub_poc`.
 - **Production changes need the owner.** Read and report freely; ask before changing anything on a server, emailing members, or taking money.
