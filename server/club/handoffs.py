@@ -1,4 +1,4 @@
-"""Getting cash and checks to the Treasurer (DESIGN.md D29, asked for by John, 2026-12-15).
+"""Getting cash and checks to the Treasurer (DESIGN.md D29, asked for by the President, 2026-12-15).
 
 Members often hand dues to an officer at a meeting. When anyone but the Treasurer records cash or
 a check in the SC app, it joins that person's open hand-off: everything they've collected and not

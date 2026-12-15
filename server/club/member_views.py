@@ -622,7 +622,7 @@ WELCOME_FIRST = ("You'll see members' names once a Steering Committee member has
 def finder(request):
     """Every welcomed member, by name, for welcomed members only (DESIGN.md D13, D19): name, picked
     interests, a drive time rounded up to 5 minutes (None if unknown), and only what each member
-    chose to share. Nearest first; the page filters by distance (John, 2026-12-12).
+    chose to share. Nearest first; the page filters by distance (the President, 2026-12-12).
     Never a city or an address. Every look is recorded in the audit log."""
     me = request.person
     if rules.status(me) not in APPROVED:

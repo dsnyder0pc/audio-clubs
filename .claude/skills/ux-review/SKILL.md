@@ -116,7 +116,7 @@ do**. Then check:
     second, says when to use it, or is hidden until it can work. Ask of every primary
     button: "what happens if a first-timer presses this?" If the honest answer is "it
     fails", the screen is wrong, even if the error message is clear. Example (2026-12-12):
-    Jim came from a renewal reminder email to a Sign in screen led by a big "Sign in with
+    A tester came from a renewal reminder email to a Sign in screen led by a big "Sign in with
     fingerprint or face" button. He'd never set it up, pressed it anyway, and it failed.
     The emailed code now leads on any device that has never used fingerprint or face.
 16. **Failure messages fit the likely cause and stay long enough to read.** A message

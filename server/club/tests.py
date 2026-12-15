@@ -466,7 +466,7 @@ class DriveTimeTests(Base):
         self.assertEqual(AuditEntry.objects.filter(action="finder").count(), before + 1)
 
     def test_members_far_away_or_off_the_map_are_listed_too(self):
-        """John (2026-12-12): members should find each other however far apart they live. The
+        """The President (2026-12-12): members should find each other however far apart they live. The
         page filters by distance; the server lists every approved member, nearest first, and
         members with no map point last."""
         others = [p for p in Person.objects.exclude(pk=self.bob.pk).filter(home_lat__isnull=False).order_by("pk")
@@ -1322,14 +1322,14 @@ class RosterRemovalTests(Base):
         self.assertEqual(self.remove(self.bob, reason="because").status_code, 400)
         self.assertEqual(self.remove(self.bob, reason="other").status_code, 400)  # "other" says why
         self.assertEqual(self.remove(self.linda, reason="moved").status_code, 403)  # never yourself
-        deb = Person.objects.create(name="Deb Hennessey", email="deb.h@example.com", household_of=self.bob)
+        carol = Person.objects.create(name="Carol Hennessey", email="carol.h@example.com", household_of=self.bob)
         r = self.remove(self.bob, reason="died")
         self.assertEqual(r.status_code, 409)
         self.assertIn("leads a household", r.json()["error"])
         # A household member can go; the leader's membership is untouched.
-        self.assertEqual(self.remove(deb, reason="moved").status_code, 200)
-        deb.refresh_from_db()
-        self.assertIsNone(deb.household_of)
+        self.assertEqual(self.remove(carol, reason="moved").status_code, 200)
+        carol.refresh_from_db()
+        self.assertIsNone(carol.household_of)
         self.assertEqual(self.remove(self.bob, reason="died").status_code, 200)
         self.assertEqual(self.remove(self.bob, reason="died").status_code, 409)  # already off
         # Members and greeters can't do it.
@@ -1350,7 +1350,7 @@ class RosterRemovalTests(Base):
 
 
 class JoinAddressTests(Base):
-    """John's test at the party: a made-up address went through with no word (owner, 2026-12-13)."""
+    """A tester at the party: a made-up address went through with no word (owner, 2026-12-13)."""
 
     def join(self, **a):
         return self.post("/api/join", {"name": "Pat Joiner", "email": "pat.joiner@example.org",
@@ -1391,27 +1391,27 @@ class HouseholdTests(Base):
     """One membership covers the household; only the leader adds people (DESIGN.md D25)."""
 
     def add(self, **data):
-        return self.post("/api/household/add", {"name": "Deb Hennessey", "email": "deb.h@example.com", **data})
+        return self.post("/api/household/add", {"name": "Carol Hennessey", "email": "carol.h@example.com", **data})
 
     def test_the_leader_adds_someone_who_gets_their_own_record_and_an_email(self):
         self.sign_in_as(self.bob)
         r = self.add(phone="602-555-0100")
         self.assertEqual(r.status_code, 200, r.content)
-        deb = Person.objects.get(email="deb.h@example.com")
-        self.assertEqual(deb.household_of, self.bob)
-        self.assertEqual(deb.addresses, self.bob.addresses)
-        self.assertEqual(rules.status(deb), rules.status(self.bob))
-        self.assertFalse(rules.votes(deb))
+        carol = Person.objects.get(email="carol.h@example.com")
+        self.assertEqual(carol.household_of, self.bob)
+        self.assertEqual(carol.addresses, self.bob.addresses)
+        self.assertEqual(rules.status(carol), rules.status(self.bob))
+        self.assertFalse(rules.votes(carol))
         self.assertTrue(rules.votes(self.bob) or rules.status(self.bob) not in ("current", "soon", "grace"))
         m, code, token = last_mail()
-        self.assertEqual(m.to, "deb.h@example.com")
+        self.assertEqual(m.to, "carol.h@example.com")
         self.assertIn("added you to their AZAVClub membership", m.subject)
         self.assertTrue(code and token)
-        self.assertEqual([x["name"] for x in r.json()["household"]["members"]], ["Deb Hennessey"])
-        self.assertTrue(AuditEntry.objects.filter(action="household-add", subject=deb).exists())
+        self.assertEqual([x["name"] for x in r.json()["household"]["members"]], ["Carol Hennessey"])
+        self.assertTrue(AuditEntry.objects.filter(action="household-add", subject=carol).exists())
         # She signs in with the code and sees whose membership hers comes with.
         self.client.post("/api/auth/signout")
-        self.assertEqual(self.post("/api/auth/code", {"email": deb.email, "code": code}).status_code, 200)
+        self.assertEqual(self.post("/api/auth/code", {"email": carol.email, "code": code}).status_code, 200)
         me = self.client.get("/api/me").json()["person"]
         self.assertEqual(me["household"]["leader"]["name"], self.bob.name)
         self.assertEqual(me["membership"]["household_leader"]["name"], self.bob.name)
@@ -1434,27 +1434,27 @@ class HouseholdTests(Base):
     def test_removing_someone_tells_them_and_ends_their_membership(self):
         self.sign_in_as(self.bob)
         self.add()
-        deb = Person.objects.get(email="deb.h@example.com")
-        other = Person.objects.exclude(pk__in=[self.bob.pk, deb.pk]).first()
+        carol = Person.objects.get(email="carol.h@example.com")
+        other = Person.objects.exclude(pk__in=[self.bob.pk, carol.pk]).first()
         self.assertEqual(self.post("/api/household/remove", {"id": other.pk}).status_code, 404, "not in my household")
-        r = self.post("/api/household/remove", {"id": deb.pk})
+        r = self.post("/api/household/remove", {"id": carol.pk})
         self.assertEqual(r.status_code, 200)
-        deb.refresh_from_db()
-        self.assertIsNone(deb.household_of)
-        self.assertEqual(rules.status(deb), "none")
-        self.assertEqual(last_mail()[0].to, deb.email)
+        carol.refresh_from_db()
+        self.assertIsNone(carol.household_of)
+        self.assertEqual(rules.status(carol), "none")
+        self.assertEqual(last_mail()[0].to, carol.email)
 
     def test_household_members_get_no_reminders_and_follow_a_lifetime_leader(self):
         from club import reminders
         self.sign_in_as(self.bob)
         self.add()
-        deb = Person.objects.get(email="deb.h@example.com")
-        Person.objects.filter(pk=deb.pk).update(term_end=self.bob.term_end)  # say she had paid before
-        self.assertNotIn(deb.pk, [p.pk for p in reminders.Person.objects.filter(household_of__isnull=True)])
+        carol = Person.objects.get(email="carol.h@example.com")
+        Person.objects.filter(pk=carol.pk).update(term_end=self.bob.term_end)  # say she had paid before
+        self.assertNotIn(carol.pk, [p.pk for p in reminders.Person.objects.filter(household_of__isnull=True)])
         Person.objects.filter(pk=self.bob.pk).update(lifetime=True)
-        deb.refresh_from_db()
-        self.assertEqual(rules.status(deb), "current")
-        self.assertIsNone(rules.door_verdict(deb)["renew"])
+        carol.refresh_from_db()
+        self.assertEqual(rules.status(carol), "current")
+        self.assertIsNone(rules.door_verdict(carol)["renew"])
 
     def test_officers_move_people_and_see_the_same_home(self):
         linda = Person.objects.get(email="linda.park@example.com")
@@ -1488,20 +1488,20 @@ class SharedEmailTests(Base):
     def setUp(self):
         super().setUp()
         self.sign_in_as(self.bob)
-        r = self.post("/api/household/add", {"name": "Deb Hennessey", "shared": True})
+        r = self.post("/api/household/add", {"name": "Carol Hennessey", "shared": True})
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(r.json()["shared"])
-        self.deb = Person.objects.get(name="Deb Hennessey")
+        self.carol = Person.objects.get(name="Carol Hennessey")
         self.client.post("/api/auth/signout")
 
     def test_the_welcome_goes_to_the_shared_inbox_and_its_link_signs_her_in(self):
-        self.assertIsNone(self.deb.email)
-        self.assertEqual(self.deb.inbox, self.bob.email)
+        self.assertIsNone(self.carol.email)
+        self.assertEqual(self.carol.inbox, self.bob.email)
         m = OutboxEmail.objects.filter(subject__contains="added you").order_by("-id").first()
         self.assertEqual(m.to, self.bob.email)
         self.assertIn("both sign in with this email address", m.body)
         token = re.search(r"#link:([\w-]+)", m.body).group(1)
-        self.assertEqual(self.post(f"/api/auth/link/{token}/confirm").json()["person"]["name"], "Deb Hennessey")
+        self.assertEqual(self.post(f"/api/auth/link/{token}/confirm").json()["person"]["name"], "Carol Hennessey")
 
     def test_a_code_from_the_shared_inbox_asks_who_is_using_the_app(self):
         self.post("/api/auth/email", {"email": self.bob.email})
@@ -1509,14 +1509,14 @@ class SharedEmailTests(Base):
         peek = self.client.get(f"/api/auth/link/{token}").json()
         self.assertIn(" or ", peek["name"])
         r = self.post("/api/auth/code", {"email": self.bob.email, "code": code}).json()
-        self.assertEqual({x["name"] for x in r["pick"]}, {self.bob.name, "Deb Hennessey"})
+        self.assertEqual({x["name"] for x in r["pick"]}, {self.bob.name, "Carol Hennessey"})
         self.assertFalse(self.client.get("/api/me").json()["signed_in"], "not signed in until they pick")
-        other = Person.objects.exclude(pk__in=[self.bob.pk, self.deb.pk]).first()
+        other = Person.objects.exclude(pk__in=[self.bob.pk, self.carol.pk]).first()
         self.assertEqual(self.post("/api/auth/pick", {"id": other.pk}).status_code, 400)
-        r = self.post("/api/auth/pick", {"id": self.deb.pk})
+        r = self.post("/api/auth/pick", {"id": self.carol.pk})
         self.assertEqual(r.status_code, 200)
         me = self.client.get("/api/me").json()["person"]
-        self.assertEqual((me["name"], me["email"], me["shares_email"]), ("Deb Hennessey", self.bob.email, True))
+        self.assertEqual((me["name"], me["email"], me["shares_email"]), ("Carol Hennessey", self.bob.email, True))
         # The choice is used up: picking again from this session does nothing.
         self.assertEqual(self.post("/api/auth/pick", {"id": self.bob.pk}).status_code, 410)
 
@@ -1527,46 +1527,46 @@ class SharedEmailTests(Base):
         s = self.client.session
         s["pick"]["until"] = (timezone.now() - timedelta(minutes=1)).isoformat()
         s.save()
-        self.assertEqual(self.post("/api/auth/pick", {"id": self.deb.pk}).status_code, 410)
+        self.assertEqual(self.post("/api/auth/pick", {"id": self.carol.pk}).status_code, 410)
 
     def test_her_profile_saves_without_touching_the_shared_address_and_she_can_get_her_own(self):
         self.sign_in_as_deb()
         me = self.client.get("/api/me").json()["person"]
         self.assertEqual(self.post("/api/profile", {**me, "phone": "602-555-0101"}).status_code, 200)
-        self.deb.refresh_from_db()
-        self.assertIsNone(self.deb.email)
-        self.assertEqual(self.deb.phone, "602-555-0101")
-        self.post("/api/profile", {**me, "email": "deb.own@example.com"})
+        self.carol.refresh_from_db()
+        self.assertIsNone(self.carol.email)
+        self.assertEqual(self.carol.phone, "602-555-0101")
+        self.post("/api/profile", {**me, "email": "carol.own@example.com"})
         m, code, _ = last_mail()
-        self.assertEqual(m.to, "deb.own@example.com")
+        self.assertEqual(m.to, "carol.own@example.com")
         self.assertEqual(self.post("/api/profile/email/confirm", {"code": code}).status_code, 200)
-        self.deb.refresh_from_db()
-        self.assertEqual(self.deb.email, "deb.own@example.com")
+        self.carol.refresh_from_db()
+        self.assertEqual(self.carol.email, "carol.own@example.com")
         self.assertEqual(last_mail()[0].to, self.bob.email, "the shared inbox hears about it")
 
     def sign_in_as_deb(self):
         self.post("/api/auth/email", {"email": self.bob.email})
         _, code, _ = last_mail()
         self.post("/api/auth/code", {"email": self.bob.email, "code": code})
-        self.post("/api/auth/pick", {"id": self.deb.pk})
+        self.post("/api/auth/pick", {"id": self.carol.pk})
 
     def test_one_newsletter_per_inbox_and_officers_keep_her_reachable(self):
         from club import newsletter
         ids = [p.pk for p in newsletter.recipients()]
         self.assertIn(self.bob.pk, ids)
-        self.assertNotIn(self.deb.pk, ids)
+        self.assertNotIn(self.carol.pk, ids)
         linda = Person.objects.get(email="linda.park@example.com")
         Role.objects.create(person=linda, role="secretary")
         self.sign_in_as(linda)
-        rec = self.client.get(f"/api/sc/person/{self.deb.pk}").json()["person"]
+        rec = self.client.get(f"/api/sc/person/{self.carol.pk}").json()["person"]
         self.assertEqual((rec["email"], rec["shares_email"]), (self.bob.email, True))
         # Saving her contact card with the shared address unchanged changes nothing.
-        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/edit", {"email": self.bob.email, "phone": ""}).status_code, 200)
-        self.deb.refresh_from_db()
-        self.assertIsNone(self.deb.email)
+        self.assertEqual(self.post(f"/api/sc/person/{self.carol.pk}/edit", {"email": self.bob.email, "phone": ""}).status_code, 200)
+        self.carol.refresh_from_db()
+        self.assertIsNone(self.carol.email)
         # Taking her out would leave her no way to sign in.
-        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/household", {"leader_id": None}).status_code, 400)
-        self.assertEqual(self.post(f"/api/sc/person/{self.deb.pk}/household", {"make_leader": True}).status_code, 400)
+        self.assertEqual(self.post(f"/api/sc/person/{self.carol.pk}/household", {"leader_id": None}).status_code, 400)
+        self.assertEqual(self.post(f"/api/sc/person/{self.carol.pk}/household", {"make_leader": True}).status_code, 400)
 
 
 # ---------- Importing the membership spreadsheet (club/roster.py) ----------
@@ -1608,7 +1608,7 @@ def zoe(**kw):
 
 @override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="pretend", POC=False, GEOCODER="off")
 class RosterImportTests(TestCase):
-    """Loading John's spreadsheet must be safe to repeat with a newer copy (2026-12-09)."""
+    """Loading the club's membership spreadsheet must be safe to repeat with a newer copy (2026-12-09)."""
 
     def setUp(self):
         import tempfile
@@ -2158,7 +2158,7 @@ class NewsletterTests(Base):
         self.assertNotIn(":00 am am", missed)
 
     def test_replace_keeps_the_link_even_after_sending(self):
-        """Owner, 2026-12-09: Jim can upload a fix when members report errors; the emailed link
+        """Owner, 2026-12-09: the newsletter editor can upload a fix when members report errors; the emailed link
         stays the same and opens the corrected copy."""
         from unittest import mock
         from club import newsletter

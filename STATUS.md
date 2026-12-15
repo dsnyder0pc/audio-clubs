@@ -19,17 +19,17 @@ Rules for working on the test site: read only counts and statuses, never members
 
 ## Launch punch list (2026-12-15)
 
-Everything between today and members using production on the club's droplet: the Members app live by Dec 31, and the SC app ready for door check-in at the Jan 27 meeting. Tick items off by deleting them. Details for the move are in `ops/README.md` ("The club's droplet" and "Before production").
+The owner's own actions from this list are also in `TODO.md`, their short daily checklist; keep both current. Everything between today and members using production on the club's droplet: the Members app live by Dec 31, and the SC app ready for door check-in at the Jan 27 meeting. Tick items off by deleting them. Details for the move are in `ops/README.md` ("The club's droplet" and "Before production").
 
 **Waiting on the club or the owner (these gate the rest):**
 
-- [ ] The club's DigitalOcean account, under the club's Gmail address, with the owner's card until the SC agrees unanimously on the cutover date (then Paul or John switches it to the club's card). Two-factor sign-in a second officer can reach, and a second officer on the team. Aim for about Dec 20.
-- [ ] The owner's access to the club's Gmail, PayPal and GoDaddy accounts, later in December (asked of Paul on 2026-12-15).
+- [ ] The club's DigitalOcean account, under the club's Gmail address, with the owner's card until the SC agrees unanimously on the cutover date (then the Treasurer or the President switches it to the club's card). Two-factor sign-in a second officer can reach, and a second officer on the team. Aim for about Dec 20.
+- [ ] The owner's access to the club's Gmail, PayPal and GoDaddy accounts, later in December (asked of the Treasurer on 2026-12-15).
 - Decided 2026-12-15: azavclub.com stays registered at GoDaddy, with its DNS there. At cutover the club cancels the website plan only, never the domain (`ops/README.md`, the cutover checklist).
 - [ ] The staging and production subdomains of azavclub.com, and their A records at GoDaddy.
 - [ ] The club's Google Cloud project, published "In production", and a Gmail API token for azavclub@gmail.com. The Google Wallet issuer and service account can be made at the same time, for later (D22).
 - [ ] PayPal: the club adds the owner as a limited-role user on its Business account; live REST credentials; return and webhook addresses at the production subdomain.
-- [ ] John's latest dues workbook, to load with `import_roster`.
+- [ ] the club's latest dues workbook, to load with `import_roster`.
 
 **Decisions for the SC:**
 
@@ -60,7 +60,7 @@ Everything between today and members using production on the club's droplet: the
 
 **Trying it before members do:**
 
-- [ ] Deb's new-member and household feedback, and the card scan test with her card.
+- [ ] A new member tester's feedback on joining and households, and the card scan test with their card.
 - [ ] A full `qa-test` and `ux-review` pass on staging, on Android phone and tablet and a computer.
 - [ ] One real renewal through live PayPal on production, by the owner.
 - [ ] A fresh Yahoo and Cox delivery check from production (item 8 below).
@@ -86,7 +86,7 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 - **Raised by testers:** Zeffy instead of PayPal for the next year (no fees). Not built; it's an SC question.
 - **Undecided in D11:** a last reminder at 60 days; whether reminder emails carry their own sign-in code; what auto-renew members get instead of reminders.
 - **Taking people off the roster** (DESIGN.md D26): built, for the owner to try. Open: whether officers may also erase the details of a real member who asks to be forgotten (today only a test or duplicate record is erased), and whether the reasons' wording suits the SC.
-- **Households:** built (DESIGN.md D25) and on the test site for the owner to try. Household members can share the leader's email address. No bylaw change is needed (D25). Deb is trying it as a new member; expect a batch of tweaks from her feedback.
+- **Households:** built (DESIGN.md D25) and on the test site for the owner to try. Household members can share the leader's email address. No bylaw change is needed (D25). A tester is trying it as a new member; expect a batch of tweaks from her feedback.
 
 ## Watching
 

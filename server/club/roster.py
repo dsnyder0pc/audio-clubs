@@ -1,6 +1,6 @@
 """Load the club's membership spreadsheet into the database (manage.py import_roster).
 
-The spreadsheet John keeps has one tab per year ("2026", "2025", ...), a row per person, with
+The club's membership spreadsheet has one tab per year ("2026", "2025", ...), a row per person, with
 the dues paid that year. Importing it is safe to repeat: a later copy of the sheet adds the new
 people and payments and applies what changed, and nothing else.
 
@@ -371,7 +371,7 @@ def merge(e, report):
     if p.awaiting_welcome and paid_now:
         report.issues.append((p.name, "joined in the app and not yet welcomed, but the sheet shows dues paid; left as is"))
     elif not p.approved_on and not p.awaiting_welcome:
-        # Everyone on John's sheet was welcomed the old way; the welcome (D19) is only
+        # Everyone on the club's membership sheet was welcomed the old way; the welcome (D19) is only
         # for people who join in the app (owner, 2026-12-09). Recorded as welcomed on the
         # first dues the roster tabs show, or January 1 of their first year on any tab if earlier.
         dates = [x.paid for x in e.rows if x.paid]
