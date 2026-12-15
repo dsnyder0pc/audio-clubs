@@ -7,11 +7,11 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseRedirect
+from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, paypal, rules
+from . import geo, mail, paypal, portraits, rules
 from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
 from .models import Checkout, Payment, Person, SignIn
 from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
@@ -615,7 +615,8 @@ def finder(request):
     out = []
     for p, mins in near:
         share = p.sharing if isinstance(p.sharing, dict) else {}
-        m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p)}
+        m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
+             "portrait": p.portrait or None}  # a face counts as a name (DESIGN.md D27)
         if share.get("email"):
             m["email"] = p.inbox
         if share.get("phone") and p.phone:
@@ -625,6 +626,22 @@ def finder(request):
         out.append(m)
     audit(request, "members", "finder", detail=f"{len(out)} members listed")
     return ok({"members": out, "approx": approx})
+
+
+@require_GET
+@signed_in
+def portrait(request, token, size):
+    """A member's portrait (DESIGN.md D27), only for someone who may see that member's name. Anything
+    else, including a portrait that exists but isn't theirs to see, is the same plain 404."""
+    f = portraits.path(token, size)
+    p = Person.objects.filter(portrait=token).first() if f else None
+    if not p or not portraits.may_see(request.person, p):
+        return err("Not found.", 404)
+    r = FileResponse(open(f, "rb"), content_type="image/webp")
+    # The name changes when a portrait is replaced, so a copy may be kept, but only by this browser.
+    r["Cache-Control"] = "private, max-age=86400"
+    r["X-Content-Type-Options"] = "nosniff"
+    return r
 
 
 @require_GET
@@ -652,8 +669,9 @@ def household_json(p):
     leader added. Names only, plus the email each person signs in with, for the leader."""
     lead = rules.leader(p)
     if lead:
-        return {"leader": {"name": lead.name, "first": lead.first}}
-    return {"members": [{"id": h.pk, "name": h.name, "email": h.inbox, "shares_email": h.shares_email}
+        return {"leader": {"name": lead.name, "first": lead.first, "portrait": lead.portrait or None}}
+    return {"members": [{"id": h.pk, "name": h.name, "email": h.inbox, "shares_email": h.shares_email,
+                         "portrait": h.portrait or None}
                         for h in p.household.order_by("name")],
             "can_add": rules.status(p) in CAN_LEAD, "max": HOUSEHOLD_MAX}
 

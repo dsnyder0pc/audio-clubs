@@ -286,7 +286,7 @@ Finally, delete the domain's DNS record if nothing else uses it, and check that 
 These scripts only work if they keep up with the app. When you:
 
 - **Add a setting:** add it to the new-file block in `provision.sh` with a safe default, and to `server/azav/settings.py`. Restores carry existing settings across automatically.
-- **Add files the app writes**, such as newsletter PDFs: keep them under `/srv/azavclub/SITE/media`. It's already backed up, restored and writable by the app.
+- **Add files the app writes**, such as newsletter PDFs and member portraits (`media/portraits`, which only the app can read): keep them under `/srv/azavclub/SITE/media`. It's already backed up, restored and writable by the app.
 - **Add a model:** nothing to change. `data_check` and the restore comparison pick up every table. Run a restore test after deploying.
 - **Change Nginx, uWSGI or systemd:** edit `templates/`, then run `provision.sh --configs-only` on each server. Never hand-edit the files on a server; the next run would undo it.
 - **Change the server's Ubuntu version:** build a new server and move to it, rather than upgrading in place.

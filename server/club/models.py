@@ -68,6 +68,9 @@ class Person(models.Model):
     # What the membership spreadsheet said at the last import (club/roster.py), so a later import
     # changes only what the sheet changed and never what the member has since changed in the app.
     sheet_row = models.JSONField(default=dict, blank=True)
+    # The member's drawn portrait (DESIGN.md D27): a random name for its files under MEDIA_ROOT/portraits,
+    # served only through the API to people who may see this person's name. Empty: no portrait.
+    portrait = models.CharField(max_length=32, blank=True)
     card_token = models.CharField(max_length=9, unique=True, default=new_card_token)
     user_handle = models.BinaryField(max_length=32, default=new_user_handle)
     created = models.DateTimeField(auto_now_add=True)

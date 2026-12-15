@@ -33,6 +33,7 @@ urlpatterns = [
     path("interest-counts", m.interest_counts),
     path("nearby", m.nearby),
     path("finder", m.finder),
+    path("portrait/<str:token>/<str:size>", m.portrait),
 
     path("sc/me", s.sc_me),
     path("sc/checkin", s.checkin),
@@ -50,6 +51,8 @@ urlpatterns = [
     path("sc/person/<int:pk>/edit", s.person_edit),
     path("sc/person/<int:pk>/household", s.person_household),
     path("sc/person/<int:pk>/remove", s.person_remove),
+    path("sc/person/<int:pk>/portrait", s.person_portrait),
+    path("sc/person/<int:pk>/portrait/remove", s.person_portrait_remove),
     path("sc/person/<int:pk>/restore", s.person_restore),
     path("sc/send-link", s.send_link),
     path("sc/map-checks", s.map_checks),

@@ -102,6 +102,9 @@ NEARBY_MINUTES = int(env("NEARBY_MINUTES", "30"))
 # Census Bureau, which refuses DigitalOcean servers) or off (tests).
 GEOCODER = env("GEOCODER", "nominatim")
 
+# Member portraits (DESIGN.md D27): members email their selfie to whoever holds this role.
+PORTRAIT_ROLE = env("PORTRAIT_ROLE", "secretary")
+
 # Uploaded files (newsletter PDFs). On a server: /srv/azavclub/SITE/media, which Nginx serves at
 # /newsletters/ (ops/templates/nginx-https.conf).
 MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))

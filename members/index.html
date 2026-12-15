@@ -277,6 +277,19 @@ main {
   border: 1px solid var(--accent-line);
 }
 .members .who { min-width: 0; }
+/* Member portraits (DESIGN.md D27): a round crop of the face in lists, the whole square when opened.
+   The drawings put the face a little above the middle, so the crop zooms in around that point. */
+.face { flex: none; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; padding: 0;
+  border: 1px solid var(--accent-line); background: #1a1816; display: block; }
+.face img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.25); transform-origin: 50% 35%; }
+button.face { cursor: pointer; min-height: 0; }
+button.face:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Square, and never taller than the screen leaves room for, so the name and Close stay in view. */
+.face-large { width: min(100%, 62vh); height: auto; aspect-ratio: 1; object-fit: cover; margin: 0 auto;
+  border-radius: 16px; display: block; background: #1a1816; }
+.face-me { width: 128px; height: 128px; }
+.picture-row { display: flex; gap: 18px; align-items: center; }
+.club-card .face-me { margin: 4px auto 0; }
 .members .who b { display: block; font-weight: 600; }
 .members .who span { display: block; color: var(--text-2); font-size: 16px; }
 
@@ -600,6 +613,7 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .finder-card { display: flex; flex-direction: column; gap: 12px; }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
 .finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
+.finder-card .avatar { width: 64px; height: 64px; font-size: 24px; }
 .finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
 .finder-card .chips { margin-top: 0; }
 .chip.match { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
@@ -1091,6 +1105,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card" id="contact-card"></div>
         <div class="card" id="address-card"></div>
         <div class="card" id="household-card" hidden></div>
+        <div class="card stack" id="picture-card" hidden></div>
 
         <div class="card stack">
           <div class="section-title"><h3>Areas of interest</h3><p class="muted"><span data-tap>Tap</span> to turn on or off.</p></div>
@@ -1314,6 +1329,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="club-card-head"><img src="../assets/azav-logo-96.png" width="44" height="44" alt=""><span class="brand-name">AZAVClub</span></div>
           <button type="button" class="qr-frame" id="qr-open" aria-label="Show the code full screen"><div id="qr" role="img" aria-label="Your check-in code"></div></button>
           <p class="qr-hint"><span data-tap>Tap</span> the code to make it bigger.</p>
+          <div class="face face-me" id="card-face" hidden></div>
           <h2 class="club-card-name" data-me-cardname></h2>
           <div data-status-badge></div>
           <p class="muted num" data-me-sinceline></p>
@@ -1396,6 +1412,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   <div id="qr-full-code"></div>
   <p class="qr-full-name" data-me-cardname></p>
   <p class="qr-full-hint"><span data-tap>Tap</span> anywhere to close</p>
+</div>
+
+<!-- ============ A MEMBER'S PORTRAIT, LARGER (DESIGN.md D27) ============ -->
+<div class="scrim" id="face-scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="face-title">
+    <div class="stack">
+      <img class="face-large" id="face-img" alt="" width="1024" height="1024">
+      <h2 id="face-title"></h2>
+      <button class="btn btn-secondary" type="button" id="face-close">Close</button>
+    </div>
+  </div>
 </div>
 
 <!-- ============ ADD TO WALLET (prototype stand-in) ============ -->
@@ -2280,8 +2307,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     return `Under ${halves % 2 ? `${whole}½` : whole} hours away`;
   };
   const listJoin = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
+  // A member's portrait (DESIGN.md D27). The server sends a portrait only to people who may see
+  // that member's name. `large` gives the button that opens the whole picture.
+  const faceSrc = (token, size = 's') => `/api/portrait/${encodeURIComponent(token)}/${size}`;
+  const faceImg = (token, size = 's') => `<img src="${faceSrc(token, size)}" alt="" width="64" height="64" decoding="async" data-face-img>`;
   const finderCard = (m, highlight = new Set()) => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
+    const face = m.portrait
+      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+      : `<div class="avatar" aria-hidden="true">${esc(initials)}</div>`;
     const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
     const drive = m.mins != null ? driveText(m.mins) : m.preview ? 'Your drive time, rounded up to 5 minutes' : 'Drive time not known yet';
     const sub = m.away ? `${esc(m.away)}. ${drive} when home.` : drive;
@@ -2289,7 +2323,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (m.email) contact.push(`<a class="btn btn-secondary" href="mailto:${esc(m.email)}"><svg aria-hidden="true"><use href="#i-mail"/></svg> Email ${esc(m.first)}</a>`);
     if (m.phone) contact.push(`<a class="btn btn-secondary" href="tel:${esc(m.phone.replace(/[^0-9+]/g, ''))}"><svg aria-hidden="true"><use href="#i-phone"/></svg> Call ${esc(m.first)}</a>`);
     return `<div class="finder-card">
-      <div class="fc-head"><div class="avatar" aria-hidden="true">${esc(initials)}</div><div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${sub}</span></div></div>
+      <div class="fc-head">${face}<div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${sub}</span></div></div>
       ${chips ? `<div class="chips">${chips}</div>` : ''}
       ${m.avail ? `<p class="fc-line">Usually free: ${esc(m.avail)}.</p>` : ''}
       ${contact.length ? `<div class="btn-row">${contact.join('')}</div>` : `<p class="fc-line">${esc(m.first)} hasn't shared an email or phone number. Say hello at the next gathering.</p>`}
@@ -2443,7 +2477,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const c = profile.contact, parts = c.name.split(/\s+/);
     const first = c.nickname || parts[0];
     $('#share-preview').innerHTML = finderCard({
-      name: `${first} ${parts.slice(1).join(' ')}`, first, mins: null, preview: true,
+      name: `${first} ${parts.slice(1).join(' ')}`, first, mins: null, preview: true, portrait: ME && ME.portrait,
       interests: INTERESTS.filter(i => pillSel.profile.has(i)),
       email: isOn('#s-email') ? c.email : null,
       phone: isOn('#s-phone') ? c.phone : null,
@@ -2464,6 +2498,60 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     showTab('profile', true);
     requestAnimationFrame(() => $('#address-card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   });
+
+  /* ---------- YOUR PICTURE (DESIGN.md D27) ---------- */
+  // Members email a selfie to whoever holds the PORTRAIT_ROLE role (the Secretary for now), who sends
+  // back a drawing to approve. An officer adds it in the SC app. With no one in that role, the card
+  // says nothing about getting one, so it never promises what nobody will do.
+  const PICTURE_SUBJECT = 'My picture for the club app';
+  const renderPicture = () => {
+    const p = ME, c = SITE.portrait_contact, card = $('#picture-card');
+    const mailto = c ? `mailto:${esc(c.email)}?subject=${encodeURIComponent(PICTURE_SUBJECT)}` : '';
+    $('#card-face').innerHTML = p.portrait ? faceImg(p.portrait) : '';
+    $('#card-face').hidden = !p.portrait;
+    if (p.portrait) {
+      const st = p.membership.status;
+      const who = st === 'candidate' ? 'Other members will see it beside your name after your welcome call.'
+        : ['current', 'soon', 'grace', 'lifetime'].includes(st) ? 'Other members see it beside your name, and so does the greeter at the door.'
+        : 'Other members will see it beside your name again once you renew.';
+      card.innerHTML = `<div class="section-title"><h3>Your picture</h3></div>
+        <div class="picture-row"><button type="button" class="face face-me" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show your picture larger">${faceImg(p.portrait)}</button><p>${who}</p></div>
+        <p class="muted">${c ? `To change it or take it down, write to ${esc(c.first)} at <a href="${mailto}">${esc(c.email)}</a>.` : 'To change it or take it down, ask any club officer.'}</p>`;
+      card.hidden = false;
+      return;
+    }
+    card.hidden = !c;
+    if (!c) return;
+    card.innerHTML = `<div class="section-title"><h3>Add your picture</h3><p class="muted">A picture beside your name helps members put a face to it. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
+      <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. Hold your phone at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
+      <a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${esc(c.first)}</a>
+      <p>Or write to ${esc(c.first)} at <span class="num">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
+  };
+  // The whole picture, opened from a round one.
+  let faceFrom = null;
+  const closeFace = () => { $('#face-scrim').hidden = true; $('#face-img').removeAttribute('src'); if (faceFrom) faceFrom.focus(); faceFrom = null; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-face]');
+    if (!b) return;
+    faceFrom = b;
+    $('#face-img').src = faceSrc(b.dataset.face, 'l');
+    $('#face-img').alt = `Picture of ${b.dataset.faceName}`;
+    $('#face-title').textContent = b.dataset.faceName;
+    $('#face-scrim').hidden = false;
+    $('#face-close').focus();
+  });
+  $('#face-close').addEventListener('click', closeFace);
+  $('#face-scrim').addEventListener('click', e => { if (e.target.id === 'face-scrim') closeFace(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#face-scrim').hidden) closeFace(); });
+  // A picture that can't load (taken down a moment ago, or the connection dropped) leaves a plain
+  // circle in its place, so the rows stay lined up.
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (!(t instanceof HTMLImageElement) || !t.hasAttribute('data-face-img')) return;
+    const box = t.closest('.face');
+    t.remove();
+    if (box && box.tagName === 'BUTTON') box.disabled = true;
+  }, true);
 
   /* ---------- MY CLUB CARD ---------- */
   // In the live app the code holds a random token that only the club's server can look up.
@@ -2623,8 +2711,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const approved = ['current', 'soon', 'grace', 'lifetime'].includes(m.status);
     $('#met-card').hidden = !approved;
     $('[data-share-who]').textContent = m.status === 'lapsed'
-      ? "While your membership has lapsed, other members don't see you. Once you renew, they see your name, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee."
-      : 'Other members always see your name, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.';
+      ? `While your membership has lapsed, other members don't see you. Once you renew, they see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee.`
+      : `Other members always see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
     $('#profile-title').textContent = `Hello, ${p.first}`;
     CARD_CODE = p.card_url;
     const sc = (p.roles || []).length > 0;
@@ -2640,7 +2728,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#sc-open').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
     dirty = false; $('#p-note-save').hidden = true;
-    renderContact(); renderAddresses(); renderHousehold(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
+    renderContact(); renderAddresses(); renderHousehold(); renderPicture(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();
   };
   const showNames = () => {
     const p = ME;

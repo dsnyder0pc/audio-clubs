@@ -277,6 +277,12 @@ main {
   border: 1px solid var(--accent-line);
 }
 .members .who { min-width: 0; }
+/* Member portraits (DESIGN.md D27), as in the Members app: a round crop of the face. */
+.face { flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden;
+  border: 1px solid var(--accent-line); background: #1a1816; display: block; }
+.face img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.25); transform-origin: 50% 35%; }
+.face-door { width: 128px; height: 128px; }
+.face-record { width: 160px; height: 160px; }
 .members .who b { display: block; font-weight: 600; }
 .members .who span { display: block; color: var(--text-2); font-size: 16px; }
 
@@ -965,6 +971,7 @@ body.signed-out .tabbar { display: none; }
           <ul class="rows" id="nl-past"></ul>
         </div>
         <input type="file" id="nl-file" accept="application/pdf,.pdf" hidden>
+        <input type="file" id="pic-file" accept="image/jpeg,image/png,image/webp" hidden>
       </div>
     </section>
 
@@ -1522,7 +1529,13 @@ body.signed-out .tabbar { display: none; }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); else stopScan(); });
 
   /* ---------- Search by name (door role: names and status only) ---------- */
-  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}"><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+  // A member's portrait (DESIGN.md D27): the server sends one only with a name the viewer may see.
+  const face = (p, cls = '') => p.portrait
+    ? `<div class="face ${cls}" aria-hidden="true"><img src="/api/portrait/${encodeURIComponent(p.portrait)}/s" alt="" width="64" height="64" decoding="async" data-face-img></div>`
+    : `<div class="avatar" aria-hidden="true">${esc(p.name[0])}</div>`;
+  // A picture that can't load leaves a plain circle, so the rows stay lined up.
+  document.addEventListener('error', e => { const t = e.target; if (t instanceof HTMLImageElement && t.hasAttribute('data-face-img')) t.remove(); }, true);
+  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}">${face(p)}<div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
   const wireSearch = (input, list, onPick, empty) => {
     let seq = 0, found = [];
     const run = async () => {
@@ -1577,10 +1590,10 @@ body.signed-out .tabbar { display: none; }
   const renderResult = () => {
     const r = shown, box = $('#result');
     if (!r) { box.hidden = true; $('#scan-card').hidden = false; return; }
-    let tone, top = '', name, verdict, line, note = '', acts = '', renewFirst = false;
+    let tone, top = '', name, verdict, line, note = '', acts = '', renewFirst = false, pic = '';
     if (r.kind === 'member') {
       const p = r.data.person, v = r.data.verdict;
-      tone = v.tone; top = badge(p.membership); name = p.name;
+      tone = v.tone; top = badge(p.membership); name = p.name; pic = p.portrait ? face(p, 'face-door') : '';
       if (v.pending) top = '<span class="badge wait"><span class="led"></span>Payment on its way</span>';
       [verdict, line] = v.pending ? ['Welcome in', `Their payment by bank through PayPal is still clearing, so there's nothing to collect. It finishes by itself.`] : verdictText(p.membership, v);
       if (r.data.checked_in_at) note = r.data.already ? `Already checked in at ${r.data.checked_in_at}.` : `Checked in at ${r.data.checked_in_at}.`;
@@ -1609,7 +1622,7 @@ body.signed-out .tabbar { display: none; }
       note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
     }
     box.className = 'card result ' + tone;
-    box.innerHTML = `<div class="stack">${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p><p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
+    box.innerHTML = `<div class="stack">${top ? `<div>${top}</div>` : ''}${pic}<p class="result-name">${esc(name)}</p><p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
     box.hidden = false;
     $('#scan-card').hidden = true;  // the result's own button scans the next card, so don't offer a second one
   };
@@ -1667,7 +1680,7 @@ body.signed-out .tabbar { display: none; }
       $('#door-count').textContent = n ? `${n} checked in ${when}.` : `No one has checked in ${when} yet.`;
       $('#checkin-card').hidden = !n;
       $('#checkin-list').innerHTML = r.checkins.length
-        ? r.checkins.map(c => `<li class="row-static"><div class="avatar" aria-hidden="true">${esc(c.name[0])}</div><div class="who"><b>${esc(c.name)}</b>${c.tag ? `<span>${esc(c.tag)}</span>` : ''}</div><span class="when">${esc(c.at)}</span></li>`).join('')
+        ? r.checkins.map(c => `<li class="row-static">${face(c)}<div class="who"><b>${esc(c.name)}</b>${c.tag ? `<span>${esc(c.tag)}</span>` : ''}</div><span class="when">${esc(c.at)}</span></li>`).join('')
         : '<li class="row-static empty">No one yet.</li>';
     } catch (e) {}
   };
@@ -1945,7 +1958,7 @@ body.signed-out .tabbar { display: none; }
     // Someone off the roster (DESIGN.md D26) has a record to read, not to change, until they're put back.
     let canEdit = !!ed && !ed.self && m.status !== 'removed';
     const first = p.name.split(' ')[0];
-    const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false, house: false, houseQ: '' };
+    const editing = { contact: false, addr: [false, false], mem: false, confirmRemove: false, house: false, houseQ: '', confirmPic: false };
     let addrs = [], intTimer = null, changedAny = false, saving = Promise.resolve(), pick = '';
     const loadAddrs = () => { addrs = ((ed && ed.addresses) || []).map(a => ({ ...a })); };
     loadAddrs();
@@ -1967,9 +1980,24 @@ body.signed-out .tabbar { display: none; }
         // Officers see the dates on the Membership card below; everyone else sees them here.
         const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
         const off = m.status === 'removed' ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Off the roster since ${fmtLong(m.removed_on)}. ${esc(m.reason)}.${m.note ? ` ${esc(m.note)}${/[.!?]$/.test(m.note) ? '' : '.'}` : ''}${m.by ? ` Taken off by ${esc(m.by)}.` : ''}${m.erased ? ' Their details were erased.' : ' They can\'t sign in, and their old club card doesn\'t work.'}</span></div>` : '';
-        return `<div>${badge(m)}</div><h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
+        return `<div>${badge(m)}</div>${p.portrait && !p.can_picture ? face(p, 'face-record') : ''}<h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
           ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}`;
       },
+      // Only the portrait role (the Secretary for now) adds the drawing the member approved (DESIGN.md D27),
+      // their own included. The server says who that is (can_picture).
+      pic: () => p.portrait ? `
+        <div class="card-head"><h3>Picture</h3></div>
+        ${face(p, 'face-record')}
+        <p class="muted">Members who can see ${esc(first)}'s name see this picture beside it.</p>
+        ${editing.confirmPic ? `
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Take down ${esc(first)}'s picture? It's deleted from the club's server. To put it back, add the picture again.</span></div>
+          <div class="btn-row"><button class="btn btn-danger" type="button" data-m="pic-remove-yes">Yes, take it down</button><button class="btn btn-secondary" type="button" data-m="pic-remove-no">Cancel</button></div>` : `
+          <div class="btn-row"><button class="btn btn-secondary" type="button" data-m="pic-add">Replace the picture</button><button class="btn btn-ghost" type="button" data-m="pic-remove">Take it down</button></div>`}
+        ${errBox}` : `
+        <div class="card-head"><h3>Picture</h3></div>
+        <p class="muted">No picture yet. Once ${esc(first)} has approved the drawing, add it here. Use the square drawing in the club's style, not the selfie.</p>
+        <button class="btn btn-secondary" type="button" data-m="pic-add">Add a picture</button>
+        ${errBox}`,
       contact: () => !editing.contact ? `
         <div class="card-head"><h3>Contact info</h3>${editBtn('edit-contact')}</div>
         ${kv([['Full name', esc(p.name)], ...(ed ? [['Nickname', esc(ed.nickname || '') || none]] : []),
@@ -2108,18 +2136,19 @@ body.signed-out .tabbar { display: none; }
       if (grp) $$('.seg-option', grp).forEach(o => o.addEventListener('click', () => $$('.seg-option', grp).forEach(x => x.setAttribute('aria-checked', String(x === o)))));
     });
     // After a save, redraw what isn't open for editing, so nothing being typed is lost.
-    const redraw = () => draw(...['head', 'acts', 'house', 'actions', !editing.contact && 'contact', !editing.addr.some(Boolean) && 'addr', !editing.mem && 'mem'].filter(Boolean));
+    const redraw = () => draw(...['head', 'acts', 'pic', 'house', 'actions', !editing.contact && 'contact', !editing.addr.some(Boolean) && 'addr', !editing.mem && 'mem'].filter(Boolean));
     const view = () => {
       $('#member-body').innerHTML = `
         <div class="stack" id="mc-head"></div>
         <div id="mc-acts"></div>
+        ${p.can_picture ? '<div class="card stack" id="mc-pic"></div>' : ''}
         <div class="card" id="mc-contact"></div>
         ${ed ? '<div class="card" id="mc-addr"></div>' : ''}
         <div class="card stack" id="mc-ints"></div>
         ${canEdit ? '<div class="card" id="mc-mem"></div>' : ''}
         <div class="card stack" id="mc-house"></div>
         <div class="stack" id="mc-actions"></div>`;
-      draw('head', 'acts', 'contact', 'addr', 'ints', 'mem', 'house', 'actions');
+      draw('head', 'acts', 'pic', 'contact', 'addr', 'ints', 'mem', 'house', 'actions');
     };
     const give = () => {
       $('#member-body').innerHTML = `
@@ -2298,6 +2327,37 @@ body.signed-out .tabbar { display: none; }
       if (!b) return;
       const act = b.dataset.m, i = Number(b.dataset.i);
       if (act === 'close') closeSheets();
+      if (act === 'pic-add') {
+        const input = $('#pic-file');
+        input.value = '';
+        input.onchange = async () => {
+          const f = input.files[0];
+          if (!f) return;
+          const had = !!p.portrait;
+          b.disabled = true; b.textContent = 'Adding the picture, please wait';
+          const fd = new FormData();
+          fd.append('file', f);
+          try {
+            const r = await fetch(`/api/sc/person/${p.id}/portrait`, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrfToken() }, body: fd });
+            let j = {};
+            try { j = await r.json(); } catch (e2) {}
+            if (r.status === 413) throw new Error('That file is too large. Please choose a smaller picture.');
+            if (!r.ok) throw new Error(j.error || "The picture didn't upload. Please try again.");
+            p = j.person; changedAny = true; draw('head', 'pic');
+            toast(had ? 'Picture replaced.' : 'Picture added.');
+          } catch (err) {
+            draw('pic');
+            showErr('mc-pic', err.message === 'Failed to fetch' ? "We couldn't reach the club's server. Check the connection and try again." : err.message);
+          }
+        };
+        input.click();
+      }
+      if (act === 'pic-remove') { editing.confirmPic = true; draw('pic'); }
+      if (act === 'pic-remove-no') { editing.confirmPic = false; draw('pic'); }
+      if (act === 'pic-remove-yes') {
+        try { p = (await api(`sc/person/${p.id}/portrait/remove`, {})).person; changedAny = true; editing.confirmPic = false; draw('head', 'pic'); toast('Picture taken down.'); }
+        catch (err) { showErr('mc-pic', err.message); }
+      }
       if (act === 'pay') { closeSheets(); openPay({ person: p }); }
       if (act === 'edit-contact') { editing.contact = true; draw('contact'); $('#sc-name').focus(); }
       if (act === 'cancel-contact') { editing.contact = false; draw('contact'); }
@@ -2379,7 +2439,7 @@ body.signed-out .tabbar { display: none; }
       </article>`;
     }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call.</p></div>';
     $('#approved-card').hidden = !r.approved_today.length;
-    $('#approved-list').innerHTML = r.approved_today.map(p => `<li class="row-static"><div class="avatar" aria-hidden="true">${esc(p.name[0])}</div><div class="who"><b>${esc(p.name)}</b><span>${esc(statusLine(p.membership))}</span></div></li>`).join('');
+    $('#approved-list').innerHTML = r.approved_today.map(p => `<li class="row-static">${face(p)}<div class="who"><b>${esc(p.name)}</b><span>${esc(statusLine(p.membership))}</span></div></li>`).join('');
   };
   $('#queue').addEventListener('click', e => {
     const b = e.target.closest('[data-q]');
@@ -2713,8 +2773,8 @@ body.signed-out .tabbar { display: none; }
       const r = await api('sc/roles');
       // One row per person, all their roles together; ending a role happens on their record.
       const people = [];
-      r.holders.forEach(h => { const x = people.find(q => q.id === h.person_id); x ? x.labels.push(h.label) : people.push({ id: h.person_id, name: h.name, labels: [h.label] }); });
-      $('#role-holders').innerHTML = people.map(q => rowBtn({ id: q.id, name: q.name }, esc(q.labels.join(', ')))).join('');
+      r.holders.forEach(h => { const x = people.find(q => q.id === h.person_id); x ? x.labels.push(h.label) : people.push({ id: h.person_id, name: h.name, portrait: h.portrait, labels: [h.label] }); });
+      $('#role-holders').innerHTML = people.map(q => rowBtn(q, esc(q.labels.join(', ')))).join('');
       $('#role-choice-give').innerHTML = r.roles.map(o => `<button type="button" class="seg-option" role="radio" aria-checked="false" data-give="${esc(o.key)}"><span class="dot"></span><span><b>${esc(o.label)}</b><span class="sub">${esc(ROLE_WHAT[o.key] || '')}</span></span></button>`).join('');
     } catch (e) { fail(e); }
   };

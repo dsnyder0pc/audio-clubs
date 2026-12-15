@@ -107,7 +107,7 @@ def person_json(p):
     return {
         "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone,
         "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
-        "sharing": p.sharing, "auto_renew": p.auto_renew,
+        "sharing": p.sharing, "auto_renew": p.auto_renew, "portrait": p.portrait or None,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",
         "membership": rules.summary(p), "roles": p.roles_now(), "home": geo.home_status(p),
         "email_pending": pending_email(p),
@@ -118,6 +118,12 @@ def person_json(p):
                       "last_used": timezone.localdate(k.last_used).isoformat() if k.last_used else None}
                      for k in p.passkeys.order_by("created")],
     }
+
+
+def _portrait_contact(p):
+    """Signed in only: whom to send a selfie to, or to ask about changing a portrait."""
+    from .portraits import contact
+    return contact() if p else None
 
 
 def _household(p):
@@ -145,6 +151,8 @@ def me(request):
         # The test site holds real members and emails only its testers (DESIGN.md D15).
         "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
         "club_email": settings.CLUB_EMAIL, "next_meeting": settings.NEXT_MEETING,
+        # Who members send a selfie to for their portrait (DESIGN.md D27), or about changing one.
+        "portrait_contact": _portrait_contact(p),
         # Public by design: PayPal's script on the page needs it to show its buttons.
         "paypal_client_id": settings.PAYPAL_CLIENT_ID if paypal.mode() in ("sandbox", "live") else "",
     })

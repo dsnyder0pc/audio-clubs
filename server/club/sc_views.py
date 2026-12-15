@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, newsletter, paypal, rules
+from . import geo, mail, newsletter, paypal, portraits, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import INTERESTS, _clean_addresses, _clean_interests
 from .models import (AuditEntry, Checkout, CheckIn, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn,
@@ -25,8 +25,9 @@ def clock(dt):
 
 
 def brief(p):
-    """Names and status only: what a greeter may see."""
-    return {"id": p.pk, "name": p.name, "membership": rules.summary(p)}
+    """Names and status only: what a greeter may see. A portrait goes with the name (DESIGN.md D27)."""
+    return {"id": p.pk, "name": p.name, "membership": rules.summary(p),
+            "portrait": (p.portrait or None) if not p.removed_on else None}
 
 
 def full(p):
@@ -133,6 +134,7 @@ def search(request):
 def checkins(request):
     rows = CheckIn.objects.filter(day=rules.today()).select_related("person").order_by("-at")
     return ok({"checkins": [{"name": c.person.name if c.person else c.guest_name, "at": clock(c.at),
+                             "portrait": brief(c.person)["portrait"] if c.person else None,
                              "tag": "" if c.kind == "member" else c.get_kind_display()} for c in rows],
                "mine": next((clock(c.at) for c in rows if c.person_id == request.person.pk), None)})
 
@@ -399,7 +401,8 @@ def _household(p):
 
 def _record(request, p):
     """A member's record as the SC app shows it; with the edit role, also what officers edit."""
-    out = {**full(p), "household": _household(p)}
+    out = {**full(p), "household": _household(p),
+           "can_picture": portraits.keeper(request.person) and not p.removed_on}
     if can(request.person, "edit"):
         labels = dict(Role.ROLES)
         out["edit"] = {
@@ -559,6 +562,50 @@ OFF_ROSTER = "They're off the roster. Put them back on it first."
 REASONS = dict(Person.REMOVED_REASONS)
 
 
+PORTRAIT_ROLE_ONLY = "Only the club member who makes the portraits can add or take them down."
+
+
+@require_POST
+@signed_in
+def person_portrait(request, pk):
+    """The PORTRAIT_ROLE holder (the Secretary for now) adds or replaces a member's portrait
+    (multipart: file), once the member has approved the drawing (DESIGN.md D27). No other role may,
+    and members never change their own. The picture is checked, re-encoded and resized here."""
+    if not portraits.keeper(request.person):
+        return err(PORTRAIT_ROLE_ONLY, 403)
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
+    f = request.FILES.get("file")
+    if not f:
+        return err("Please choose the picture.")
+    had = bool(p.portrait)
+    try:
+        portraits.store(p, f)
+    except portraits.NotAPicture as e:
+        return err(str(e))
+    audit(request, "sc", "member-edit", p, detail="picture replaced" if had else "picture added")
+    return ok({"person": _record(request, p)})
+
+
+@require_POST
+@signed_in
+def person_portrait_remove(request, pk):
+    if not portraits.keeper(request.person):
+        return err(PORTRAIT_ROLE_ONLY, 403)
+    p = Person.objects.filter(pk=pk).first()
+    if not p:
+        return err("Not found.", 404)
+    if p.removed_on:
+        return err(OFF_ROSTER, 409)
+    if p.portrait:
+        portraits.remove(p)
+        audit(request, "sc", "member-edit", p, detail="picture removed")
+    return ok({"person": _record(request, p)})
+
+
 @require_POST
 @needs("edit")
 def person_remove(request, pk):
@@ -606,6 +653,8 @@ def person_remove(request, pk):
             p.home_lat = p.home_lon = None
             p.home_key, p.home_manual = "", False
         p.save()
+    if reason == "duplicate" and p.portrait:
+        portraits.remove(p)  # erased with the rest of their details
     for role in ended:
         audit(request, "sc", "role-end", p, detail=role)
     audit(request, "sc", "member-remove", p,
@@ -746,6 +795,7 @@ def roles(request):
     labels = dict(Role.ROLES)
     return ok({"roles": [{"key": k, "label": label} for k, label in ASSIGNABLE],
                "holders": [{"id": r.pk, "person_id": r.person_id, "name": r.person.name, "role": r.role,
+                            "portrait": brief(r.person)["portrait"],
                             "label": labels.get(r.role, r.role), "since": r.start.strftime("%b %-d, %Y"),
                             "mine": r.person_id == request.person.pk, "fixed": r.role == "admin"}
                            for r in _active_roles()]})

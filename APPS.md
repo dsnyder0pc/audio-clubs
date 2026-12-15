@@ -4,7 +4,7 @@ How each app works today, and the detailed rules behind the summary in `CLAUDE.m
 
 ## What belongs in each app
 
-- **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, the nearby-member finder, and display settings. Nothing else.
+- **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, the nearby-member finder (with each member's portrait, DESIGN.md D27), and display settings. Nothing else.
 - **SC app:** roles and permissions (assigning members to SC positions, officer roles, greeter, welcome caller, editors), door check-in (QR scanning, name search, guests' first visits), the candidate welcome queue and approvals, renewal follow-up, sending sign-in links to members, cash and check payments, attendance and membership reports, minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the no-endorsement acknowledgment, the quarterly audit log review, and sending the monthly newsletter to members (the editor's Newsletter tab; revised 2026-12-09, `DESIGN.md` D16).
 - **Communications app:** the public site that replaces GoDaddy, plus the editing screens for its content.
   - the next meeting (when, where, topic, Zoom link) at the top of the home page
