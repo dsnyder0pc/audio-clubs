@@ -289,7 +289,14 @@ button.face:focus-visible { outline: 3px solid var(--accent); outline-offset: 3p
   border-radius: 16px; display: block; background: #1a1816; }
 .face-me { width: 128px; height: 128px; }
 .picture-row { display: flex; gap: 18px; align-items: center; }
-.club-card .face-me { margin: 4px auto 0; }
+/* My Card: the face sits beside the name, so the name and status stay in view on a phone
+   (ux-review 2026-12-15: stacked above, they slid under the tab bar). */
+.card-who { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.face-card { width: 80px; height: 80px; }
+.card-who:has(.face-card:not([hidden])) .club-card-name { text-align: left; }
+/* A household's people, each with their face (DESIGN.md D27). */
+.hh-who { display: flex; align-items: center; gap: 14px; }
+.hh-who .addr-text { min-width: 0; }
 .members .who b { display: block; font-weight: 600; }
 .members .who span { display: block; color: var(--text-2); font-size: 16px; }
 
@@ -1329,8 +1336,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="club-card-head"><img src="../assets/azav-logo-96.png" width="44" height="44" alt=""><span class="brand-name">AZAVClub</span></div>
           <button type="button" class="qr-frame" id="qr-open" aria-label="Show the code full screen"><div id="qr" role="img" aria-label="Your check-in code"></div></button>
           <p class="qr-hint"><span data-tap>Tap</span> the code to make it bigger.</p>
-          <div class="face face-me" id="card-face" hidden></div>
-          <h2 class="club-card-name" data-me-cardname></h2>
+          <div class="card-who"><button type="button" class="face face-card" id="card-face" hidden></button><h2 class="club-card-name" data-me-cardname></h2></div>
           <div data-status-badge></div>
           <p class="muted num" data-me-sinceline></p>
         </div>
@@ -2083,13 +2089,15 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     el.hidden = !h || (!h.leader && !h.members.length && !h.can_add);
     if (el.hidden) return;
     if (h.leader) {
+      const L = h.leader;
       el.innerHTML = `<div class="card-head"><h3>Your household</h3></div>
+        ${L.portrait ? `<div class="hh-who"><button type="button" class="face" data-face="${esc(L.portrait)}" data-face-name="${esc(L.name)}" aria-label="Show ${esc(L.first)}'s picture larger">${faceImg(L.portrait)}</button><p><b>${esc(L.name)}</b></p></div>` : ''}
         <p>Your membership comes with ${esc(h.leader.name)}'s. ${esc(h.leader.first)} renews for your household and holds its one vote. If you'd like your own membership and vote, ask ${esc(h.leader.first)} to remove you, then join on the Join tab.</p>`;
       return;
     }
     const rows = h.members.map(m => `
       <div class="addr-card">
-        <p class="addr-text"><b>${esc(m.name)}</b><br>${m.shares_email ? 'Uses your email address' : `<span class="num">${esc(m.email)}</span>`}</p>
+        <div class="hh-who">${m.portrait ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.name.split(' ')[0])}'s picture larger">${faceImg(m.portrait)}</button>` : ''}<p class="addr-text"><b>${esc(m.name)}</b><br>${m.shares_email ? 'Uses your email address' : `<span class="num">${esc(m.email)}</span>`}</p></div>
         ${hh.confirm === m.id ? `
           <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove ${esc(m.name)} from your household? Their membership ends, and we'll let them know by email.</span></div>
           <div class="btn-row">
@@ -2507,8 +2515,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const renderPicture = () => {
     const p = ME, c = SITE.portrait_contact, card = $('#picture-card');
     const mailto = c ? `mailto:${esc(c.email)}?subject=${encodeURIComponent(PICTURE_SUBJECT)}` : '';
-    $('#card-face').innerHTML = p.portrait ? faceImg(p.portrait) : '';
-    $('#card-face').hidden = !p.portrait;
+    const cf = $('#card-face');
+    cf.innerHTML = p.portrait ? faceImg(p.portrait) : '';
+    cf.hidden = !p.portrait;
+    if (p.portrait) { cf.dataset.face = p.portrait; cf.dataset.faceName = p.name; cf.setAttribute('aria-label', 'Show your picture larger'); }
+    else delete cf.dataset.face;
     if (p.portrait) {
       const st = p.membership.status;
       const who = st === 'candidate' ? 'Other members will see it beside your name after your welcome call.'

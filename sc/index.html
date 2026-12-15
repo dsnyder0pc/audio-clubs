@@ -281,7 +281,17 @@ main {
 .face { flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden;
   border: 1px solid var(--accent-line); background: #1a1816; display: block; }
 .face img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.25); transform-origin: 50% 35%; }
-.face-door { width: 128px; height: 128px; }
+button.face { cursor: pointer; padding: 0; min-height: 0; }
+button.face:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* At the door the face sits beside the name, so "Next person" stays in view (ux-review 2026-12-15). */
+.face-door { width: 96px; height: 96px; }
+.result-who { display: flex; align-items: center; gap: 16px; }
+.result-who > div { min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+/* A face someone can tap in a list is at least as big as any other control (CLAUDE.md: 54px). */
+.row-static .face, .row-static .avatar { width: 56px; height: 56px; }
+/* Square, and never taller than the screen leaves room for, so the name and Close stay in view. */
+.face-large { width: min(100%, 62vh); height: auto; aspect-ratio: 1; object-fit: cover; margin: 0 auto;
+  border-radius: 16px; display: block; background: #1a1816; }
 .face-record { width: 160px; height: 160px; }
 .members .who b { display: block; font-weight: 600; }
 .members .who span { display: block; color: var(--text-2); font-size: 16px; }
@@ -1246,6 +1256,17 @@ body.signed-out .tabbar { display: none; }
   </div>
 </div>
 
+<!-- ============ A MEMBER'S PORTRAIT, LARGER (DESIGN.md D27) ============ -->
+<div class="scrim" id="face-scrim" style="z-index: 55" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="face-title">
+    <div class="stack">
+      <img class="face-large" id="face-img" alt="" width="1024" height="1024">
+      <h2 id="face-title"></h2>
+      <button class="btn btn-secondary" type="button" id="face-close">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ ASK FIRST (risky changes, DESIGN.md D14) ============ -->
 <!-- Last of the sheets, so it opens above a member's record. Never the browser's confirm(),
      whose small text and site address read like a warning from Chrome. -->
@@ -1424,9 +1445,25 @@ body.signed-out .tabbar { display: none; }
   $('#ask-ok').addEventListener('click', () => askDone && askDone(true));
   $('#ask-no').addEventListener('click', () => askDone && askDone(false));
   $('#ask-scrim').addEventListener('click', e => { if (e.target.id === 'ask-scrim' && askDone) askDone(false); });
-  $$('.scrim:not(#ask-scrim)').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeSheets(); }));
+  $$('.scrim:not(#ask-scrim):not(#face-scrim)').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeSheets(); }));
   $$('[data-close]').forEach(b => b.addEventListener('click', closeSheets));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (askDone) askDone(false); else closeSheets(); } });
+  // The whole picture, opened from a round one (DESIGN.md D27). It sits above any open panel, such as a
+  // member's record, and closing it goes back to that panel.
+  let faceFrom = null;
+  const closeFace = () => { $('#face-scrim').hidden = true; $('#face-img').removeAttribute('src'); if (faceFrom && document.contains(faceFrom)) faceFrom.focus({ preventScroll: true }); faceFrom = null; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-face]');
+    if (!b) return;
+    faceFrom = b;
+    $('#face-img').src = `/api/portrait/${encodeURIComponent(b.dataset.face)}/l`;
+    $('#face-img').alt = `Picture of ${b.dataset.faceName}`;
+    $('#face-title').textContent = b.dataset.faceName;
+    $('#face-scrim').hidden = false;
+    $('#face-close').focus({ preventScroll: true });
+  });
+  $('#face-close').addEventListener('click', closeFace);
+  $('#face-scrim').addEventListener('click', e => { if (e.target.id === 'face-scrim') closeFace(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#face-scrim').hidden) closeFace(); else if (askDone) askDone(false); else closeSheets(); } });
 
   /* ---------- Dates and statuses (the server decides; this only words it) ---------- */
   const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -1439,11 +1476,15 @@ body.signed-out .tabbar { display: none; }
     lifetime: ['ok', 'Lifetime'], candidate: ['wait', 'New member'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
   };
   const badge = m => { const [c, t] = BADGE[m.status] || BADGE.none; return `<span class="badge ${c}"><span class="led"></span>${t}</span>`; };
+  // "Member through ..." needs an end date. The family of a Lifetime member is current with none
+  // (DESIGN.md D25), and formatting the missing date broke the Members list and the door (2026-12-15).
+  const throughText = m => m.term_end ? `Member through ${fmtLong(m.term_end)}`
+    : m.household_leader ? `Part of ${m.household_leader.name}'s household, with its Lifetime membership` : 'Member';
   const statusLine = m => {
     switch (m.status) {
       case 'lifetime': return `Lifetime member since ${m.member_since}`;
       case 'candidate': return `Paid ${fmtLong(m.paid_on)}. Welcome call to come.`;
-      case 'current': return `Member through ${fmtLong(m.term_end)}`;
+      case 'current': return throughText(m);
       case 'soon': return `Renewal due ${fmtLong(m.term_end)}`;
       case 'grace': return `Ended ${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`;
       case 'lapsed': return `Ended ${fmtLong(m.term_end)}`;
@@ -1530,12 +1571,18 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Search by name (door role: names and status only) ---------- */
   // A member's portrait (DESIGN.md D27): the server sends one only with a name the viewer may see.
-  const face = (p, cls = '') => p.portrait
-    ? `<div class="face ${cls}" aria-hidden="true"><img src="/api/portrait/${encodeURIComponent(p.portrait)}/s" alt="" width="64" height="64" decoding="async" data-face-img></div>`
-    : `<div class="avatar" aria-hidden="true">${esc(p.name[0])}</div>`;
+  // Tapping a face shows the whole picture, as in the Members app, unless the face sits in a row
+  // that already opens the member's record (open = false): the record shows it larger.
+  const face = (p, cls = '', open = true) => {
+    if (!p.portrait) return `<div class="avatar" aria-hidden="true">${esc(p.name[0])}</div>`;
+    const img = `<img src="/api/portrait/${encodeURIComponent(p.portrait)}/s" alt="" width="64" height="64" decoding="async" data-face-img>`;
+    return open
+      ? `<button type="button" class="face ${cls}" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show ${esc(p.name.split(' ')[0])}'s picture larger">${img}</button>`
+      : `<div class="face ${cls}" aria-hidden="true">${img}</div>`;
+  };
   // A picture that can't load leaves a plain circle, so the rows stay lined up.
   document.addEventListener('error', e => { const t = e.target; if (t instanceof HTMLImageElement && t.hasAttribute('data-face-img')) t.remove(); }, true);
-  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}">${face(p)}<div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}">${face(p, '', false)}<div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
   const wireSearch = (input, list, onPick, empty) => {
     let seq = 0, found = [];
     const run = async () => {
@@ -1563,7 +1610,7 @@ body.signed-out .tabbar { display: none; }
   let shown = null, fromCamera = false;
   const verdictText = (m, v) => {
     switch (m.status) {
-      case 'current': return ['Welcome in', `Member through ${fmtLong(m.term_end)}.`];
+      case 'current': return ['Welcome in', `${throughText(m)}.`];
       case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
       case 'candidate': return ['Welcome in', `New member. They paid on ${fmtLong(m.paid_on)}, and their welcome call is still to come.`];
       case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in the Members app.`];
@@ -1622,7 +1669,8 @@ body.signed-out .tabbar { display: none; }
       note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
     }
     box.className = 'card result ' + tone;
-    box.innerHTML = `<div class="stack">${top ? `<div>${top}</div>` : ''}${pic}<p class="result-name">${esc(name)}</p><p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
+    // With a face, the status badge and name sit beside it, so "Next person" stays in view (ux-review 2026-12-15).
+    box.innerHTML = `<div class="stack">${pic ? `<div class="result-who">${pic}<div class="stack-sm">${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p></div></div>` : `${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p>`}<p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
     box.hidden = false;
     $('#scan-card').hidden = true;  // the result's own button scans the next card, so don't offer a second one
   };
@@ -1970,7 +2018,7 @@ body.signed-out .tabbar { display: none; }
     const showErr = (card, msg) => { const e = $(`#${card} [data-err]`); if (e) { e.textContent = msg || ''; e.hidden = !msg; } };
     const doneCancel = (done, cancel, i = '') => `<div class="btn-row"><button class="btn btn-primary" type="button" data-m="${done}" data-i="${i}">Done</button><button class="btn btn-secondary" type="button" data-m="${cancel}" data-i="${i}">Cancel</button></div>`;
     // The badge says the status; this row gives the date it turns on (ux-review 2026-12-09).
-    const when = () => ({ current: () => ['Member through', fmtLong(m.term_end)], soon: () => ['Renewal date', fmtLong(m.term_end)],
+    const when = () => ({ current: () => m.term_end ? ['Member through', fmtLong(m.term_end)] : null, soon: () => ['Renewal date', fmtLong(m.term_end)],
       grace: () => ['Ended', `${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`], lapsed: () => ['Ended', fmtLong(m.term_end)],
       candidate: () => ['Paid', m.paid_on ? fmtLong(m.paid_on) : 'Yes'], none: () => ['Dues', 'None paid yet'] }[m.status] || (() => null))();
 
@@ -1981,7 +2029,7 @@ body.signed-out .tabbar { display: none; }
         const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
         const off = m.status === 'removed' ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Off the roster since ${fmtLong(m.removed_on)}. ${esc(m.reason)}.${m.note ? ` ${esc(m.note)}${/[.!?]$/.test(m.note) ? '' : '.'}` : ''}${m.by ? ` Taken off by ${esc(m.by)}.` : ''}${m.erased ? ' Their details were erased.' : ' They can\'t sign in, and their old club card doesn\'t work.'}</span></div>` : '';
         return `<div>${badge(m)}</div>${p.portrait && !p.can_picture ? face(p, 'face-record') : ''}<h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
-          ${ed && ed.self ? '<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.</p>' : ''}`;
+          ${ed && ed.self ? `<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.${p.can_picture ? ' Your picture is added here, in the Picture card.' : ''}</p>` : ''}`;
       },
       // Only the portrait role (the Secretary for now) adds the drawing the member approved (DESIGN.md D27),
       // their own included. The server says who that is (can_picture).
@@ -2083,17 +2131,18 @@ body.signed-out .tabbar { display: none; }
       },
       // Households (DESIGN.md D25): a member's membership can come with a leader's.
       house: () => {
+        const hhRow = (x, note = '') => `<li class="row-static">${face(x)}<div class="who"><button class="linkish" type="button" data-open="${x.id}">${esc(x.name)}</button>${note ? `<span>${note}</span>` : ''}</div></li>`;
         const h = p.household || {}, L = h.leader;
         const pickUI = editing.house ? `
           <div class="field"><label for="hh-q">Whose household? Type their name</label><input class="input" id="hh-q" autocomplete="off" value="${esc(editing.houseQ || '')}"></div>
           <ul class="rows" id="hh-results"></ul>
           <button class="btn btn-secondary" type="button" data-m="house-cancel">Cancel</button>` : '';
         const body = L
-          ? `<p>Part of <button class="linkish" type="button" data-open="${L.id}">${esc(L.name)}</button>'s household. ${esc(first)}'s membership comes with ${esc(L.name.split(' ')[0])}'s, with no dues of their own and no vote.</p>
+          ? `${L.portrait ? `<ul class="rows">${hhRow(L, 'Household leader')}</ul>` : ''}<p>Part of <button class="linkish" type="button" data-open="${L.id}">${esc(L.name)}</button>'s household. ${esc(first)}'s membership comes with ${esc(L.name.split(' ')[0])}'s, with no dues of their own and no vote.</p>
              ${canEdit ? `<button class="btn btn-secondary" type="button" data-m="house-lead">Make ${esc(first)} the household leader</button>
                <button class="btn btn-secondary" type="button" data-m="house-out">Take ${esc(first)} out of the household</button>` : ''}`
           : (h.members || []).length
-          ? `<p>Leads a household. Their membership covers ${(h.members || []).map(x => `<button class="linkish" type="button" data-open="${x.id}">${esc(x.name)}</button>`).join(', ')}.</p>`
+          ? `<p>Leads a household. Their membership covers:</p><ul class="rows">${(h.members || []).map(x => hhRow(x)).join('')}</ul>`
           : `<p class="muted">Not part of a household.</p>${canEdit && !editing.house ? '<button class="btn btn-secondary" type="button" data-m="house-add">Add to a member\'s household</button>' : ''}`;
         return `<div class="section-title"><h3>Household</h3></div>${body}${pickUI}${errBox}`;
       },
@@ -2141,9 +2190,9 @@ body.signed-out .tabbar { display: none; }
       $('#member-body').innerHTML = `
         <div class="stack" id="mc-head"></div>
         <div id="mc-acts"></div>
-        ${p.can_picture ? '<div class="card stack" id="mc-pic"></div>' : ''}
         <div class="card" id="mc-contact"></div>
         ${ed ? '<div class="card" id="mc-addr"></div>' : ''}
+        ${p.can_picture ? '<div class="card stack" id="mc-pic"></div>' : ''}
         <div class="card stack" id="mc-ints"></div>
         ${canEdit ? '<div class="card" id="mc-mem"></div>' : ''}
         <div class="card stack" id="mc-house"></div>
