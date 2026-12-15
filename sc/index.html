@@ -741,6 +741,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 .row-btn > svg { width: 22px; height: 22px; flex: none; color: var(--text-2); }
 .row-static { display: flex; align-items: center; gap: 14px; padding: 12px 2px; }
 .role-row .btn { width: auto; flex: none; padding: 0 20px; }
+.row-static .row-undo { flex: none; min-height: 54px; }
 .row-static .when { flex: none; color: var(--text-2); font-size: 16px; font-variant-numeric: tabular-nums; }
 .empty { color: var(--text-2); }
 
@@ -854,7 +855,7 @@ body.signed-out .tabbar { display: none; }
 
         <div class="card stack">
           <div class="field">
-            <label for="door-search">No card? Find them by name</label>
+            <label for="door-search">No card? Find them by name to check them in</label>
             <input class="input" id="door-search" type="search" autocomplete="off" placeholder="First or last name">
           </div>
           <ul class="rows" id="door-results"></ul>
@@ -867,7 +868,7 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack" id="checkin-card" hidden>
-          <h3>Checked in <span data-daypart>tonight</span></h3>
+          <h3>Checked in <span id="checkin-when">today</span></h3>
           <ul class="rows" id="checkin-list"></ul>
         </div>
 
@@ -1632,9 +1633,14 @@ body.signed-out .tabbar { display: none; }
   };
   // "this morning", "this afternoon" or "tonight", by the clock in Arizona (no daylight saving),
   // so the door screen reads right at a Saturday morning event as well as an evening meeting.
-  const dayPart = () => {
-    const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
-    return h >= 17 || h < 4 ? 'tonight' : h < 12 ? 'this morning' : 'this afternoon';
+  // Given an hour (0 to 23, Arizona time), the part of the day it falls in; with none, the part it is now.
+  const dayPart = (h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', hourCycle: 'h23' }).format(new Date())) =>
+    h >= 17 || h < 4 ? 'tonight' : h < 12 ? 'this morning' : 'this afternoon';
+  // The check-ins' own time of day: "this morning" only if every one was in the morning, otherwise "today".
+  // Never the clock now: a 10:33 check-in still read "this afternoon" at 2 PM (owner, 2026-12-15).
+  const checkinPart = list => {
+    const parts = new Set(list.map(c => dayPart(c.hour)));
+    return parts.size === 1 ? [...parts][0] : 'today';
   };
   const showDayPart = () => {
     const w = dayPart();
@@ -1679,6 +1685,8 @@ body.signed-out .tabbar { display: none; }
       line = "Invited speakers and hosts aren't guests, so no free visit is used. They don't vote.";
       note = r.already ? `Already checked in at ${r.already}.` : `Checked in at ${r.at}.`;
     }
+    const cid = r.kind === 'member' ? r.data.checkin_id : r.checkin_id;
+    if (cid) acts += `<button class="btn btn-secondary" type="button" data-act="undo" data-id="${cid}">Undo this check-in</button>`;
     box.className = 'card result ' + tone;
     // With a face, the status badge and name sit beside it, so "Next person" stays in view (ux-review 2026-12-15).
     box.innerHTML = `<div class="stack">${pic ? `<div class="result-who">${pic}<div class="stack-sm">${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p></div></div>` : `${top ? `<div>${top}</div>` : ''}<p class="result-name">${esc(name)}</p>`}<p class="verdict">${esc(verdict)}</p><p>${esc(line)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="btn-row">${acts}${nextBtn(!renewFirst)}</div></div>`;
@@ -1707,6 +1715,8 @@ body.signed-out .tabbar { display: none; }
     if (b.dataset.act === 'next') {
       shown = null; renderResult();
       if (fromCamera) startScan(); else $('#door-search').focus();
+    } else if (b.dataset.act === 'undo') {
+      undoCheckin(b.dataset.id, shown.kind === 'member' ? shown.data.person.name : shown.name, false);
     } else if (b.dataset.act === 'renew') {
       openPay({ person: shown.data.person, then: r => showResult({ kind: 'member', data: r.checkin }) });
     } else if (b.dataset.act === 'join') {
@@ -1735,14 +1745,31 @@ body.signed-out .tabbar { display: none; }
     try {
       const r = await api('sc/checkins');
       showSelf(r.mine);
-      const n = r.checkins.length, when = dayPart();
-      $('#door-count').textContent = n ? `${n} checked in ${when}.` : `No one has checked in ${when} yet.`;
+      const n = r.checkins.length, when = checkinPart(r.checkins);
+      $('#checkin-when').textContent = when;
+      $('#door-count').textContent = n ? `${n} checked in ${when}.` : `No one has checked in ${dayPart()} yet.`;
       $('#checkin-card').hidden = !n;
       $('#checkin-list').innerHTML = r.checkins.length
-        ? r.checkins.map(c => `<li class="row-static">${face(c)}<div class="who"><b>${esc(c.name)}</b>${c.tag ? `<span>${esc(c.tag)}</span>` : ''}</div><span class="when">${esc(c.at)}</span></li>`).join('')
+        ? r.checkins.map(c => `<li class="row-static">${face(c)}<div class="who"><b>${esc(c.name)}</b><span><span class="num">${esc(c.at)}</span>${c.tag ? `. ${esc(c.tag)}` : ''}</span></div><button class="btn btn-ghost row-undo" type="button" data-undo="${c.id}" data-name="${esc(c.name)}" data-at="${esc(c.at)}" aria-label="Undo the check-in of ${esc(c.name)}">Undo</button></li>`).join('')
         : '<li class="row-static empty">No one yet.</li>';
     } catch (e) {}
   };
+
+  // Undo a check-in made by mistake (owner, 2026-12-15). Right after it, from the result, no question is
+  // asked; from today's list, which may be someone else's check-in from earlier, it asks first.
+  const undoCheckin = async (id, name, fromList, at) => {
+    if (fromList && !await ask('Undo this check-in?', `${name} comes off today's list${at ? ` (checked in at ${at})` : ''}. You can check them in again any time.`, 'Undo the check-in')) return;
+    try {
+      await api(`sc/checkin/${id}/undo`, {});
+      if (shown && (shown.kind === 'member' ? shown.data.checkin_id : shown.checkin_id) == id) { shown = null; renderResult(); }
+      loadCheckins();
+      toast(`${name} is no longer checked in.`);
+    } catch (e) { fail(e); }
+  };
+  $('#checkin-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-undo]');
+    if (b) undoCheckin(b.dataset.undo, b.dataset.name, true, b.dataset.at);
+  });
 
   wireSearch($('#door-search'), $('#door-results'), p => checkIn({ person_id: p.id }, false), 'No one by that name. If they are new, use Check in someone new.');
 

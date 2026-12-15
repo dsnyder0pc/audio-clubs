@@ -78,10 +78,11 @@ def _checkin_json(p, request):
     existing = CheckIn.objects.filter(day=today, person=p).first()
     if v["enter"] and not existing:
         c = CheckIn.objects.create(person=p, kind="member", by=request.person)
-        at, already = c.at, False
+        at, already, cid = c.at, False, c.pk
     else:
-        at, already = (existing.at if existing else None), bool(existing)
-    return {"person": brief(p), "verdict": v, "checked_in_at": clock(at) if at else None, "already": already}
+        at, already, cid = (existing.at if existing else None), bool(existing), (existing.pk if existing else None)
+    return {"person": brief(p), "verdict": v, "checked_in_at": clock(at) if at else None, "already": already,
+            "checkin_id": cid}
 
 
 @require_POST
@@ -115,6 +116,19 @@ def checkin_me(request):
     return ok(_checkin_json(p, request))
 
 
+@require_POST
+@needs("door")
+def checkin_undo(request, pk):
+    """Take back a check-in made by mistake, such as a click on the wrong name (owner, 2026-12-15).
+    Only today's: an earlier day's list is a record of who came. The audit log keeps both entries."""
+    c = CheckIn.objects.filter(pk=pk, day=rules.today()).select_related("person").first()
+    if not c:
+        return err("That check-in isn't on today's list.", 404)
+    audit(request, "sc", "door-checkin-undo", c.person, detail="" if c.person else c.guest_name[:60])
+    c.delete()
+    return ok({"undone": True})
+
+
 @require_GET
 @needs("door")
 def search(request):
@@ -134,7 +148,8 @@ def search(request):
 @needs("door")
 def checkins(request):
     rows = CheckIn.objects.filter(day=rules.today()).select_related("person").order_by("-at")
-    return ok({"checkins": [{"name": c.person.name if c.person else c.guest_name, "at": clock(c.at),
+    return ok({"checkins": [{"id": c.pk, "name": c.person.name if c.person else c.guest_name, "at": clock(c.at),
+                             "hour": timezone.localtime(c.at).hour,
                              "portrait": brief(c.person)["portrait"] if c.person else None,
                              "tag": "" if c.kind == "member" else c.get_kind_display()} for c in rows],
                "mine": next((clock(c.at) for c in rows if c.person_id == request.person.pk), None)})
@@ -169,14 +184,14 @@ def guest(request):
     tonight = CheckIn.objects.filter(day=today, person__isnull=True).filter(
         Q(guest_name__iexact=name) | (Q(guest_email=email) if email else Q(pk__in=[]))).first()
     if tonight:
-        return ok({"kind": tonight.kind, "name": name, "already": clock(tonight.at)})
+        return ok({"kind": tonight.kind, "name": name, "already": clock(tonight.at), "checkin_id": tonight.pk})
     if kind == "guest":
         before = CheckIn.objects.filter(kind="guest", person__isnull=True).exclude(day=today).filter(
             Q(guest_name__iexact=name) | (Q(guest_email=email) if email else Q(pk__in=[]))).order_by("day").first()
         if before:
             return ok({"kind": "guest-again", "name": name, "email": email, "first_visit": before.day.isoformat()})
     c = CheckIn.objects.create(kind=kind, guest_name=name, guest_email=email, by=request.person)
-    return ok({"kind": kind, "name": name, "email": email, "at": clock(c.at)})
+    return ok({"kind": kind, "name": name, "email": email, "at": clock(c.at), "checkin_id": c.pk})
 
 
 # ---------- Payments at the door ----------
@@ -810,6 +825,7 @@ def _audit_text(e):
         "door-scan-unknown": f"{who} scanned a card the app didn't recognize",
         "door-checkin": f"{who} checked {whom} in at the door",
         "door-checkin-self": f"{who} checked in at the door",
+        "door-checkin-undo": f"{who} undid the check-in of {whom or e.detail or 'a guest'} at the door",
         "welcome-call": f"{who} logged a welcome call with {whom}",
         "approve": f"{who} approved {whom}'s membership",
         "send-link": f"{who} emailed {whom} a sign-in link",
@@ -827,7 +843,7 @@ def _audit_text(e):
         "door-checkin-removed": f"{who} looked for {whom} at the door, who is off the roster",
     }.get(e.action)
     if said and (whom or "{whom}" not in said):
-        detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": ""}.get(e.action, e.detail)
+        detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": "", "door-checkin-undo": ""}.get(e.action, e.detail)
         return said, detail
     return f"{who}: {e.action.replace('-', ' ')}{', ' + whom if whom else ''}", e.detail
 
@@ -835,7 +851,7 @@ def _audit_text(e):
 # Looking at member information, as opposed to changing anything or sending anything.
 AUDIT_VIEWS = {"member-view", "members-list", "search", "welcome-list", "payments-list", "map-checks",
                "audit-view", "finder", "door-scan-unknown", "met-scan", "met-list", "met-scan-unknown", "handoff-list"}
-AUDIT_CHECKINS = {"door-checkin", "door-checkin-self"}
+AUDIT_CHECKINS = {"door-checkin", "door-checkin-self", "door-checkin-undo"}
 AUDIT_FILTERS = {"changes": None, "views": AUDIT_VIEWS, "checkins": AUDIT_CHECKINS, "roles": {"role-grant", "role-end"}}
 
 
@@ -856,7 +872,8 @@ def audit_log(request):
     entries = []
     for e in qs[:100]:
         text, detail = _audit_text(e)
-        entries.append({"at": timezone.localtime(e.at).strftime("%b %d, %I:%M %p"), "text": text,
+        t = timezone.localtime(e.at)
+        entries.append({"at": f"{t:%b} {t.day}, {clock(t)}", "text": text,
                         "detail": detail, "ip": e.ip})
     return ok({"count": count, "chain_ok": broken is None, "broken_at": broken, "entries": entries, "filter": only,
                "matched": qs.count()})

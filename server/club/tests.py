@@ -218,6 +218,37 @@ class DoorTests(Base):
         self.assertTrue(self.post("/api/sc/checkin", {"code": self.bob.card_token}).json()["already"])
         self.assertTrue(self.post("/api/sc/checkin", {"code": "ZZZZ-9999"}).json()["unknown"])
 
+    def test_undo_a_mistaken_checkin(self):
+        """A click on the wrong name checks someone in; the greeter takes it back (owner, 2026-12-15)."""
+        r = self.post("/api/sc/checkin", {"person_id": self.bob.pk}).json()
+        cid = r["checkin_id"]
+        self.assertTrue(cid)
+        listed = self.client.get("/api/sc/checkins").json()["checkins"]
+        self.assertEqual([c["id"] for c in listed], [cid])
+        self.assertEqual(self.post(f"/api/sc/checkin/{cid}/undo").status_code, 200)
+        self.assertFalse(CheckIn.objects.filter(person=self.bob).exists())
+        self.assertEqual(self.client.get("/api/sc/checkins").json()["checkins"], [])
+        undo = AuditEntry.objects.filter(action="door-checkin-undo").get()
+        self.assertEqual((undo.actor, undo.subject), (self.greeter, self.bob))
+        self.assertEqual(self.post(f"/api/sc/checkin/{cid}/undo").status_code, 404)  # already gone
+        # They can be checked in again, fresh.
+        self.assertFalse(self.post("/api/sc/checkin", {"person_id": self.bob.pk}).json()["already"])
+
+    def test_undo_only_today_and_only_door(self):
+        old = CheckIn.objects.create(person=self.bob, kind="member", day=rules.today() - timedelta(days=2))
+        self.assertEqual(self.post(f"/api/sc/checkin/{old.pk}/undo").status_code, 404)  # a past meeting's record stays
+        self.assertTrue(CheckIn.objects.filter(pk=old.pk).exists())
+        today = CheckIn.objects.create(person=self.bob, kind="member")
+        self.client.post("/api/auth/signout")
+        self.sign_in_as(self.bob)  # a member with no SC role
+        self.assertEqual(self.post(f"/api/sc/checkin/{today.pk}/undo").status_code, 403)
+        self.assertTrue(CheckIn.objects.filter(pk=today.pk).exists())
+
+    def test_undo_a_guest(self):
+        r = self.post("/api/sc/guest", {"kind": "guest", "name": "Pat Visitor", "email": "pat@example.com"}).json()
+        self.assertEqual(self.post(f"/api/sc/checkin/{r['checkin_id']}/undo").status_code, 200)
+        self.assertEqual(AuditEntry.objects.filter(action="door-checkin-undo").get().detail, "Pat Visitor")
+
     def test_lapsed_renews_at_door(self):
         frank = Person.objects.get(email="frank.delgado@example.com")
         r = self.post("/api/sc/checkin", {"person_id": frank.pk}).json()
@@ -590,7 +621,7 @@ class HostileInputTests(Base):
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/poc/a6", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
-             "met/scan", "met/1/note", "met/1/forget", "sc/handoff/day", "sc/handoff/1/received"]
+             "met/scan", "met/1/note", "met/1/forget", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
@@ -2525,6 +2556,10 @@ class PortraitTests(Base):
         self.post("/api/sc/checkin", {"person_id": self.bob.pk})  # today's check-ins list, too
         rows = {c["name"]: c["portrait"] for c in self.client.get("/api/sc/checkins").json()["checkins"]}
         self.assertEqual(rows[self.bob.name], token)
+        # The heading's "this morning" comes from each check-in's own hour in Arizona, not the clock now.
+        from django.utils import timezone
+        hours = {c["name"]: c["hour"] for c in self.client.get("/api/sc/checkins").json()["checkins"]}
+        self.assertEqual(hours[self.bob.name], timezone.localtime(CheckIn.objects.get(person=self.bob).at).hour)
         Role.objects.create(person=self.bob, role="sc_member", start=date(2026, 1, 1))
         self.sign_in_as(self.officer)  # and the Roles list in Settings
         held = {h["name"]: h["portrait"] for h in self.client.get("/api/sc/roles").json()["holders"]}

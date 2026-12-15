@@ -42,6 +42,7 @@ urlpatterns = [
     path("sc/me", s.sc_me),
     path("sc/checkin", s.checkin),
     path("sc/checkin-me", s.checkin_me),
+    path("sc/checkin/<int:pk>/undo", s.checkin_undo),
     path("sc/search", s.search),
     path("sc/checkins", s.checkins),
     path("sc/guest", s.guest),
