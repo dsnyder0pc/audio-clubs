@@ -50,7 +50,7 @@ The proof of concept on the blog server predates this layout (`/srv/azavclub/app
 
 An interim droplet in the owner's account was considered and dropped: a rehearsal on the club's droplet tests the scripts just as well, and staging lives there anyway. So:
 
-1. **The club creates its DigitalOcean team** (see "The club's droplet" below). This gates everything else; aim for about Dec 20 so production is ready by Dec 31.
+1. **The owner creates the club's DigitalOcean account** (see "The club's droplet" below). This gates everything else; aim for about Dec 20 so production is ready by Dec 31.
 2. **One droplet in the club's account holds two sites:**
    - **staging**: the proof of concept moved from the blog server with its data (fictional members, testers, the PayPal sandbox, `POC=1`), on its new azavclub.com subdomain. This is where development and SC trials happen from now on.
    - **prod**: built fresh and empty. Real members join and renew there. It never receives the proof of concept's data.
@@ -155,7 +155,9 @@ Before DNS changes, `ops/migrate.sh CONFIG rollback` starts the old server again
 
 The steps above, with these differences:
 
-1. **The account.** Create a DigitalOcean team the club owns, with its billing and at least two officers as owners. Add yourself as a member, not the owner.
+1. **The account** (owner's plan, 2026-12-15). The owner creates the DigitalOcean account under the **club's** Gmail address, so the club owns it from day one and nothing has to move between accounts later. Billing goes to the owner's own card until the SC agrees unanimously on the cutover date; then Paul or John (Treasurer or President) changes the payment method to the club's card. Before then:
+   - Turn on two-factor sign-in with a method two officers can reach, not only the owner's phone, and keep the recovery codes with the club's other passwords.
+   - Invite a second officer to the team (DigitalOcean's Teams), so the club isn't locked out if one person is unavailable. The owner also needs the club's Gmail, PayPal and GoDaddy access later in December (asked of Paul on 2026-12-15).
 2. **The droplet.** Build it in that account (steps 1 and 3 above), with a Reserved IP and weekly backups on.
 3. **Staging's DNS first.** The staging subdomain is new, so nothing uses it yet. Add its A record at GoDaddy (where azavclub.com's DNS is) pointing at the Reserved IP **before** provisioning. Then `provision` gets a real certificate straight away, and a rehearsal can be tried on a phone, with no hosts-file trick. The certificate in the bundle is for the old domain and is ignored. The rest of azavclub.com stays on GoDaddy until April, so no nameserver change.
 4. **Moving the data.** `rehearse`, then `cutover` and `finish` with `ops/to-club.local`. With `DOMAIN_CHANGE=1`, the restore accepts the new domain. Fingerprint and face sign-ins made on the old domain stop working: testers sign in once by email code and set them up again. Staging keeps its subdomain as `RP_ID`.
@@ -337,4 +339,9 @@ When the Communications app takes over azavclub.com from GoDaddy (roadmap in `CL
 - Today's newsletter and writeup PDFs are hosted on GoDaddy's file server (`img1.wsimg.com`) and die with the account. Download and rehost them all before cancelling.
 - Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
 - Pages still to decide: `/gallery`, `/music`, `/for-sale`, `/community-1`, `/archives-2020-2021`.
-- Keep the domain registered, check for GoDaddy mailboxes or forwarding, and get the itemized bill.
+- **Cancel the website plan, never the domain** (decided by the owner, 2026-12-15). azavclub.com stays registered at GoDaddy (paid through June 2028), with its DNS there too (`ns65`/`ns66.domaincontrol.com`). Letting either go takes down the site, the apps and every member's fingerprint or face sign-in (`RP_ID=azavclub.com`). So "shutting down GoDaddy" on the cutover day means cancelling the Websites + Marketing plan and any other paid add-ons, and keeping the GoDaddy account with only the domain in it.
+  - At cutover, change the `@` and `www` A records at GoDaddy to the droplet's Reserved IP. Leave the `google-site-verification` TXT record alone.
+  - Turn on the domain's auto-renew with the club's card on file, and keep two officers able to sign in to the GoDaddy account.
+  - A transfer (Namecheap, which the owner knows, would be the pick) was considered and isn't needed. Revisit only if GoDaddy's renewal price before June 2028 is far above Namecheap's.
+- As of 2026-12-15 azavclub.com has no mail records, so there are no GoDaddy mailboxes or forwarding to move. Check again before cancelling, and get the itemized bill.
+- The old site was archived on 2026-12-15 (every page as HTML, a screenshot and a PDF, plus all 86 PDFs and 150 images, with a manifest), on the owner's computer outside the repo. The rehosted PDFs come from that copy.

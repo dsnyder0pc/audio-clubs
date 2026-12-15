@@ -23,7 +23,9 @@ Everything between today and members using production on the club's droplet: the
 
 **Waiting on the club or the owner (these gate the rest):**
 
-- [ ] The club's DigitalOcean team, with billing and two officers as owners. The plan aimed for about Dec 20.
+- [ ] The club's DigitalOcean account, under the club's Gmail address, with the owner's card until the SC agrees unanimously on the cutover date (then Paul or John switches it to the club's card). Two-factor sign-in a second officer can reach, and a second officer on the team. Aim for about Dec 20.
+- [ ] The owner's access to the club's Gmail, PayPal and GoDaddy accounts, later in December (asked of Paul on 2026-12-15).
+- Decided 2026-12-15: azavclub.com stays registered at GoDaddy, with its DNS there. At cutover the club cancels the website plan only, never the domain (`ops/README.md`, the cutover checklist).
 - [ ] The staging and production subdomains of azavclub.com, and their A records at GoDaddy.
 - [ ] The club's Google Cloud project, published "In production", and a Gmail API token for azavclub@gmail.com. The Google Wallet issuer and service account can be made at the same time, for later (D22).
 - [ ] PayPal: the club adds the owner as a limited-role user on its Business account; live REST credentials; return and webhook addresses at the production subdomain.
