@@ -9,7 +9,7 @@ Last updated: 2026-12-15, with the launch punch list.
 The proof of concept runs on the owner's personal server, with real members loaded from the membership spreadsheet (`DESIGN.md` D15).
 
 - **Pretend payments is on**, by the owner's choice, so SC testers can renew without typing a sandbox test card. Turn it off only when the owner says. When it goes off, the private tester guide needs its test card steps back.
-- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists eight testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
+- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists ten testers. Add a tester there and restart the service. Everyone else's mail stays in the outbox.
 - **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
 - **D19 is live** (2026-12-15, `436408a`): new members are members from payment, and see names after a welcome call or a greeter's check-in. The A6 switch is gone; migration 0020 found nobody waiting.
