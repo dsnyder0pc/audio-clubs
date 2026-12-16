@@ -3,11 +3,14 @@
 # so the site emails them (it emails only testers). Run it on your own computer.
 #
 #   ops/testers.sh "Pat Example" "Lee" # add: a full name, or any part of one that's unique
+#   ops/testers.sh --email someone@example.com   # add someone with no club record yet,
+#                                       # such as a friend trying the Join page
 #   ops/testers.sh --list               # who gets email now (names only)
 #
 # A name must match exactly one member; if it matches several, the script lists them
 # and adds none of them, so give the first and last name. Email addresses are never
-# printed. The settings file is backed up before each change and the service restarted.
+# printed, except the ones you type with --email. The settings file is backed up
+# before each change and the service restarted.
 #
 # Settings, as in server/deploy.sh, from the environment or the git-ignored ops/testers.local:
 #   DEPLOY_HOST (required), SERVICE, ENV_FILE, APP, VENV
@@ -21,8 +24,9 @@ APP=${APP:-/srv/azavclub/app}
 VENV=${VENV:-/srv/azavclub/venv}
 
 if [[ ${1:-} == --list ]]; then mode=list; shift
+elif [[ ${1:-} == --email && $# -gt 1 ]]; then mode=email; shift
 elif [[ $# -gt 0 && ${1:-} != -* ]]; then mode=add
-else sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2
+else sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2
 fi
 # Names travel base64-encoded, so quotes and spaces in them can't break the remote shell.
 names=$(python3 -c 'import base64, json, sys; print(base64.b64encode(json.dumps(sys.argv[1:]).encode()).decode())' "$@")
@@ -53,6 +57,22 @@ if os.environ["MODE"] == "list":
         print(f"HAVE\t{name}")
     if len(have) > len(known):
         print(f"SAY\tand {len(have) - len(known)} address(es) with no club record, such as a tester trying to join")
+elif os.environ["MODE"] == "email":
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    for given in json.loads(base64.b64decode(os.environ["NAMES"])):
+        addr = given.strip().lower()
+        try:
+            validate_email(addr)
+        except ValidationError:
+            print(f"SAY\t{given}: that doesn't look like an email address.")
+            continue
+        member = Person.objects.filter(email=addr).first()
+        if addr in have:
+            print(f"SAY\t{given} is already a tester.")
+        else:
+            have.add(addr)
+            print(f"ADD\t{given} ({member.name if member else 'no club record yet'})\t{addr}")
 else:
     for wanted in json.loads(base64.b64decode(os.environ["NAMES"])):
         words = wanted.split()
