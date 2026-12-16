@@ -4,7 +4,7 @@ How each app works today, and the detailed rules behind the summary in `CLAUDE.m
 
 ## What belongs in each app
 
-- **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, the nearby-member finder (with each member's portrait, DESIGN.md D27), and display settings. Nothing else.
+- **Members app:** sign-in (including landing on a link an officer sent), join, renew and pay, auto-renew, the club card and its QR code, scanning another member's card and keeping private notes, my profile, my privacy and sharing choices, my interests and availability, sharing my email or phone with one member and Your people (D33), the nearby-member finder (with each member's portrait, DESIGN.md D27), and display settings. Nothing else.
 - **SC app:** roles and permissions (assigning members to SC positions, officer roles, greeter, welcome caller, editors), door check-in (QR scanning, name search, guests' first visits), the candidate welcome queue and approvals, renewal follow-up, sending sign-in links to members, cash and check payments, attendance and membership reports, minutes, budget and finance, vendors, club equipment and its custodians, behind-the-scenes event planning, the no-endorsement acknowledgment, the quarterly audit log review, and sending the monthly newsletter to members (the editor's Newsletter tab; revised 2026-12-09, `DESIGN.md` D16).
 - **Communications app:** the public site that replaces GoDaddy, plus the editing screens for its content.
   - the next meeting (when, where, topic, Zoom link) at the top of the home page
@@ -89,6 +89,7 @@ A working proof of concept with a real backend, built to show the Steering Commi
   - Guests: someone who has never been a member gets one free visit. After that they join. A lapsed member renews at the door. There are no guest fees. The app decides at the door, so the greeter never has to.
   - Households: one membership covers a member's spouse, partner or family at home, with one vote.
   - Lifetime members (added in the Feb 2026 bylaws, granted by a 2/3 SC vote) pay no dues and never expire.
+  - Industry members (in the bylaws, bestowed by the SC) pay no dues, never expire and have no vote. The SC app's Members tab opens with the club's total and its breakdown (D36).
 - The current bylaws are the February 2026 revision. Elections are held in December and the handover is Jan 1, so this ballot leaves election timing alone. Moving elections to early November (so a new team has two months to train and plan) is undecided and would be a later amendment; anniversary renewals make it possible.
 - The nearby-member finder comes after amendment A7 passes and the drive-time map is set up.
 - PayPal, cash and check renewals stay open throughout. SC members try each app on staging before members use it.

@@ -13,13 +13,13 @@ from club.models import CheckIn, Person, WelcomeCall
 D = lambda n: timezone.localdate() + timedelta(days=n)
 SAMPLE = [
     # name, nickname, days until term end (None: special), since, interests, extra
-    ("Robert Hennessey", "Bob", 43, 2017, ["Vintage Gear", "Vinyl Collecting", "Room Acoustics & DSP"], {"phone": "(623) 555-0182"}),
+    ("Robert Hennessey", "Bob", 43, 2017, ["Vintage Gear", "Vinyl Collecting", "Room Acoustics & DSP"], {"phone": "623-555-0182"}),
     ("Gary Morales", "", 260, 2021, ["Vintage Gear", "Vinyl Collecting"], {}),
     ("Walt Brenner", "", None, 2004, ["DIY Audio", "Headphones", "Tube Amplification"], {"lifetime": True}),
-    ("Denise Rowan", "", -21, 2022, ["Vinyl Collecting", "Tube Amplification", "Live Music"], {"phone": "(623) 555-0119"}),
+    ("Denise Rowan", "", -21, 2022, ["Vinyl Collecting", "Tube Amplification", "Live Music"], {"phone": "623-555-0119"}),
     ("Frank Delgado", "", -124, 2018, ["CD/SACD Collecting", "Vinyl Collecting"], {}),
     ("Ray Lindqvist", "", 127, 2020, ["Vintage Gear", "Live Music"], {}),
-    ("Arturo Villalobos", "", 209, 2023, ["Room Acoustics & DSP", "Lossless Streaming", "DIY Audio"], {"phone": "(623) 555-0164"}),
+    ("Arturo Villalobos", "", 209, 2023, ["Room Acoustics & DSP", "Lossless Streaming", "DIY Audio"], {"phone": "623-555-0164"}),
     ("Pat and Lynn Okafor", "", 89, 2024, ["Home Cinema / Atmos"], {}),
     ("Linda Park", "", 315, 2017, ["Lossless Streaming", "Headphones"], {}),
     ("Hal Simmons", "", 56, 2016, ["Tube Amplification", "Vinyl Collecting"], {}),
@@ -56,10 +56,10 @@ CENTERS = {"Peoria": (33.640, -112.260), "Sun City West": (33.665, -112.355), "G
            "Avondale": (33.440, -112.320)}
 # What some sample members chose to share with other members.
 SHARES = {
-    "Walt Brenner": {"email": True, "avail": True, "days": ["Weekends"], "times": ["Afternoons"], "busy": "Sunday mornings"},
-    "Gary Morales": {"email": True, "avail": True, "days": ["Weekdays"], "times": ["Afternoons"]},
+    "Walt Brenner": {"email": True, "days": ["Weekends"], "times": ["Afternoons"]},
+    "Gary Morales": {"email": True, "days": ["Weekdays"], "times": ["Afternoons"]},
     "Denise Rowan": {"phone": True},
-    "Arturo Villalobos": {"email": True, "phone": True, "avail": True, "days": ["Weekdays"], "times": ["Evenings"]},
+    "Arturo Villalobos": {"email": True, "phone": True, "days": ["Weekdays"], "times": ["Evenings"]},
     "Pat and Lynn Okafor": {"email": True},
 }
 
@@ -99,7 +99,7 @@ class Command(BaseCommand):
             p, _ = Person.objects.get_or_create(email=email_for(name), defaults={"name": name})
             place(p, name, i)
             if name in SHARES and not p.sharing:
-                p.sharing = {"email": False, "phone": False, "avail": False, "days": [], "times": [], "busy": "", **SHARES[name]}
+                p.sharing = {"email": False, "phone": False, "days": [], "times": [], **SHARES[name]}
             p.name, p.nickname, p.member_since, p.interests = name, nick, since, interests
             p.phone = extra.get("phone", "")
             p.lifetime = bool(extra.get("lifetime"))

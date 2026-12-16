@@ -111,7 +111,7 @@ def send_due(today=None, only=None):
     skip = waiting_ids()
     streak = 0
     # Household members never get reminders: their leader renews (DESIGN.md D25).
-    people = Person.objects.filter(lifetime=False, term_end__isnull=False, household_of__isnull=True,
+    people = Person.objects.filter(lifetime=False, industry=False, term_end__isnull=False, household_of__isnull=True,
                                    removed_on__isnull=True)
     if only:
         people = people.filter(email=only.strip().lower())

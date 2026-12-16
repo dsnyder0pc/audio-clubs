@@ -9,7 +9,7 @@ Last updated: 2026-12-15, with the launch punch list.
 The proof of concept runs on the owner's personal server, with real members loaded from the membership spreadsheet (`DESIGN.md` D15).
 
 - **Pretend payments is on**, by the owner's choice, so SC testers can renew without typing a sandbox test card. Turn it off only when the owner says. When it goes off, the private tester guide needs its test card steps back.
-- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists fifteen testers. Add one by name with `ops/testers.sh "First Last"`, or someone with no club record yet with `ops/testers.sh --email ADDRESS` (it backs up the file and restarts the service); `ops/testers.sh --list` shows who they are. Everyone else's mail stays in the outbox.
+- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists seventeen testers. Add one by name with `ops/testers.sh "First Last"`, or someone with no club record yet with `ops/testers.sh --email ADDRESS` (it backs up the file and restarts the service); `ops/testers.sh --list` shows who they are. Everyone else's mail stays in the outbox.
 - **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
 - **D19 is live** (2026-12-15, `436408a`): new members are members from payment, and see names after a welcome call or a greeter's check-in. The A6 switch is gone; migration 0020 found nobody waiting.
@@ -39,6 +39,10 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 - [ ] Whether officers may erase a real member's details on request (D26).
 
 **To build or fix before launch:**
+
+- [ ] **Sharing with one member, Your people, texting and "Usually free" (D33, D34):** on the test site since 2026-12-16 (migration `0024` cleared one member's days and times picked with the old switch off, and one "Usually busy" entry). Waiting on the owner to try it on the Pixel, the tablet and the computer, then to turn on "can get texts" for members they already text with (SC app, the member's Contact card, Site admin only). The owner may drop Your people from My Card later, since the Members tab filter covers it; testers' views first. Browser check: `tools/qa_share.py`.
+- [ ] **Phone numbers one way, and lists in My system (D35, D31):** on the test site since 2026-12-16. Migration `0025` turned all 42 numbers there into 602-555-0123 (none were international). Waiting on the owner to look at a few members' numbers and at a tester's system list.
+- [ ] **How many members, and Industry members (D36):** on the test site since 2026-12-16. The SC app's Members tab opens with the total and its breakdown; Industry and Household filters; an Industry switch on each record. No one is marked Industry on the test site yet. Waiting on the owner and the SC to try it, and to mark the club's Industry members.
 
 - [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built. Test accounts are tracked now: `manage.py test_accounts` lists what stays and what to check.
 - [ ] **Least-privilege database logins:** the app's login gets INSERT and SELECT only on the audit table; a separate login runs migrations (D21).

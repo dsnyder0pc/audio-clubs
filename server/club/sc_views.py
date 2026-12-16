@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, handoffs, mail, newsletter, paypal, portraits, rules
+from . import geo, handoffs, mail, newsletter, paypal, phones, portraits, rules
 from .auth_views import EMAIL_RE, issue, norm_email, signin_email
 from .member_views import INTERESTS, _clean_addresses, _clean_interests
 from .models import (AuditEntry, Checkout, CheckIn, Handoff, Met, Newsletter, OutboxEmail, Payment, Person, Role, Setting, SignIn,
@@ -31,7 +31,8 @@ def brief(p):
 
 
 def full(p):
-    return {**brief(p), "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone, "interests": p.interests,
+    return {**brief(p), "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone, "texts": p.texts,
+            "interests": p.interests,
             "system_note": p.system_note, "since": p.member_since, "auto_renew": p.auto_renew}
 
 
@@ -273,6 +274,8 @@ def payment(request):
                 return err(f"{p.name}'s membership comes with {lead.name}'s. Record the payment on {lead.first}'s record.")
             if p.lifetime:
                 return err(f"{p.name} is a lifetime member and pays no dues.")
+            if p.industry:
+                return err(f"{p.name} is an Industry member and pays no dues.")
             rules.apply_renewal(p, now)
             purpose = "renew"
         p.save()
@@ -406,7 +409,7 @@ def _same_home(p):
         return []
     key = geo._key(home)
     return [x.name for x in Person.objects.exclude(pk=p.pk).filter(awaiting_welcome=False, removed_on__isnull=True)
-            if rules.status(x) in ("current", "soon", "grace", "lifetime") and geo.arizona_address(x)
+            if rules.status(x) in rules.MEMBER and geo.arizona_address(x)
             and geo._key(geo.arizona_address(x)) == key][:5]
 
 
@@ -494,14 +497,18 @@ def people(request):
     for w in q.split():
         qs = qs.filter(Q(name__iregex=rf"(^|\s){re.escape(w)}") | Q(nickname__istartswith=w))
     everyone = list(qs)
+    # Each person in one filter (D36): a household member in good standing is under Household,
+    # not their leader's status, so the filters add up to the total.
+    kind = lambda p: "household" if rules.leader(p) and rules.status(p) in rules.MEMBER else rules.status(p)
     counts = {}
     for p in everyone:
-        s = rules.status(p)
-        counts[s] = counts.get(s, 0) + 1
-    shown = [p for p in everyone if q or rules.status(p) == status]
+        counts[kind(p)] = counts.get(kind(p), 0) + 1
+    shown = [p for p in everyone if q or kind(p) == status]
     shown.sort(key=lambda p: (p.term_end or rules.today(), p.name))
     audit(request, "sc", "members-list", detail=(q or status)[:60])
-    return ok({"counts": counts, "people": [brief(p) for p in shown[:200]]})
+    # The club's count, from everyone whatever the search says, for "How many members do we have?"
+    totals = rules.member_totals(Person.objects.filter(removed_on__isnull=True).select_related("household_of"))
+    return ok({"counts": counts, "totals": totals, "people": [brief(p) for p in shown[:200]]})
 
 
 @require_GET
@@ -530,7 +537,7 @@ def _record(request, p):
         out["edit"] = {
             "self": p.pk == request.person.pk, "nickname": p.nickname, "addresses": p.addresses,
             "since": p.member_since, "term_end": p.term_end.isoformat() if p.term_end else "",
-            "lifetime": p.lifetime, "awaiting_welcome": p.awaiting_welcome, "interest_choices": list(INTERESTS),
+            "lifetime": p.lifetime, "industry": p.industry, "awaiting_welcome": p.awaiting_welcome, "interest_choices": list(INTERESTS),
             "reasons": [{"key": k, "label": v} for k, v in Person.REMOVED_REASONS],
             "admin": "admin" in p.roles_now(), "leads": p.household.filter(removed_on__isnull=True).exists(),
             "roles": [{"id": r.pk, "role": r.role, "label": labels.get(r.role, r.role), "fixed": r.role == "admin"}
@@ -616,7 +623,21 @@ def person_edit(request, pk):
         else:
             changes["email"] = email
     if "phone" in data:
-        changes["phone"] = str(data.get("phone") or "").strip()[:40]
+        changes["phone"] = phones.tidy(data.get("phone"))
+        if changes["phone"] is None:
+            return err(phones.PROBLEM)
+    if "texts" in data:
+        # "Their phone can get texts" (D34) is the member's to say on Profile. Only the Site admin may
+        # set it for them, to start members off who already text with club members (owner, 2026-12-16).
+        if "admin" not in request.person.roles_now():
+            return err("Only the Site admin can change this. Members change it on their Profile.", 403)
+        if not isinstance(data.get("texts"), bool):
+            return err("Can get texts should be on or off.")
+        if data["texts"] and not changes.get("phone", p.phone):
+            return err("Add their phone number first.")
+        changes["texts"] = data["texts"]
+    if "phone" in changes and not changes["phone"]:
+        changes["texts"] = False  # no number, nothing to text
     if "addresses" in data:
         changes["addresses"] = _clean_addresses(data.get("addresses"))
     if "since" in data:
@@ -644,6 +665,19 @@ def person_edit(request, pk):
         if not isinstance(data.get("lifetime"), bool):
             return err("Lifetime should be on or off.")
         changes["lifetime"] = data["lifetime"]
+    if "industry" in data:
+        # Bestowed by the Steering Committee (bylaws, Chapter 4; D36). No dues, no vote, never expires.
+        if not isinstance(data.get("industry"), bool):
+            return err("Industry should be on or off.")
+        changes["industry"] = data["industry"]
+    # Lifetime and Industry are separate classes of membership (bylaws, Chapter 4), so never both
+    # (D36): turning one on turns the other off.
+    if changes.get("lifetime") and changes.get("industry"):
+        return err("A member can be Lifetime or Industry, not both.")
+    if changes.get("lifetime"):
+        changes["industry"] = False
+    elif changes.get("industry"):
+        changes["lifetime"] = False
     if "interests" in data:
         # Picked from the fixed list only (owner, 2026-12-13). Sharing choices stay the member's own.
         if not isinstance(data.get("interests"), list):
@@ -664,7 +698,7 @@ def person_edit(request, pk):
             notes.append("interests: " + "; ".join(x for x in (
                 f"added {', '.join(added)}" if added else "", f"removed {', '.join(gone)}" if gone else "") if x)
                 if added or gone else "interests: reordered")
-        elif field in ("term_end", "lifetime", "member_since", "name"):
+        elif field in ("term_end", "lifetime", "industry", "member_since", "name", "texts"):
             notes.append(f"{label}: {old if old not in (None, '') else 'none'} to {value if value not in (None, '') else 'none'}")
         else:
             notes.append(label)
@@ -768,7 +802,7 @@ def person_remove(request, pk):
         p.household_of = None
         p.removed_on, p.removed_reason, p.removed_note, p.removed_by = today, reason, note, request.person
         if reason == "duplicate":
-            p.name, p.nickname, p.email, p.phone = "Removed record", "", None, ""
+            p.name, p.nickname, p.email, p.phone, p.texts = "Removed record", "", None, "", False
             p.addresses, p.interests, p.sharing, p.system_note, p.sheet_row = [], [], {}, "", {}
             p.home_lat = p.home_lon = None
             p.home_key, p.home_manual = "", False
@@ -776,7 +810,8 @@ def person_remove(request, pk):
     if reason == "duplicate" and p.portrait:
         portraits.remove(p)  # erased with the rest of their details
     if reason == "duplicate":
-        Met.objects.filter(Q(owner=p) | Q(person=p)).delete()  # and anyone's notes about them (D28)
+        # Their notes and what they shared one to one, and anyone's about them (D28, D33).
+        Met.objects.filter(Q(owner=p) | Q(person=p)).delete()
     for role in ended:
         audit(request, "sc", "role-end", p, detail=role)
     audit(request, "sc", "member-remove", p,
@@ -1148,8 +1183,8 @@ def person_household(request, pk):
     if data.get("make_leader"):
         if not lead:
             return err(f"{p.name} isn't part of a household.")
-        if lead.lifetime:
-            return err(f"{lead.name}'s lifetime membership belongs to them. Ask the Steering Committee how to carry it on.")
+        if lead.lifetime or lead.industry:
+            return err(f"{lead.name}'s {'lifetime' if lead.lifetime else 'Industry'} membership belongs to them. Ask the Steering Committee how to carry it on.")
         with transaction.atomic():
             for h in list(lead.household.exclude(pk=p.pk)) + [lead]:
                 h.household_of = p

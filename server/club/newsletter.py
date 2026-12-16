@@ -22,7 +22,7 @@ from .util import OFFICERS
 
 log = logging.getLogger(__name__)
 # Who gets it: paid up, including the 60-day grace period and new members not yet welcomed.
-RECIPIENTS = ("current", "soon", "grace", "lifetime")
+RECIPIENTS = ("current", "soon", "grace", "lifetime", "industry")  # the bylaws send it to Industry members too
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]
 

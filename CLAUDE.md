@@ -8,7 +8,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | --- | --- |
 | `STATUS.md` | Open work, open questions and the test site's current state. Read it first. |
 | `TODO.md` | Git-ignored, on the owner's computer only: their short daily checklist of what's waiting on them. Add to it when work starts waiting on the owner; delete what's done. |
-| `DESIGN.md` | Each decision (D1 to D32): status, who decided, why, where in the code |
+| `DESIGN.md` | Each decision (D1 to D36): status, who decided, why, where in the code |
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |
@@ -64,7 +64,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **Dues** come from config (`DUES`), never hard-coded. $35 today; the SC may change it.
 - **Guests:** someone who has never been a member gets one free visit, then joins. A lapsed member renews at the door. No guest fees. The app decides at the door, so the greeter never has to.
 - **Households:** one membership covers a member's spouse, partner or family at home, with one vote. Only the leader adds them, from Profile; a joiner is never told who lives at an address (D25).
-- **Lifetime members** (granted by a 2/3 SC vote) pay no dues, never expire and get no renewal reminders.
+- **Lifetime members** (granted by a 2/3 SC vote) pay no dues, never expire and get no renewal reminders. **Industry members** (bestowed by the SC) are the same but have no vote (D36).
 - **New members** (D19): a joiner is a full member from the day they pay. Other members' names unlock once the club has welcomed them: a welcome call logged as "Talked with them", or a greeter checking them in. The welcome call is club practice, not a bylaw.
 - Every paid member gets the newsletter by email, with no opt-out. The club sends nothing by postal mail, and no screen may promise to.
 - PayPal, cash and check renewals all stay open.
@@ -74,7 +74,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **More at each step, never less** (D13). Each step toward membership shows more about fellow members, never less.
 - **Visitors (public Join page):** no names. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. A city is named only if 3 or more members live there.
 - **New members not yet welcomed (paid, before a welcome call or their first check-in):** no names. Counts by interest and drive times from their address.
-- **Welcomed members:** name, portrait (D27: a face counts as a name), picked interests, what they wrote under My system (D31, checked for profanity, contact details and links) and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
+- **Welcomed members:** name, portrait (D27: a face counts as a name), picked interests, what they wrote under My system (D31, checked for profanity, contact details and links) and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email and phone are separate opt-ins, off by default, shared with the whole club or with one member at a time (D33). Days and times free are shared by picking them (D34). Never show an address or city, and never a member's name next to a city.
 - **Addresses** go to OpenStreetMap's lookup with no name attached. Map points never leave the server; only rounded drive times and counts do.
 - **Club card QR:** an opaque token only, never a name, number or address. Scanning another member's card shows no more than the Members tab would (D28), and a scanner's notes on another member are private to them.
 

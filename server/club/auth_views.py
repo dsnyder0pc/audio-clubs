@@ -105,7 +105,7 @@ def fmt_date(d):
 
 def person_json(p):
     return {
-        "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone,
+        "id": p.pk, "name": p.name, "nickname": p.nickname, "first": p.first, "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone, "texts": p.texts,
         "addresses": p.addresses, "interests": p.interests, "system_note": p.system_note,
         "sharing": p.sharing, "auto_renew": p.auto_renew, "portrait": p.portrait or None,
         "card_url": f"{settings.SITE_URL}/c/{p.card_token}",

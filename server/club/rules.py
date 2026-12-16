@@ -33,18 +33,20 @@ def leader(p):
 
 
 def status(p, on=None):
-    """current, soon, grace, lapsed, lifetime, none (never paid) or removed (off the
-    roster, DESIGN.md D26). A household member has their leader's status, except that a lifetime
-    leader's family are current members (lifetime is granted to one person)."""
+    """current, soon, grace, lapsed, lifetime, industry (D36), none (never paid) or removed (off
+    the roster, DESIGN.md D26). A household member has their leader's status, except that a lifetime
+    or Industry leader's family are current members (both are granted to one person)."""
     on = on or today()
     if p.removed_on:
         return "removed"
     lead = leader(p)
     if lead and not leader(lead):
         s = status(lead, on)
-        return "current" if s == "lifetime" else s
+        return "current" if s in ("lifetime", "industry") else s
     if p.lifetime:
         return "lifetime"
+    if p.industry:
+        return "industry"
     if not p.term_end:
         return "none"
     days = (p.term_end - on).days
@@ -89,17 +91,18 @@ def summary(p, on=None):
         return {"status": "removed", "removed_on": p.removed_on.isoformat(), "reason": p.get_removed_reason_display(),
                 "note": p.removed_note, "by": p.removed_by.name if p.removed_by_id else "",
                 "term_end": p.term_end.isoformat() if p.term_end else None, "member_since": p.member_since,
-                "lifetime": p.lifetime, "calendar_term": False, "votes": False, "erased": p.erased}
+                "lifetime": p.lifetime, "industry": p.industry, "calendar_term": False, "votes": False, "erased": p.erased}
     lead = leader(p)
     if lead and not leader(lead):
         # Dates and status are the leader's; there is nothing for this person to renew.
         out = {k: v for k, v in summary(lead, on).items() if k not in ("renewal", "paid_on")}
-        out.update(status=status(p, on), lifetime=False, calendar_term=False, member_since=p.member_since,
+        out.update(status=status(p, on), lifetime=False, industry=False, calendar_term=False, member_since=p.member_since,
                    household_leader={"name": lead.name, "first": lead.first}, votes=False)
         return out
     s = status(p, on)
     out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end else None,
-           "member_since": p.member_since, "lifetime": p.lifetime, "calendar_term": calendar_term(p)}
+           "member_since": p.member_since, "lifetime": p.lifetime, "industry": p.industry,
+           "calendar_term": calendar_term(p)}
     out["welcomed"] = welcomed(p)
     if not out["welcomed"]:
         out["paid_on"] = timezone.localtime(p.paid_on).date().isoformat() if p.paid_on else None
@@ -135,7 +138,7 @@ def welcomed(p):
     return not (lead or p).awaiting_welcome
 
 
-MEMBER = ("current", "soon", "grace", "lifetime")
+MEMBER = ("current", "soon", "grace", "lifetime", "industry")  # in good standing (Industry members have no vote)
 
 
 def named(p, on=None):
@@ -164,7 +167,7 @@ def door_verdict(p, on=None):
     if leader(p):
         return {"tone": "ok" if s in ("current", "soon") else "wait" if s == "grace" else "stop",
                 "enter": s in ("current", "soon", "grace"), "renew": None}
-    if s in ("current", "lifetime", "soon"):
+    if s in ("current", "lifetime", "industry", "soon"):
         return {"tone": "ok", "enter": True, "renew": "secondary" if s == "soon" else None}
     if s == "grace":
         return {"tone": "wait", "enter": True, "renew": "primary"}
@@ -176,3 +179,28 @@ def day_part(now=None):
     from django.utils import timezone
     h = timezone.localtime(now).hour
     return "tonight" if h >= 17 or h < 4 else "this morning" if h < 12 else "this afternoon"
+
+
+def member_totals(people, on=None):
+    """How many members the club has (D36), each person counted once: household members under
+    household, whatever their leader is; then lifetime, Industry, and members paying dues in good
+    standing (current, renewal due or in the grace period, with the grace period also counted on its
+    own). Lapsed, never paid and off the roster aren't members, so they aren't counted. Nor are the
+    test site's test accounts (Person.test_account), which are counted on their own."""
+    t = {"paying": 0, "grace": 0, "lifetime": 0, "industry": 0, "household": 0, "test": 0}
+    for p in people:
+        s = status(p, on)
+        if s not in MEMBER:
+            continue
+        if p.test_account:
+            t["test"] += 1
+            continue
+        if leader(p):
+            t["household"] += 1
+        elif s in ("lifetime", "industry"):
+            t[s] += 1
+        else:
+            t["paying"] += 1
+            t["grace"] += s == "grace"
+    t["total"] = t["paying"] + t["lifetime"] + t["industry"] + t["household"]
+    return t

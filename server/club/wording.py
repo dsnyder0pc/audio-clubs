@@ -1,5 +1,5 @@
-"""Checks on what members write for other members to read: "My system" on Profile and the
-"usually busy" line under availability (DESIGN.md D31). Writing there is agreeing to share it,
+"""Checks on what members write for other members to read: "My system" on Profile
+(DESIGN.md D31; the "usually busy" line it also checked went in D34). Writing there is agreeing to share it,
 so the club checks it first. Anything it refuses is never changed quietly: the member is told
 why, and what they typed stays in the box for them to fix.
 

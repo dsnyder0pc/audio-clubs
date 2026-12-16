@@ -9,7 +9,8 @@ Rules (2026-12-09, from the SC proposal's "Moving existing members over" and tra
   someone first appears ("member since") and the last year they paid, for those who haven't paid yet.
 - Dues for a year up to 2026 are calendar-year dues: the term ends December 31 of that year.
   Dues for 2027 on are anniversary dues: twelve months from the day they were received.
-- "Perpetual" or "Lifetime" in the tab's SC column makes a lifetime member.
+- "Perpetual" or "Lifetime" in the tab's SC column makes a lifetime member, and "Industry" an
+  Industry member (D36). Neither is ever taken away by a later import.
 - A term is only ever extended, lifetime is never taken away, and nobody is ever deleted.
 - Profile fields (name, email, phone, Arizona address) follow the sheet only until the member
   changes them in the app. Each person keeps a copy of what the sheet said last time
@@ -27,6 +28,7 @@ from django.utils import timezone
 
 from . import rules
 from .auth_views import EMAIL_RE, norm_email
+from .phones import tidy_or_keep
 from .models import Payment, Person
 
 FIRST_ANNIVERSARY_YEAR = rules.FIRST_ANNIVERSARY_YEAR  # from 2027 on, dues run twelve months from the day received
@@ -79,11 +81,7 @@ def _method(v):
 
 
 def _phone(v):
-    t = _text(v)
-    d = re.sub(r"\D", "", t)
-    if len(d) == 11 and d.startswith("1"):
-        d = d[1:]
-    return f"({d[:3]}) {d[3:6]}-{d[6:]}" if len(d) == 10 else t
+    return tidy_or_keep(_text(v))  # 602-555-0123, like every number in the apps (club/phones.py)
 
 
 def _address(street, csz):
@@ -140,8 +138,17 @@ class Row:
         return bool(re.search(r"perpetual|lifetime", self.sc, re.I))
 
     @property
+    def industry(self):
+        return bool(re.search(r"industry", self.sc, re.I))
+
+    @property
     def has_paid(self):
-        return bool(self.amount and self.amount > 0) or self.lifetime
+        return bool(self.amount and self.amount > 0) or self.lifetime or self.industry
+
+    @property
+    def free(self):
+        """A lifetime or Industry row: no dues are owed, so none are recorded or expected."""
+        return self.lifetime or self.industry
 
 
 def read_workbook(path):
@@ -180,7 +187,7 @@ def read_workbook(path):
 
 def term_for(row):
     """(start, end) of the membership that row's dues paid for, or None."""
-    if not row.has_paid or row.lifetime:
+    if not row.has_paid or row.free:
         return None
     if row.year < FIRST_ANNIVERSARY_YEAR:
         return date(row.year, 1, 1), date(row.year, 12, 31)
@@ -245,7 +252,7 @@ def build_roster(tabs, since=2026):
         e.last_paid_row = last_paid.get(k)
         for r in e.rows:
             e.issues += [f"{r.year} tab row {r.line}: {n}" for n in r.notes]
-            if r.has_paid and not r.lifetime and not r.paid:
+            if r.has_paid and not r.free and not r.paid:
                 e.issues.append(f"{r.year} tab row {r.line}: dues paid, but no date, so no payment is recorded")
             if r.method == "other":
                 e.issues.append(f"{r.year} tab row {r.line}: payment method {r.method_text!r} recorded as Other")
@@ -255,7 +262,7 @@ def build_roster(tabs, since=2026):
                                 f"{r.year - 1}" + (f"; the {r.year - 1} tab shows the same payment, so this row may be "
                                                    f"carried over and {r.year} unpaid" if before else "")
                                 + f". Counted for {r.year} because it's on that tab")
-            if r.amount and 0 < r.amount < 35 and not r.lifetime:
+            if r.amount and 0 < r.amount < 35 and not r.free:
                 e.issues.append(f"{r.year} tab row {r.line}: paid ${r.amount:.2f}")
     return list(entries.values()), skipped, list(sharers.items())
 
@@ -309,7 +316,8 @@ def merge(e, report):
         if t:
             terms.append(t)
     lifetime = any(x.lifetime for x in e.rows)
-    if not terms and not lifetime:
+    industry = any(x.industry for x in e.rows)
+    if not terms and not lifetime and not industry:
         report.skipped.append((r.name, f"on the {r.year} tab, but no dues paid on any tab"))
         return
     start, end = max(terms, key=lambda t: t[1]) if terms else (None, None)
@@ -359,7 +367,11 @@ def merge(e, report):
 
     if lifetime and not p.lifetime:
         p.lifetime = True
+        p.industry = False
         changes.append("lifetime member")
+    if industry and not p.industry and not p.lifetime:  # never both; Lifetime wins (D36)
+        p.industry = True
+        changes.append("Industry member")
     if end and (not p.term_end or end > p.term_end):
         p.term_start, p.term_end = start, end
         if not created:
@@ -450,7 +462,7 @@ def _household_member(email, r, lead_name, report):
     p.approved_on = p.approved_on or lead.approved_on
     p.sheet_row = {k: v for k, v in {"name": r.name, "email": email, "household_of": lead.name}.items() if v}
     p.save()
-    if r.has_paid and not r.lifetime:
+    if r.has_paid and not r.free:
         report.issues.append((p.name, f"{r.year} tab row {r.line}: paid dues of their own, but shares {lead.name}'s "
                                       "email, so they were added to that household, which pays one set of dues. "
                                       "If they want their own membership and vote, they need their own email address"))

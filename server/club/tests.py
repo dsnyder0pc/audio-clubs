@@ -582,7 +582,7 @@ class EmailChangeTests(Base):
         self.assertEqual(r.status_code, 200)
         self.bob.refresh_from_db()
         self.assertEqual(self.bob.email, "robert.hennessey@example.com", "not switched yet")
-        self.assertEqual(self.bob.phone, "(623) 555-0000", "the other changes are saved straight away")
+        self.assertEqual(self.bob.phone, "623-555-0000", "the other changes are saved straight away")
         self.assertEqual(r.json()["person"]["email_pending"], "bob.typo@exmaple.com")
         self.assertEqual(m.to, "bob.typo@exmaple.com")
         self.assertEqual(m.subject, "Confirm your new AZAVClub email address")
@@ -631,11 +631,11 @@ class HostileInputTests(Base):
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
-             "met/scan", "met/1/note", "met/1/forget", "met/person/1/note", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
+             "met/scan", "met/1/note", "met/1/forget", "met/person/1/note", "met/person/1/share", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
-    KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared", "reason", "system_note"]
+    KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing", "industry",
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared", "reason", "system_note", "texts"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -693,8 +693,7 @@ class HostileInputTests(Base):
         self.assertEqual(p.interests, ["Headphones"])
         self.assertEqual(len(p.addresses), 1)
         self.assertNotIn("evil", p.addresses[0])
-        self.assertEqual(p.sharing, {"email": False, "phone": True, "avail": False,
-                                     "days": ["Weekends"], "times": [], "busy": ""})
+        self.assertEqual(p.sharing, {"email": False, "phone": True, "days": ["Weekends"], "times": []})
 
     def test_csrf_required_on_every_post(self):
         from django.test import Client
@@ -1630,7 +1629,7 @@ class RosterImportTests(TestCase):
         roster_book(self.path, [zoe()], rows_2021=[zoe(email="zoe.quill@example.com")])
         self.run_import("--apply")
         p = Person.objects.get()
-        self.assertEqual((p.name, p.email, p.phone), ("Zoë Quill", "zoe.quill@example.com", "(602) 555-0101"))
+        self.assertEqual((p.name, p.email, p.phone), ("Zoë Quill", "zoe.quill@example.com", "602-555-0101"))
         self.assertEqual(p.addresses[0]["city"], "Sun City West")
         self.assertEqual(p.addresses[0]["state"], "AZ")
         self.assertEqual((p.term_start, p.term_end), (date(2026, 1, 1), date(2026, 12, 31)))
@@ -1681,7 +1680,7 @@ class RosterImportTests(TestCase):
         out = self.run_import("--apply")
         self.assertIn("Added: 1", out)
         p = Person.objects.get(email="zoe.quill@example.com")
-        self.assertEqual(p.phone, "(623) 555-0199")
+        self.assertEqual(p.phone, "623-555-0199")
         pay = Payment.objects.get(person=p)
         self.assertEqual(timezone.localtime(pay.paid_at).date(), date(2026, 1, 10), "the payment is corrected, not doubled")
 
@@ -1694,7 +1693,7 @@ class RosterImportTests(TestCase):
         roster_book(self.path, [zoe(phone="623-555-0199")])
         out = self.run_import("--apply")
         p.refresh_from_db()
-        self.assertEqual(p.phone, "(480) 555-0123")
+        self.assertEqual(p.phone, "480-555-0123")
         self.assertIn("phone: kept what's in the app", out)
 
     def test_a_term_is_never_shortened(self):
@@ -1724,6 +1723,19 @@ class RosterImportTests(TestCase):
         p = Person.objects.get()
         self.assertTrue(p.lifetime)
         self.assertFalse(Payment.objects.exists())
+
+    def test_industry_in_the_sc_column_makes_an_industry_member(self):
+        """D36: no dues, so no payment and no "no dues paid" skip, and a later import never undoes it."""
+        roster_book(self.path, [zoe(amount=0, sc="Industry", date=None)])
+        out = self.run_import("--apply")
+        p = Person.objects.get()
+        self.assertTrue(p.industry and not p.lifetime)
+        self.assertEqual(rules.status(p), "industry")
+        self.assertNotIn("no dues paid", out)
+        self.assertFalse(Payment.objects.exists())
+        roster_book(self.path, [zoe(amount=0, sc="")])
+        self.run_import("--apply")
+        self.assertTrue(Person.objects.get().industry)
 
     def test_the_update_email_column_moves_the_account(self):
         roster_book(self.path, [zoe()])
@@ -3037,6 +3049,10 @@ class SystemNoteTests(Base):
         self.assertEqual(wording.tidy("a\u200b\x07b\r\n\n\n\nc  ", 280), "ab\n\nc")
         self.assertEqual(len(wording.tidy("x" * 500, 280)), 280)
 
+    def test_my_system_holds_500_characters(self):
+        self.assertEqual(self.save(system_note="x" * 600).json()["problems"], {})
+        self.assertEqual(len(Person.objects.get(pk=self.linda.pk).system_note), 500)
+
     def test_a_refused_note_keeps_the_old_one_and_the_rest_still_saves(self):
         self.assertEqual(self.save(system_note="Tubes and vinyl").json()["problems"], {})
         r = self.save(system_note="Tubes and " + "sh" + "it", interests=["Headphones"])
@@ -3050,11 +3066,11 @@ class SystemNoteTests(Base):
         self.assertEqual(self.save(system_note="").json()["problems"], {})
         self.assertEqual(Person.objects.get(pk=self.linda.pk).system_note, "", "a member can clear it")
 
-    def test_the_busy_line_is_checked_too(self):
-        self.save(sharing={"avail": True, "busy": "Sunday mornings"})
+    def test_there_is_no_busy_line_any_more(self):
+        # D34: "Usually busy" is gone, so nothing written there is stored or shown.
         r = self.save(sharing={"avail": True, "busy": "call 602-555-0123"}).json()
-        self.assertEqual(r["problems"], {"busy": wording.CONTACT})
-        self.assertEqual(Person.objects.get(pk=self.linda.pk).sharing["busy"], "Sunday mornings")
+        self.assertEqual(r["problems"], {})
+        self.assertNotIn("busy", Person.objects.get(pk=self.linda.pk).sharing)
 
     def test_welcomed_members_and_the_sc_see_it_new_members_dont(self):
         self.save(system_note="Tubes and vinyl")
@@ -3129,6 +3145,268 @@ class MemberPanelNoteTests(Base):
         self.sign_in_as(self.tom)
         self.assertEqual(self.note(self.linda, "x").status_code, 403, "a member not yet welcomed can't keep notes")
         self.assertFalse(Met.objects.filter(person=self.linda).exists())
+
+
+class ShareWithOneMemberTests(Base):
+    """D33: a member lets one member see their email or phone when they don't share it with the whole
+    club. It puts that member on their list (D32), stays when club-wide sharing changes, goes when
+    they're taken off the list, and the other member is told it was shared with them personally.
+    D34: "can get texts", and days and times shared by picking them."""
+
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        self.walt = Person.objects.get(email="walt.brenner@example.com")
+        self.sign_in_as(self.bob)  # Bob has a phone number and shares nothing with the club
+
+    def as_(self, p):
+        self.client.cookies.clear()
+        self.sign_in_as(p)
+
+    def share(self, p, **kw):
+        return self.post(f"/api/met/person/{p.pk}/share", kw)
+
+    def card_of(self, p, viewer):
+        self.as_(viewer)
+        return {m["pid"]: m for m in self.client.get("/api/finder").json()["members"]}.get(p.pk)
+
+    def test_sharing_with_one_member(self):
+        r = self.share(self.linda, phone=True).json()["met"]
+        self.assertEqual((r["give_phone"], r["give_email"], r["scanned"]), (True, False, False))
+        self.assertEqual([m["pid"] for m in self.client.get("/api/met").json()["met"]], [self.linda.pk], "on Bob's list")
+        self.assertTrue(AuditEntry.objects.filter(actor=self.bob, action="met-share", subject=self.linda, detail="phone on").exists())
+        bob = self.card_of(self.bob, self.linda)
+        self.assertEqual((bob["phone"], bob["personal"], bob["texts"]), ("623-555-0182", ["phone"], False))
+        self.assertNotIn("email", bob)
+        self.assertNotIn("phone", self.card_of(self.bob, self.walt), "nobody else sees it")
+        # Once Bob says his phone gets texts, Linda may text him.
+        self.as_(self.bob)
+        self.post("/api/profile", {"texts": True})
+        self.assertTrue(self.card_of(self.bob, self.linda)["texts"])
+
+    def test_it_stays_when_club_wide_sharing_changes(self):
+        self.share(self.linda, phone=True)
+        self.post("/api/profile", {"sharing": {"phone": True}})
+        bob = self.card_of(self.bob, self.linda)
+        self.assertEqual(bob["phone"], "623-555-0182")
+        self.assertNotIn("personal", bob, "shared with everyone, so not personally")
+        self.assertIn("phone", self.card_of(self.bob, self.walt))
+        self.as_(self.bob)
+        self.post("/api/profile", {"sharing": {"phone": False}})
+        self.assertEqual(self.card_of(self.bob, self.linda)["personal"], ["phone"], "Linda keeps it")
+        self.assertNotIn("phone", self.card_of(self.bob, self.walt))
+
+    def test_turning_it_off_and_taking_them_off_the_list(self):
+        self.share(self.linda, phone=True, email=True)
+        self.assertEqual(self.card_of(self.bob, self.linda)["personal"], ["email", "phone"])
+        self.as_(self.bob)
+        self.assertEqual(self.share(self.linda, phone=False).json()["met"]["give_email"], True)
+        self.assertEqual(self.share(self.linda, email=False).json()["met"], None, "nothing left: off the list")
+        self.assertFalse(Met.objects.filter(owner=self.bob).exists())
+        # With a note, the row stays when sharing stops; clearing the note on a row that shares keeps it too.
+        self.post(f"/api/met/person/{self.linda.pk}/note", {"note": "Rega"})
+        self.share(self.linda, email=True)
+        self.post(f"/api/met/person/{self.linda.pk}/note", {"note": ""})
+        m = Met.objects.get(owner=self.bob, person=self.linda)
+        self.post(f"/api/met/{m.pk}/forget")
+        self.assertNotIn("email", self.card_of(self.bob, self.linda), "taken off the list: no longer shared")
+
+    def test_it_waits_out_a_lapse_and_goes_with_an_erased_record(self):
+        self.share(self.linda, phone=True)
+        bob = Person.objects.get(pk=self.bob.pk)
+        end = bob.term_end
+        bob.term_end = rules.today() - timedelta(days=200)
+        bob.save()
+        self.assertIsNone(self.card_of(self.bob, self.linda), "a lapsed member isn't listed")
+        bob.term_end = end
+        bob.save()
+        self.assertEqual(self.card_of(self.bob, self.linda)["personal"], ["phone"], "renewed: it's back")
+        Role.objects.create(person=self.walt, role="admin")
+        self.as_(self.walt)
+        self.post(f"/api/sc/person/{self.linda.pk}/remove", {"reason": "duplicate"})
+        self.assertFalse(Met.objects.filter(person=self.linda).exists())
+
+    def test_only_welcomed_members_and_only_on_or_off(self):
+        tom = Person.objects.get(email="tom.reyes@example.com")
+        self.assertEqual(self.share(tom, phone=True).status_code, 404, "not welcomed: no name, nothing to share with")
+        self.assertEqual(self.share(self.bob, phone=True).status_code, 404, "not with yourself")
+        self.assertEqual(self.share(self.linda, phone="yes").status_code, 400)
+        self.assertEqual(self.share(self.linda).status_code, 400)
+        self.assertEqual(self.share(self.linda, phone=False).json()["met"], None, "turning off nothing is fine")
+        self.as_(tom)
+        self.assertEqual(self.share(self.linda, phone=True).status_code, 403)
+        self.assertFalse(Met.objects.exists())
+
+    def test_texts_needs_a_phone_and_only_the_site_admin_sets_it_for_someone(self):
+        self.as_(self.linda)  # no phone number
+        self.post("/api/profile", {"texts": True})
+        self.assertFalse(Person.objects.get(pk=self.linda.pk).texts)
+        Role.objects.create(person=self.linda, role="president")
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", {"texts": True}).status_code, 403)
+        Role.objects.create(person=self.walt, role="admin")
+        self.as_(self.walt)
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", {"texts": True}).status_code, 200)
+        self.assertTrue(Person.objects.get(pk=self.bob.pk).texts)
+        self.assertTrue(AuditEntry.objects.filter(action="member-edit", subject=self.bob, detail__contains="texts").exists())
+        self.assertEqual(self.post(f"/api/sc/person/{self.linda.pk}/edit", {"texts": True}).status_code, 400, "no phone")
+        self.post(f"/api/sc/person/{self.bob.pk}/edit", {"phone": ""})
+        self.assertFalse(Person.objects.get(pk=self.bob.pk).texts, "no number, nothing to text")
+
+    def test_days_and_times_are_shared_by_picking_them(self):
+        self.post("/api/profile", {"sharing": {"days": ["Weekends"], "times": ["Evenings"]}})
+        self.assertEqual(self.card_of(self.bob, self.linda)["avail"], "Weekends, evenings")
+
+    def test_the_migration_clears_days_picked_with_the_switch_off(self):
+        import importlib
+        from django.apps import apps
+        tidy = importlib.import_module("club.migrations.0024_sharing_one_member_texts").tidy_sharing
+        Person.objects.filter(pk=self.bob.pk).update(sharing={"avail": False, "days": ["Weekends"], "busy": "x", "phone": True})
+        Person.objects.filter(pk=self.linda.pk).update(sharing={"avail": True, "days": ["Weekends"], "times": [], "busy": "y"})
+        tidy(apps, None)
+        self.assertEqual(Person.objects.get(pk=self.bob.pk).sharing, {"email": False, "phone": True, "days": [], "times": []})
+        self.assertEqual(Person.objects.get(pk=self.linda.pk).sharing, {"email": False, "phone": False, "days": ["Weekends"], "times": []})
+
+
+class MemberCountTests(Base):
+    """How many members the club has, and Industry members (DESIGN.md D36)."""
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="treasurer")
+        self.sign_in_as(self.linda)
+
+    def people(self, status="current"):
+        return self.client.get(f"/api/sc/people?status={status}").json()
+
+    def test_the_total_is_paying_lifetime_industry_and_household(self):
+        everyone = [p for p in Person.objects.all() if not p.removed_on]
+        good = [p for p in everyone if rules.status(p) in rules.MEMBER]
+        t = self.people()["totals"]
+        self.assertEqual(t["total"], len(good))
+        self.assertEqual(t["total"], t["paying"] + t["lifetime"] + t["industry"] + t["household"])
+        self.assertEqual(t["lifetime"], 1)  # Walt
+        self.assertEqual(t["grace"], sum(rules.status(p) == "grace" for p in good))
+        self.bob.test_account = True  # a tester's join on the test site isn't a member
+        self.bob.save()
+        t2 = self.people()["totals"]
+        self.assertEqual((t2["total"], t2["test"]), (t["total"] - 1, 1))
+
+    def test_industry_and_household_have_their_own_filters_that_add_up(self):
+        self.bob.term_end = rules.today() + timedelta(days=200)
+        self.bob.save()
+        carol = Person.objects.create(name="Carol Hennessey", email="carol.h@example.com", household_of=self.bob)
+        frank = Person.objects.get(email="frank.delgado@example.com")  # lapsed
+        frank.industry = True
+        frank.save()
+        r = self.people("industry")
+        self.assertEqual([p["id"] for p in r["people"]], [frank.pk])
+        self.assertEqual([p["id"] for p in self.people("household")["people"]], [carol.pk])
+        self.assertNotIn(carol.pk, [p["id"] for p in self.people("current")["people"]])
+        t, c = r["totals"], r["counts"]
+        self.assertEqual((t["industry"], t["household"]), (1, 1))
+        self.assertEqual(t["total"] + t["test"], sum(c.get(k, 0) for k in ("current", "soon", "grace", "lifetime", "industry", "household")))
+        self.assertEqual(t["paying"], sum(c.get(k, 0) for k in ("current", "soon", "grace")))
+
+    def test_lapsed_and_removed_people_are_not_counted(self):
+        before = self.people()["totals"]["total"]
+        Person.objects.create(name="Never Paid", email="never.paid@example.com")
+        self.assertEqual(self.people()["totals"]["total"], before)
+        self.assertIn(rules.status(self.bob), rules.MEMBER)
+        self.bob.removed_on = rules.today()
+        self.bob.save()
+        self.assertEqual(self.people()["totals"]["total"], before - 1)
+
+    def test_an_industry_member_pays_no_dues_never_expires_and_has_no_vote(self):
+        frank = Person.objects.get(email="frank.delgado@example.com")
+        r = self.post(f"/api/sc/person/{frank.pk}/edit", {"industry": True})
+        self.assertEqual(r.status_code, 200, r.content)
+        frank.refresh_from_db()
+        self.assertEqual(rules.status(frank), "industry")
+        self.assertFalse(rules.votes(frank))
+        self.assertTrue(rules.door_verdict(frank)["enter"])
+        self.assertIsNone(rules.door_verdict(frank)["renew"])
+        from club import newsletter, reminders
+        self.assertIn(frank, newsletter.recipients())
+        self.assertIsNone(reminders.due_stage(frank, rules.today()) if frank.term_end else None)
+        self.assertIn("industry: False to True", AuditEntry.objects.filter(action="member-edit").last().detail)
+        pay = self.post("/api/sc/payment", {"person_id": frank.pk, "method": "cash"})
+        self.assertEqual(pay.status_code, 400)
+        self.assertIn("Industry member", pay.json()["error"])
+        self.assertEqual(self.post(f"/api/sc/person/{frank.pk}/edit", {"industry": "yes"}).status_code, 400)
+        self.sign_in_as(frank)
+        self.assertEqual(self.client.get("/api/me").json()["person"]["membership"]["status"], "industry")
+        self.assertIn("Industry", self.post("/api/renew", {}).json()["error"])
+
+    def test_lifetime_and_industry_are_never_both_on(self):
+        frank = Person.objects.get(email="frank.delgado@example.com")
+        edit = lambda **d: self.post(f"/api/sc/person/{frank.pk}/edit", d)
+        self.assertEqual(edit(lifetime=True, industry=True).status_code, 400)
+        self.assertEqual(edit(industry=True).json()["person"]["edit"]["industry"], True)
+        r = edit(lifetime=True).json()["person"]
+        self.assertEqual((r["edit"]["lifetime"], r["edit"]["industry"], r["membership"]["status"]), (True, False, "lifetime"))
+        self.assertIn("industry: True to False", AuditEntry.objects.filter(action="member-edit").last().detail)
+        r = edit(industry=True).json()["person"]
+        self.assertEqual((r["edit"]["lifetime"], r["edit"]["industry"], r["membership"]["status"]), (False, True, "industry"))
+
+    def test_an_industry_leaders_household_is_current(self):
+        frank = Person.objects.get(email="frank.delgado@example.com")
+        frank.industry = True
+        frank.save()
+        kid = Person.objects.create(name="Sam Delgado", email="sam.d@example.com", household_of=frank)
+        self.assertEqual(rules.status(kid), "current")
+        self.assertEqual(rules.member_totals([frank, kid])["household"], 1)
+
+
+class PhoneNumberTests(Base):
+    """Every phone number is written 602-555-0123 (owner, 2026-12-16), however it was typed, and
+    only US numbers with an area code are taken, since calling abroad can be expensive."""
+
+    def setUp(self):
+        super().setUp()
+        self.sign_in_as(self.bob)
+
+    def test_the_forms_members_typed(self):
+        from club.phones import tidy
+        for typed, want in [("16025550147", "602-555-0147"), ("(480) 555-0168", "480-555-0168"),
+                            ("623-555-0135", "623-555-0135"), ("602.555.0123", "602-555-0123"),
+                            ("+1 602 555 0123", "602-555-0123"), ("\u202d602-555-0101\u202c", "602-555-0101"),
+                            ("", ""), ("  ", "")]:
+            self.assertEqual(tidy(typed), want, typed)
+        for bad in ["+44 20 7946 0958", "+33 1 23 45 67 89", "555-0123", "602-555-0123 x12", "602555012345", "call me"]:
+            self.assertIsNone(tidy(bad), bad)
+
+    def test_profile_tidies_and_refuses(self):
+        self.assertEqual(self.post("/api/profile", {"phone": "16025550147"}).json()["person"]["phone"], "602-555-0147")
+        r = self.post("/api/profile", {"phone": "+44 20 7946 0958", "interests": ["Headphones"]})
+        self.assertEqual((r.status_code, r.json().get("field")), (400, "phone"))
+        self.assertEqual(Person.objects.get(pk=self.bob.pk).phone, "602-555-0147", "a refused number changes nothing")
+
+    def test_join_household_and_the_sc_app_refuse_too(self):
+        r = self.post("/api/join", {"addresses": HOME, "name": "Hal Abroad", "email": "hal@example.org", "phone": "+44 20 7946 0958"})
+        self.assertEqual((r.status_code, r.json().get("field")), (400, "phone"))
+        r = self.post("/api/household/add", {"name": "Pat Hennessey", "email": "pat.h@example.org", "phone": "555-0123"})
+        self.assertEqual((r.status_code, r.json().get("field")), (400, "phone"))
+        self.assertEqual(self.post("/api/household/add", {"name": "Pat Hennessey", "email": "pat.h@example.org",
+                                                          "phone": "(623) 555-0111"}).status_code, 200)
+        self.assertEqual(Person.objects.get(email="pat.h@example.org").phone, "623-555-0111")
+        walt = Person.objects.get(email="walt.brenner@example.com")
+        Role.objects.create(person=walt, role="admin")
+        self.client.cookies.clear()
+        self.sign_in_as(walt)
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", {"phone": "+44 20 7946 0958"}).status_code, 400)
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", {"phone": "6025550199"}).json()["person"]["phone"], "602-555-0199")
+
+    def test_the_migration_tidies_numbers_and_the_sheets_copy(self):
+        import importlib
+        from django.apps import apps
+        one_way = importlib.import_module("club.migrations.0025_phone_numbers_one_way").one_way
+        Person.objects.filter(pk=self.bob.pk).update(phone="(623) 555-0182", sheet_row={"phone": "(623) 555-0182", "name": "x"})
+        walt = Person.objects.get(email="walt.brenner@example.com")
+        Person.objects.filter(pk=walt.pk).update(phone="+44 20 7946 0958")
+        one_way(apps, None)
+        bob = Person.objects.get(pk=self.bob.pk)
+        self.assertEqual((bob.phone, bob.sheet_row["phone"], bob.sheet_row["name"]), ("623-555-0182", "623-555-0182", "x"))
+        self.assertEqual(Person.objects.get(pk=walt.pk).phone, "+44 20 7946 0958", "not a US number: kept as it was")
 
 
 class TestAccountTests(Base):

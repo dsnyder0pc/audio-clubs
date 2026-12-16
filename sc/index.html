@@ -759,6 +759,15 @@ a.plain:hover { text-decoration: underline; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mail-body { white-space: pre-wrap; font-size: 16px; color: var(--text-2); margin-top: 6px; overflow-wrap: anywhere; }
 body.signed-out .tabbar { display: none; }
+/* A phone number or email address to copy where a link wouldn't work (D34): one click selects it all. */
+.copyable { font-weight: 600; user-select: all; overflow-wrap: anywhere; }
+/* A member's "My system", with its own formatting (sysHTML, DESIGN.md D31). */
+.sys-text { overflow-wrap: anywhere; }
+.sys-text p, .sys-text ul, .sys-text ol { margin: 0; }
+.sys-text > * + * { margin-top: 10px; }
+.sys-text ul, .sys-text ol { padding-left: 1.3em; }
+.sys-text li + li { margin-top: 4px; }
+.sys-text li::marker { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -902,6 +911,12 @@ body.signed-out .tabbar { display: none; }
         <div class="stack">
           <h1 id="members-title">Members</h1>
           <p style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
+        </div>
+        <!-- How many members the club has (DESIGN.md D36). -->
+        <div class="card stack" id="member-totals" hidden>
+          <h2 class="num" id="mt-total" style="font-size:28px"></h2>
+          <ul class="counts" id="mt-list"></ul>
+          <p class="muted" id="mt-note"></p>
         </div>
         <div class="card stack" id="map-card" hidden>
           <h2 id="map-title" style="font-size:24px">Addresses to put on the map</h2>
@@ -1276,6 +1291,34 @@ body.signed-out .tabbar { display: none; }
   // Each panel's content scrolls inside its card (DESIGN.md D23).
   $$('.sheet').forEach(sh => { const w = document.createElement('div'); w.className = 'sheet-scroll'; while (sh.firstChild) w.appendChild(sh.firstChild); sh.appendChild(w); });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // "My system" in the member's own words (DESIGN.md D31), with the simple formatting members type
+  // (owner, 2026-12-16): lines starting with *, - or a bullet make a list, "1." a numbered list,
+  // **two stars** bold and *one star* or _underscores_ italics. Escaped first, so it can only ever
+  // produce these few tags. The same function is in the other app.
+  const sysHTML = raw => {
+    const inline = t => t
+      .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])([*_])(?=\S)([^*_]+?)(?<=\S)\2(?=$|[\s).,!?:;])/g, '$1<em>$3</em>');
+    const out = [];
+    let list = null, para = [];
+    const endPara = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
+    const endList = () => { if (list) out.push(`<${list.kind}>${list.items.map(i => `<li>${i}</li>`).join('')}</${list.kind}>`); list = null; };
+    for (const line of esc(raw).split('\n')) {
+      const t = line.trim();
+      const ol = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
+      const ul = /^\*[^*]+\*$/.test(t) ? null : /^(?:[-\u2022\u2013]\s+|\*(?!\*)\s*)(.+)$/.exec(t);
+      const kind = ol ? 'ol' : ul ? 'ul' : null;
+      if (kind) {
+        endPara();
+        if (!list || list.kind !== kind) { endList(); list = { kind, items: [] }; }
+        list.items.push(inline((ol || ul)[1]));
+      } else if (!t) { endList(); endPara(); }
+      else { endList(); para.push(inline(t.replace(/^#{1,6}\s+(.+)$/, '**$1**'))); }
+    }
+    endList(); endPara();
+    return out.join('');
+  };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Theme: the same choice as the Members app (same key) ---------- */
@@ -1285,6 +1328,10 @@ body.signed-out .tabbar { display: none; }
   // Say phone, tablet or computer as the Members app does (pointer type, then screen size); "device" until then.
   const listAnd = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
   const DEVICE = !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+  // Email and phone as links only where they work, as in the Members app (DESIGN.md D34): a Call link
+  // on a computer opens a "Pick an app" box that goes nowhere, and most tablets can't call.
+  const telLink = ph => DEVICE === 'phone' ? `<a class="plain num" href="tel:${esc(ph.replace(/[^0-9+]/g, ''))}">${esc(ph)}</a>` : `<span class="num copyable">${esc(ph)}</span>`;
+  const mailLink = em => DEVICE !== 'computer' ? `<a class="plain" href="mailto:${esc(em)}">${esc(em)}</a>` : `<span class="copyable">${esc(em)}</span>`;
   document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });
   try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
   const deviceRoom = () => {
@@ -1444,16 +1491,17 @@ body.signed-out .tabbar { display: none; }
   const money = v => '$' + Number(v).toFixed(2);
   const BADGE = {
     current: ['ok', 'Current'], soon: ['wait', 'Renewal due'], grace: ['stop', 'Grace period'], lapsed: ['stop', 'Lapsed'],
-    lifetime: ['ok', 'Lifetime'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
+    lifetime: ['ok', 'Lifetime'], industry: ['ok', 'Industry'], none: ['muted', 'Not paid'], removed: ['muted', 'Off the roster']
   };
   const badge = m => { const [c, t] = BADGE[m.status] || BADGE.none; return `<span class="badge ${c}"><span class="led"></span>${t}</span>`; };
   // "Member through ..." needs an end date. The family of a Lifetime member is current with none
   // (DESIGN.md D25), and formatting the missing date broke the Members list and the door (2026-12-15).
   const throughText = m => m.term_end ? `Member through ${fmtLong(m.term_end)}`
-    : m.household_leader ? `Part of ${m.household_leader.name}'s household, with its Lifetime membership` : 'Member';
+    : m.household_leader ? `Part of ${m.household_leader.name}'s household, whose membership never expires` : 'Member';
   const statusLine = m => {
     switch (m.status) {
       case 'lifetime': return `Lifetime member since ${m.member_since}`;
+      case 'industry': return m.member_since ? `Industry member since ${m.member_since}` : 'Industry member';
       case 'current': return throughText(m) + (m.welcomed === false ? '. New, not welcomed yet' : '');
       case 'soon': return `Renewal due ${fmtLong(m.term_end)}`;
       case 'grace': return `Ended ${fmtLong(m.term_end)}. Grace period until ${fmtLong(m.grace_end)}.`;
@@ -1582,6 +1630,7 @@ body.signed-out .tabbar { display: none; }
     switch (m.status) {
       case 'current': return ['Welcome in', `${throughText(m)}.`];
       case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
+      case 'industry': return ['Welcome in', m.member_since ? `Industry member since ${m.member_since}.` : 'Industry member.'];
       case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in the Members app.`];
       case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and ${dayPart()} is a good time to renew.`];
       case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay ${dayPart()}: ${money(DUES)} by cash or check.`];
@@ -1621,7 +1670,7 @@ body.signed-out .tabbar { display: none; }
       // Their first meeting since joining: the greeter's hello is their welcome (D19).
       if (r.data.welcomed_now) line = `A new member the club hasn't welcomed yet. Please say hello and welcome them. From now on they can see other members' names.`;
       renewFirst = v.renew === 'primary';
-      const payable = p.membership.status !== 'lifetime';
+      const payable = !['lifetime', 'industry'].includes(p.membership.status);
       if (v.renew && payable) acts += `<button class="btn ${renewFirst ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="renew">Renew now: ${money(DUES)}</button>`;
     } else if (r.kind === 'unknown') {
       tone = 'stop'; name = 'Card not recognized'; verdict = 'Find them by name';
@@ -2008,16 +2057,28 @@ body.signed-out .tabbar { display: none; }
   });
 
   /* ---------- Members ---------- */
-  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lapsed', 'Lapsed'], ['lifetime', 'Lifetime'], ['none', 'Not paid'], ['removed', 'Off the roster']];
+  // Each person is in one filter (DESIGN.md D36): a household member in good standing is under
+  // Household, so Current, Renewal due, Grace period, Lifetime, Industry and Household add up to the total.
+  const FILTERS = [['current', 'Current'], ['soon', 'Renewal due'], ['grace', 'Grace period'], ['lifetime', 'Lifetime'], ['industry', 'Industry'], ['household', 'Household'], ['lapsed', 'Lapsed'], ['none', 'Not paid'], ['removed', 'Off the roster']];
   let filter = 'soon', memberSeq = 0;
   const renderMembers = async () => {
     const q = $('#member-search').value.trim(), mine = ++memberSeq;
     let r;
     try { r = await api(`sc/people?status=${filter}&q=${encodeURIComponent(q)}`); } catch (e) { return fail(e); }
     if (mine !== memberSeq) return;
+    renderTotals(r.totals);
     const shownFilters = FILTERS.filter(([k]) => (k !== 'none' || r.counts.none) && (k !== 'removed' || r.counts.removed));
     $('#status-pills').innerHTML = shownFilters.map(([k, t]) => `<button class="pill" type="button" data-filter="${k}" aria-pressed="${k === filter && !q}"><span class="tick"><svg aria-hidden="true"><use href="#i-check"/></svg></span>${t}<span class="pill-count num">${r.counts[k] || 0}</span></button>`).join('');
     $('#member-list').innerHTML = r.people.length ? r.people.map(p => rowBtn(p)).join('') : `<li class="row-static empty">${q ? 'No one by that name.' : 'No one right now.'}</li>`;
+  };
+  // How many members the club has (D36): the question the President is asked most.
+  const renderTotals = t => {
+    if (!t) return;
+    $('#mt-total').textContent = t.total === 1 ? '1 member' : `${t.total} members`;
+    const rows = [['Paying dues', t.paying], ['Lifetime', t.lifetime], ['Industry', t.industry], ['Household members', t.household]];
+    $('#mt-list').innerHTML = rows.map(([k, n]) => `<li><span>${k}</span><span class="n num">${n}</span></li>`).join('');
+    $('#mt-note').textContent = `Paying dues counts members who are current or due to renew${t.grace ? `, and ${t.grace === 1 ? 'the 1 member' : `the ${t.grace} members`} in the 60-day grace period` : ''}. Household members share a membership and its one vote. Lapsed members aren't counted${t.test ? `, and neither ${t.test === 1 ? 'is the 1 test account' : `are the ${t.test} test accounts`}` : ''}.`;
+    $('#member-totals').hidden = false;
   };
   $('#status-pills').addEventListener('click', e => {
     const b = e.target.closest('[data-filter]');
@@ -2140,11 +2201,16 @@ body.signed-out .tabbar { display: none; }
         <p class="muted">No picture yet. Once ${esc(first)} has approved the drawing, add it here. Use the square drawing in the club's style, not the selfie.</p>
         <button class="btn btn-secondary" type="button" data-m="pic-add">Add a picture</button>
         ${errBox}`,
-      contact: () => !editing.contact ? `
+      contact: () => { const textsSwitch = ME.roles.includes('admin') && ed && !ed.self && p.phone && m.status !== 'removed'; return !editing.contact ? `
         <div class="card-head"><h3>Contact info</h3>${editBtn('edit-contact')}</div>
         ${kv([['Full name', esc(p.name)], ...(ed ? [['Nickname', esc(ed.nickname || '') || none]] : []),
-              ['Email address', `<a class="plain num" href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.shares_email && p.household && p.household.leader ? `<br><span class="muted">${esc(p.household.leader.name)}'s address, which they share</span>` : ''}`],
-              ['Phone number', p.phone ? `<a class="plain num" href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : none]])}` : `
+              ['Email address', `${mailLink(p.email)}${p.shares_email && p.household && p.household.leader ? `<br><span class="muted">${esc(p.household.leader.name)}'s address, which they share</span>` : ''}`],
+              ['Phone number', p.phone ? `${telLink(p.phone)}${p.texts && !textsSwitch ? '<br><span class="muted">Can get texts</span>' : ''}` : none]])}
+        ${textsSwitch ? `
+        <div class="toggle-row">
+          <div class="txt" id="e-texts-lbl"><b>Their phone can get texts</b><span>${esc(first)} sets this on their Profile. Turn it on for members who already text with club members, to start them off.</span></div>
+          <button class="switch" type="button" role="switch" aria-checked="${!!p.texts}" id="e-texts" aria-labelledby="e-texts-lbl"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+        </div>${errBox}` : ''}` : `
         <div class="card-head"><h3>Edit contact info</h3></div>
         <div class="stack">
           ${pfield('sc-name', 'Full name', p.name, 'autocomplete="off"')}
@@ -2154,7 +2220,7 @@ body.signed-out .tabbar { display: none; }
           ${pfield('sc-phone', 'Phone number', p.phone, 'type="tel" inputmode="tel" autocomplete="off"')}
           ${errBox}
           ${doneCancel('done-contact', 'cancel-contact')}
-        </div>`,
+        </div>`; },
       addr: () => {
         const parts = ['<div class="card-head"><h3>Addresses</h3></div><div class="stack">'];
         // A household lives at its leader's addresses (DESIGN.md D25): changed on the leader's record.
@@ -2209,7 +2275,7 @@ body.signed-out .tabbar { display: none; }
         <div class="section-title"><h3>Areas of interest</h3></div>
         <p>${(p.interests || []).length ? esc(p.interests.join(', ')) : '<span class="muted">None picked yet.</span>'}</p>`) +
         (p.system_note ? `<div class="section-title" style="margin-top:16px"><h3>Their system</h3><p class="muted">In ${esc(first)}'s own words, from their Profile. Other members see it too.</p></div>
-        <p style="white-space:pre-line;overflow-wrap:anywhere">${esc(p.system_note)}</p>` : ''),
+        <div class="sys-text">${sysHTML(p.system_note)}</div>` : ''),
       mem: () => {
         const w = when();
         const through = ed.term_end ? fmtLong(ed.term_end) : 'Not set';
@@ -2217,6 +2283,10 @@ body.signed-out .tabbar { display: none; }
           <div class="toggle-row">
             <div class="txt" id="e-life-lbl"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
             <button class="switch" type="button" role="switch" aria-checked="${ed.lifetime}" id="e-life" aria-labelledby="e-life-lbl"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
+          </div>
+          <div class="toggle-row">
+            <div class="txt" id="e-ind-lbl"><b>Industry member</b><span>Bestowed by the Steering Committee on people or organizations devoted to high-end audio or video. No dues and no vote. Never expires.</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="${!!ed.industry}" id="e-ind" aria-labelledby="e-ind-lbl"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>`;
         return !editing.mem ? `
           <div class="card-head"><h3>Membership</h3>${editBtn('edit-mem')}</div>
@@ -2252,7 +2322,7 @@ body.signed-out .tabbar { display: none; }
         // is always offered too: someone due may only need to get into the app (owner, 2026-12-15).
         const daysLeft = m.term_end ? Math.round((isoDate(m.term_end) - isoDate(ME.today)) / 864e5) : null;
         const due = ['grace', 'lapsed'].includes(m.status) || (m.status === 'soon' && daysLeft !== null && daysLeft <= (ME.renew_window ?? 45));
-        const payable = !['lifetime', 'removed'].includes(m.status) && ME.can.door;
+        const payable = !['lifetime', 'industry', 'removed'].includes(m.status) && ME.can.door;
         const links = ME.can.links && m.status !== 'removed';
         // The main button is what this member's status calls for: a renewal for someone due, in grace or lapsed.
         const main = !due ? '' : links ? 'link' : payable ? 'pay' : '';
@@ -2402,13 +2472,21 @@ body.signed-out .tabbar { display: none; }
     };
     const saveInts = () => { clearTimeout(intTimer); intTimer = null;
       return send('mc-ints', { interests: $$('#e-ints [data-int]').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.int) }); };
+    const industry = async sw => {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      if (!await ask(on ? `Make ${p.name} an Industry member?` : `End ${p.name}'s Industry membership?`,
+          on ? 'Only once the Steering Committee has decided to. They will pay no dues and have no vote, and their membership will never expire.' + (ed.lifetime ? ' This ends their lifetime membership.' : '')
+             : 'Their membership will follow the Member through date again, and renewal reminders will start again.',
+          on ? 'Yes, make them an Industry member' : 'End Industry membership')) return;
+      if (await send('mc-mem', { industry: on })) redraw();  // the reply also turns Lifetime off (D36)
+    };
     const lifetime = async sw => {
       const on = sw.getAttribute('aria-checked') !== 'true';
       if (!await ask(on ? `Make ${p.name} a lifetime member?` : `End ${p.name}'s lifetime membership?`,
-          on ? 'Only after a two-thirds vote of the Steering Committee. They will pay no dues, and their membership will never expire.'
+          on ? 'Only after a two-thirds vote of the Steering Committee. They will pay no dues, and their membership will never expire.' + (ed.industry ? ' This ends their Industry membership.' : '')
              : 'Their membership will follow the Member through date again, and renewal reminders will start again.',
           on ? 'Yes, make them a lifetime member' : 'End lifetime membership')) return;
-      if (await send('mc-mem', { lifetime: on })) { sw.setAttribute('aria-checked', String(on)); redraw(); }
+      if (await send('mc-mem', { lifetime: on })) redraw();  // the reply also turns Industry off (D36)
     };
     // Closing with a card open finishes it as if Done were tapped, as leaving Profile does. If it
     // can't be saved (or asks a question), the panel stays open.
@@ -2459,6 +2537,14 @@ body.signed-out .tabbar { display: none; }
       const int = e.target.closest('[data-int]');
       if (int) { int.setAttribute('aria-pressed', String(int.getAttribute('aria-pressed') !== 'true')); clearTimeout(intTimer); intTimer = setTimeout(saveInts, 800); return; }
       if (e.target.closest('#e-life')) { e.stopPropagation(); return lifetime($('#e-life')); }
+      if (e.target.closest('#e-ind')) { e.stopPropagation(); return industry($('#e-ind')); }
+      // "Can get texts" (DESIGN.md D34): the Site admin only, to start members off.
+      if (e.target.closest('#e-texts')) {
+        e.stopPropagation();
+        const on = $('#e-texts').getAttribute('aria-checked') !== 'true';
+        if (await send('mc-contact', { texts: on })) { redraw(); toast(on ? `${first}'s phone can get texts.` : `Texts are off for ${first}.`); }
+        return;
+      }
       const why = e.target.closest('[data-reason]');
       if (why) {
         reason = why.dataset.reason;
@@ -2579,7 +2665,7 @@ body.signed-out .tabbar { display: none; }
     try { r = await api('sc/candidates'); } catch (e) { return fail(e); }
     queue = r.candidates;
     $('#queue').innerHTML = queue.length ? queue.map(p => {
-      const contact = [p.phone && `<a class="plain num" href="tel:${esc(p.phone.replace(/\D/g, ''))}">${esc(p.phone)}</a>`, `<a class="plain" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`].filter(Boolean).join('<br>');
+      const contact = [p.phone && telLink(p.phone), mailLink(p.email)].filter(Boolean).join('<br>');
       const w = p.waiting_days;
       return `<article class="card stack" aria-labelledby="q-${p.id}">
         <div class="stack" style="gap:4px"><h3 id="q-${p.id}">${esc(p.name)}</h3><p class="muted">Paid ${fmtLong(p.paid_on)}${p.paid_how ? `, ${esc(p.paid_how.toLowerCase())}` : ''}. ${w === 0 ? 'Today.' : w === 1 ? 'Waiting 1 day.' : `Waiting ${w} days.`}</p></div>
@@ -2667,6 +2753,7 @@ body.signed-out .tabbar { display: none; }
   wireSearch($('#pay-search'), $('#pay-results'), p => {
     const s = p.membership.status;
     if (s === 'lifetime') { toast(`${p.name} is a lifetime member and pays no dues.`); return; }
+    if (s === 'industry') { toast(`${p.name} is an Industry member and pays no dues.`); return; }
     openPay({ person: p });
   }, 'No one by that name.');
 

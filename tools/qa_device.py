@@ -39,7 +39,8 @@ with sync_playwright() as p:
     pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
     check("computer: no wallet card", pg.locator("#wallet-card").count() == 0)
     # Scanning a card needs a camera, so on a computer My Card points to a phone or tablet on purpose (D28).
-    txt = pg.inner_text("#view-card").replace("open My Card on your phone or tablet", "open My Card")
+    # "Phone number" isn't a device word: Your people can say what's shared with them (D33).
+    txt = pg.inner_text("#view-card").replace("open My Card on your phone or tablet", "open My Card").replace("phone number", "number")
     check("computer: My Card doesn't say phone or tap", not re.search(r"\bphone\b|\btap\b", txt, re.I), re.findall(r"[^.]*\b(?:phone|tap)\b[^.]*", txt, re.I))
     pg.goto(f"{B}/members/#renew"); pg.wait_for_timeout(600)
     rt = pg.inner_text("#view-renew")

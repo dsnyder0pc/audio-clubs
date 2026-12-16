@@ -31,10 +31,14 @@ class Person(models.Model):
     # address (DESIGN.md D25): an email belongs to one membership. Send mail to `inbox`.
     email = models.EmailField(unique=True, null=True, blank=True)
     phone = models.CharField(max_length=40, blank=True)
+    # The member says their phone can get texts, and they don't mind texts from members they share
+    # the number with (DESIGN.md D34). Off until they say so; a Site admin may set it for them.
+    texts = models.BooleanField(default=False)
     addresses = models.JSONField(default=list, blank=True)  # up to 2: {line1,line2,city,state,zip,season}
     interests = models.JSONField(default=list, blank=True)
-    system_note = models.CharField(max_length=280, blank=True)
-    sharing = models.JSONField(default=dict, blank=True)  # {email, phone, avail}: all off by default
+    system_note = models.CharField(max_length=500, blank=True)  # SYSTEM_MAX in member_views
+    # {email, phone}: off by default; {days, times}: picking any shares them, like interests (D34)
+    sharing = models.JSONField(default=dict, blank=True)
     # Map point of the Arizona home, for drive times only (club/geo.py). Never sent to a browser.
     home_lat = models.FloatField(null=True, blank=True)
     home_lon = models.FloatField(null=True, blank=True)
@@ -44,6 +48,10 @@ class Person(models.Model):
     # Membership. term_end is the last day of the paid year.
     member_since = models.PositiveIntegerField(null=True, blank=True)
     lifetime = models.BooleanField(default=False)
+    # An Industry member (bylaws, Chapter 4): bestowed by the Steering Committee on people or
+    # organizations devoted to high-end audio or video. No dues, no vote; they get the newsletter
+    # and may serve on the SC (DESIGN.md D36). Like lifetime, it never expires.
+    industry = models.BooleanField(default=False)
     term_start = models.DateField(null=True, blank=True)
     term_end = models.DateField(null=True, blank=True)
     awaiting_welcome = models.BooleanField(default=False)  # joined in the app, not yet welcomed (D19): no names yet
@@ -91,6 +99,10 @@ class Person(models.Model):
     HOME_FIELDS = ("addresses", "home_lat", "home_lon", "home_key", "home_manual")
 
     def save(self, *args, **kwargs):
+        # Every phone number is stored as 602-555-0123, however it got here (club/phones.py).
+        # Screens refuse what can't be tidied; anything else (an import) is kept as it was.
+        from .phones import tidy_or_keep
+        self.phone = tidy_or_keep(self.phone)
         fields = kwargs.get("update_fields")
         touches_home = fields is None or bool(set(fields) & set(self.HOME_FIELDS))
         if self.household_of_id and touches_home:
@@ -278,10 +290,14 @@ class WelcomeCall(models.Model):
 class Met(models.Model):
     """One member's own record of another member whose club card they scanned at a gathering
     (DESIGN.md D28), or wrote a note about from the Members tab (D32), with a note only they can
-    see. Nobody else, officers included, reads it."""
+    see. Nobody else, officers included, reads it. The owner may also let this one person see their
+    email address or phone number when they don't share it with the whole club (D33). A row is one of
+    the owner's people, so taking it off the list takes back what they shared too."""
     owner = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="met")
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="+")
     note = models.TextField(blank=True)
+    share_email = models.BooleanField(default=False)  # the owner's email, for this person only (D33)
+    share_phone = models.BooleanField(default=False)  # the owner's phone, for this person only
     scanned = models.BooleanField(default=True)  # False: only a note, from the Members tab (D32)
     first_at = models.DateTimeField(default=timezone.now)
     last_at = models.DateTimeField(default=timezone.now)

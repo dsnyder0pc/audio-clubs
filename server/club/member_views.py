@@ -7,11 +7,12 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, paypal, portraits, rules, wording
+from . import geo, mail, paypal, phones, portraits, rules, wording
 from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
 from .models import AuditEntry, Checkout, Met, Payment, Person, SignIn
 from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
@@ -22,6 +23,7 @@ INTERESTS = ('DIY Audio', 'Vintage Gear', 'Vinyl Collecting', 'CD/SACD Collectin
              'Room Acoustics & DSP', 'Home Cinema / Atmos', 'Headphones', 'Tube Amplification', 'Live Music')
 DAYS = ("Weekdays", "Weekends")
 TIMES = ("Mornings", "Afternoons", "Evenings")
+SYSTEM_MAX = 500  # "My system" (D31): raised from 280 so a full list fits (owner, 2026-12-16)
 
 
 def _clean_interests(raw):
@@ -34,11 +36,11 @@ def _pick(raw, allowed):
 
 
 def _clean_sharing(raw):
-    """Only the known choices, each in its own shape. Everything off unless sent."""
+    """Only the known choices, each in its own shape. Everything off unless sent. Days and times
+    are shared by picking them, like interests (DESIGN.md D34): there's no switch for them."""
     s = raw if isinstance(raw, dict) else {}
-    return {"email": s.get("email") is True, "phone": s.get("phone") is True, "avail": s.get("avail") is True,
-            "days": _pick(s.get("days"), DAYS), "times": _pick(s.get("times"), TIMES),
-            "busy": wording.tidy(s["busy"], 60).replace("\n", " ") if isinstance(s.get("busy"), str) else ""}
+    return {"email": s.get("email") is True, "phone": s.get("phone") is True,
+            "days": _pick(s.get("days"), DAYS), "times": _pick(s.get("times"), TIMES)}
 
 
 def _clean_addresses(raw):
@@ -104,7 +106,7 @@ def _clean_profile(data):
         "name": name,
         "nickname": str(data.get("nickname", "")).strip()[:60],
         "email": norm_email(data.get("email")),
-        "phone": str(data.get("phone", "")).strip()[:40],
+        "phone": phones.tidy(data.get("phone")),  # None: not a US number (refused by the caller)
         "addresses": _clean_addresses(data.get("addresses")),
         "interests": _clean_interests(data.get("interests")),
     }
@@ -156,6 +158,8 @@ def join(request):
         return err("Please enter your full name.", field="name")
     if not EMAIL_RE.match(data["email"]):
         return err("Please enter a valid email address.", field="email")
+    if data["phone"] is None:
+        return err(phones.PROBLEM, field="phone")
     for i, a in enumerate(data["addresses"] or [{}]):
         missing = address_missing(a)
         if missing:
@@ -184,6 +188,8 @@ def renew(request):
         return err(f"Your membership comes with {lead.name}'s. {lead.first} renews for your household.", why="household")
     if p.lifetime:
         return err("Lifetime members pay no dues.")
+    if p.industry:
+        return err("Industry members pay no dues.")
     if Checkout.waiting().filter(person=p).exists():
         return err(PENDING_AGAIN, 409)
     opens = p.term_end - timedelta(days=settings.RENEW_WINDOW_DAYS) if p.term_end else None
@@ -403,6 +409,8 @@ def profile_save(request):
     clean = _clean_profile({**person_json(p), **data})
     if len(clean["name"].split()) < 2:
         return err("Please enter your full name.", field="name")
+    if clean["phone"] is None:
+        return err(phones.PROBLEM, field="phone")
     if not EMAIL_RE.match(clean["email"]):
         return err("Please enter a valid email address.", field="email")
     # A new email address takes effect only once the member types the code we send to it
@@ -420,17 +428,16 @@ def profile_save(request):
     # one keeps the saved text and says why; the rest of the profile still saves (D14).
     problems = {}
     note = data.get("system_note", p.system_note)
-    note = wording.tidy(note, 280) if isinstance(note, str) else p.system_note
+    note = wording.tidy(note, SYSTEM_MAX) if isinstance(note, str) else p.system_note
     if note != p.system_note:
         problems["system_note"] = wording.problem(note)
         if not problems["system_note"]:
             p.system_note = note
-    old_busy = (p.sharing or {}).get("busy", "") if isinstance(p.sharing, dict) else ""
     p.sharing = _clean_sharing(data.get("sharing", p.sharing))
-    if p.sharing["busy"] != old_busy:
-        problems["busy"] = wording.problem(p.sharing["busy"])
-        if problems["busy"]:
-            p.sharing["busy"] = old_busy
+    # "My phone can get texts" (D34): only with a phone number to text.
+    if isinstance(data.get("texts"), bool):
+        p.texts = data["texts"]
+    p.texts = p.texts and bool(p.phone)
     problems = {k: v for k, v in problems.items() if v}
     try:
         p.save()
@@ -607,26 +614,40 @@ def _away_note(p):
 
 def _avail(p):
     s = p.sharing if isinstance(p.sharing, dict) else {}
-    parts = [", ".join(s.get("days") or []), ", ".join(s.get("times") or []).lower()]
-    text = ", ".join(x for x in parts if x)
-    if s.get("busy"):
-        text += (". " if text else "") + f"Busy {s['busy']}"
-    return text
+    parts = [", ".join(_pick(s.get("days"), DAYS)), ", ".join(_pick(s.get("times"), TIMES)).lower()]
+    return ", ".join(x for x in parts if x)
 
 
-def _member_card(p, mins):
+def _grants_to(me, people=None):
+    """What each member shares with `me` alone (DESIGN.md D33): {their pid: their Met row about me}."""
+    rows = Met.objects.filter(person=me).filter(Q(share_email=True) | Q(share_phone=True))
+    if people is not None:
+        rows = rows.filter(owner__in=people)
+    return {m.owner_id: m for m in rows}
+
+
+def _member_card(p, mins, grant=None):
     """What one approved member may see of another: the Members tab's card, and the same after
-    scanning a club card (D28). Never a city or an address."""
+    scanning a club card (D28). Never a city or an address. `grant` is p's own row about the viewer,
+    if p shares their email or phone with the viewer alone (D33); `personal` names what came that way."""
     share = p.sharing if isinstance(p.sharing, dict) else {}
     m = {"pid": p.pk, "name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
          "portrait": p.portrait or None,  # a face counts as a name (DESIGN.md D27)
          "system": p.system_note}  # writing it is agreeing to share it (D31)
-    if share.get("email"):
+    personal = []
+    if share.get("email") or (grant and grant.share_email):
         m["email"] = p.inbox
-    if share.get("phone") and p.phone:
+        if not share.get("email"):
+            personal.append("email")
+    if p.phone and (share.get("phone") or (grant and grant.share_phone)):
         m["phone"] = p.phone
-    if share.get("avail") and _avail(p):
-        m["avail"] = _avail(p)
+        m["texts"] = p.texts  # their phone gets texts, and they don't mind them (D34)
+        if not share.get("phone"):
+            personal.append("phone")
+    if personal:
+        m["personal"] = personal
+    if _avail(p):
+        m["avail"] = _avail(p)  # picking days or times shares them (D34)
     return m
 
 
@@ -652,7 +673,9 @@ def finder(request):
         return ok({"missing": _no_drive_reason(me), "members": []})
     # This member's own notes on them (D32), so a tap opens the same panel as a scanned card.
     mine = {m.person_id: m for m in Met.objects.filter(owner=me)}
-    out = [_met_json(mine[p.pk], mins) if p.pk in mine else _member_card(p, mins) for p, mins in near]
+    theirs = _grants_to(me)  # what each shares with this member alone (D33)
+    out = [_met_json(mine[p.pk], mins, theirs.get(p.pk)) if p.pk in mine else _member_card(p, mins, theirs.get(p.pk))
+           for p, mins in near]
     audit(request, "members", "finder", detail=f"{len(out)} members listed")
     return ok({"members": out, "approx": approx})
 
@@ -678,7 +701,7 @@ def interest_counts(request):
     """How many members share each interest. Under 3 shows as "a few", so
     nobody can be singled out. Counts only, never names."""
     counts = {}
-    members = [p for p in Person.objects.all() if rules.status(p) in ("current", "soon", "grace", "lifetime")]
+    members = [p for p in Person.objects.all() if rules.status(p) in rules.MEMBER]
     for p in members:
         for i in p.interests:
             counts[i] = counts.get(i, 0) + 1
@@ -705,9 +728,17 @@ def _scanner(request):
     return request.person, None
 
 
-def _met_json(m, mins):
-    return dict(_member_card(m.person, mins), id=m.pk, note=m.note, scanned=m.scanned,
+def _met_json(m, mins, grant=None):
+    """One of this member's people: the card, their note, and what they share with this person alone
+    (D33). `grant` is the other way round: what that person shares with this member alone."""
+    return dict(_member_card(m.person, mins, grant), id=m.pk, note=m.note, scanned=m.scanned,
+                give_email=m.share_email, give_phone=m.share_phone,
                 first_met=timezone.localtime(m.first_at).date().isoformat())
+
+
+def _met_out(m, me):
+    """_met_json for one row, with the drive time and what they share back."""
+    return _met_json(m, _mins_to(me, m.person), _grants_to(me, [m.person]).get(m.person_id))
 
 
 def _mins_to(me, p):
@@ -744,7 +775,7 @@ def met_scan(request):
         m.last_at, m.scanned = timezone.now(), True
         m.save(update_fields=["last_at", "scanned", "first_at"])
     audit(request, "members", "met-scan", p)
-    return ok({"met": _met_json(m, _mins_to(me, p)), "again": not made})
+    return ok({"met": _met_out(m, me), "again": not made})
 
 
 @require_GET
@@ -758,9 +789,10 @@ def met_list(request):
             if not m.person.removed_on and rules.named(m.person)]
     near, _ = _drive_times(me, [m.person for m in rows])
     mins = {p.pk: t for p, t in (near or [])}
+    theirs = _grants_to(me, [m.person for m in rows])
     if rows:
         audit(request, "members", "met-list", detail=f"{len(rows)} people")
-    return ok({"met": [_met_json(m, mins.get(m.person_id)) for m in rows]})
+    return ok({"met": [_met_json(m, mins.get(m.person_id), theirs.get(m.person_id)) for m in rows]})
 
 
 def _my_met(request, pk):
@@ -794,8 +826,8 @@ def met_note_for(request, pid):
     note = body(request).get("note")
     if not isinstance(note, str):
         return err("A note is plain text.")
-    p = Person.objects.filter(pk=pid, removed_on__isnull=True).first()
-    if not p or p.pk == me.pk or not rules.named(p):
+    p = _listed(me, pid)
+    if not p:
         return err("Not found.", 404)  # the same for anyone the Members tab doesn't show
     note = note.replace("\x00", "").strip()[:NOTE_MAX]
     m = Met.objects.filter(owner=me, person=p).first()
@@ -803,13 +835,58 @@ def met_note_for(request, pid):
         if not note:
             return ok({"met": None})
         m = Met.objects.create(owner=me, person=p, note=note, scanned=False)
-    elif not note and not m.scanned:
-        m.delete()
-        return ok({"met": None})
     else:
         m.note = note
         m.save(update_fields=["note"])
-    return ok({"met": _met_json(m, _mins_to(me, p))})
+        if _drop_if_empty(m):
+            return ok({"met": None})
+    return ok({"met": _met_out(m, me)})
+
+
+def _listed(me, pid):
+    """The member with this id, if the Members tab shows them to `me`; else None."""
+    p = Person.objects.filter(pk=pid, removed_on__isnull=True).first()
+    return p if p and p.pk != me.pk and rules.named(p) else None
+
+
+def _drop_if_empty(m):
+    """Someone never scanned, with no note and nothing shared, isn't on the list (D32, D33)."""
+    if m.scanned or m.note or m.share_email or m.share_phone:
+        return False
+    m.delete()
+    return True
+
+
+@require_POST
+@signed_in
+def met_share_for(request, pid):
+    """Let one member see my email address or phone number (DESIGN.md D33), sent as {"email": bool}
+    and/or {"phone": bool}. It puts them on my list, like a note. It changes the moment it's sent
+    (D14), and stays when I share with everyone or stop, so a change of mind there keeps it."""
+    me, no = _scanner(request)
+    if no:
+        return no
+    data = body(request)
+    asked = {k: data[k] for k in ("email", "phone") if k in data}
+    if not asked or not all(isinstance(v, bool) for v in asked.values()):
+        return err("Say which to share, on or off.")
+    p = _listed(me, pid)
+    if not p:
+        return err("Not found.", 404)
+    m = Met.objects.filter(owner=me, person=p).first()
+    if not m:
+        if not any(asked.values()):
+            return ok({"met": None})
+        m = Met(owner=me, person=p, scanned=False)
+    if "email" in asked:
+        m.share_email = asked["email"]
+    if "phone" in asked:
+        m.share_phone = asked["phone"]
+    m.save()
+    audit(request, "members", "met-share", p, detail="; ".join(f"{k} {'on' if v else 'off'}" for k, v in asked.items()))
+    if _drop_if_empty(m):
+        return ok({"met": None})
+    return ok({"met": _met_out(m, me)})
 
 
 @require_POST
@@ -827,7 +904,7 @@ def met_forget(request, pk):
 # lives at an address. A household member's membership follows the leader's.
 
 HOUSEHOLD_MAX = 6
-CAN_LEAD = ("current", "soon", "grace", "lifetime")
+CAN_LEAD = rules.MEMBER
 
 
 def household_json(p):
@@ -872,9 +949,11 @@ def household_add(request):
         return err(f"A household can have up to {HOUSEHOLD_MAX} people. Ask a club officer if you need more.")
     name = re.sub(r"\s+", " ", str(data.get("name") or "").strip())[:120]
     email = norm_email(data.get("email"))
-    phone = str(data.get("phone") or "").strip()[:40]
+    phone = phones.tidy(data.get("phone"))
     if len(name) < 2:
         return err("Please enter their full name.", field="name")
+    if phone is None:
+        return err(phones.PROBLEM, field="phone")
     # They may use the leader's address (D25): one inbox, and they pick their name at sign-in.
     shared = data.get("shared") is True or email == lead.email
     if shared:
