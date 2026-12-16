@@ -736,6 +736,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 }
 .row-btn:active { background: var(--inset); }
 .row-btn .who, .row-static .who { min-width: 0; flex: 1; }
+/* A list row with a face: the face opens the picture, the rest opens the record (D27). */
+.row-split { display: flex; align-items: center; gap: 14px; }
+.row-split > .row-btn { flex: 1; min-width: 0; }
 .row-btn .who b, .row-static .who b { display: block; font-weight: 600; font-size: 19px; }
 .row-btn .who span, .row-static .who span { display: block; color: var(--text-2); font-size: 16px; }
 .row-btn > svg { width: 22px; height: 22px; flex: none; color: var(--text-2); }
@@ -1573,8 +1576,8 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Search by name (door role: names and status only) ---------- */
   // A member's portrait (DESIGN.md D27): the server sends one only with a name the viewer may see.
-  // Tapping a face shows the whole picture, as in the Members app, unless the face sits in a row
-  // that already opens the member's record (open = false): the record shows it larger.
+  // Tapping a small face always shows the whole picture, as in the Members app (owner,
+  // 2026-12-16); in a list, the name beside it opens the member's record.
   const face = (p, cls = '', open = true) => {
     if (!p.portrait) return `<div class="avatar" aria-hidden="true">${esc(p.name[0])}</div>`;
     const img = `<img src="/api/portrait/${encodeURIComponent(p.portrait)}/s" alt="" width="64" height="64" decoding="async" data-face-img>`;
@@ -1584,7 +1587,7 @@ body.signed-out .tabbar { display: none; }
   };
   // A picture that can't load leaves a plain circle, so the rows stay lined up.
   document.addEventListener('error', e => { const t = e.target; if (t instanceof HTMLImageElement && t.hasAttribute('data-face-img')) t.remove(); }, true);
-  const rowBtn = (p, extra = '') => `<li><button class="row-btn" type="button" data-id="${p.id}">${face(p, '', false)}<div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+  const rowBtn = (p, extra = '') => `<li class="row-split">${face(p)}<button class="row-btn" type="button" data-id="${p.id}"><div class="who"><b>${esc(p.name)}</b><span>${extra || esc(statusLine(p.membership))}</span></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
   const wireSearch = (input, list, onPick, empty) => {
     let seq = 0, found = [];
     const run = async () => {

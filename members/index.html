@@ -628,19 +628,24 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .met-list { list-style: none; margin: 0; padding: 0; }
 .met-list li + li { border-top: 1px solid var(--line); }
 .met-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 8px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.met-row .face, .met-row .avatar { width: 56px; height: 56px; }
-.met-row .avatar { font-size: 22px; }
+.met-li { display: flex; align-items: center; gap: 14px; }
+.met-li > .face, .met-li > .avatar { width: 56px; height: 56px; }
+.met-li > .avatar { font-size: 22px; }
 .met-row b { display: block; font-size: 19px; }
 .met-row .sub { display: block; color: var(--text-2); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .met-row .met-text { min-width: 0; flex: 1; }
 .met-row .chev { flex: none; width: 22px; height: 22px; color: var(--text-2); }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
-/* A row on the Members tab: tapping it opens the member's panel (DESIGN.md D32). */
-.finder-row { display: grid; gap: 12px; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.finder-row .fc-head > div { flex: 1; min-width: 0; }
+/* A row on the Members tab (DESIGN.md D32): the face opens the picture, and a second button,
+   the name and everything after it, opens the member's panel. */
+.finder-row { display: flex; flex-direction: row; gap: 14px; align-items: flex-start; }
+.finder-row > .face, .finder-row > .avatar { flex: none; }
+.finder-row .fc-open { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.finder-row .fc-text { flex: 1; min-width: 0; display: block; }
 .finder-row .chev { flex: none; width: 24px; height: 24px; color: var(--text-2); }
-.finder-row .chips { margin: 0; }
-.finder-row:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 12px; }
+.finder-row .fc-text .chips { margin: 10px 0 0; }
+.finder-row .fc-open:focus-visible, .finder-row > button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
+.finder-row .fc-mynote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; margin-top: 2px; color: var(--text-2); font-size: 16px; overflow: hidden; overflow-wrap: anywhere; }
 .finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
 .finder-card .avatar { width: 64px; height: 64px; font-size: 24px; }
 .finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
@@ -648,8 +653,9 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .chip.match { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .finder-card .fc-line { color: var(--text-2); }
 .finder-card .fc-system { margin: 0; padding-left: 14px; border-left: 3px solid var(--accent); white-space: pre-line; overflow-wrap: anywhere; }
-/* In the member panel there's room to set it as the member's own words (DESIGN.md D32). */
-#met-person .fc-system { border-left: 0; padding: 14px 18px; border-radius: 14px; background: var(--accent-soft); font-family: Newsreader, Georgia, serif; font-size: 21px; line-height: 1.6; }
+/* In the member panel there's room to set it as the member's own words (DESIGN.md D32). The
+   Profile preview uses the same look, since that's how other members see it. */
+#met-person .fc-system, #share-preview .fc-system { border-left: 0; padding: 14px 18px; border-radius: 14px; background: var(--accent-soft); font-family: Newsreader, Georgia, serif; font-size: 21px; line-height: 1.6; }
 .finder-card .btn-row { gap: 10px; }
 .share-preview { border: 1px dashed var(--accent-line); border-radius: 18px; padding: 18px; background: var(--inset); }
 .share-preview .btn { pointer-events: none; }
@@ -1388,7 +1394,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <!-- Scanning another member's card (DESIGN.md D28). Approved members only: it shows names. -->
         <div class="card stack" id="met-card" hidden>
-          <div class="section-title"><h3>Met someone?</h3><p class="muted" id="met-intro">Scan another member's club card to see their name and interests, and keep a note that only you can see.</p></div>
+          <div class="section-title"><h3>Met someone?</h3><p class="muted" id="met-intro">Scan another member's club card to see their name and interests, and keep a note that only you can see. You can also keep a note on anyone from the Members tab.</p></div>
           <button class="btn btn-secondary" type="button" id="met-scan-btn"><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan a member's card</button>
           <div class="stack" id="met-wrap" hidden>
             <h4 class="met-head">People you've met</h4>
@@ -2372,13 +2378,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const finderCard = (m, highlight = new Set(), compact = false) => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
     if (compact) {
-      const face = m.portrait ? `<span class="face">${faceImg(m.portrait)}</span>` : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
+      // Two parts side by side (owner, 2026-12-16): a small face always opens the big picture,
+      // as everywhere else; the name and the rest open the member's panel. Initials have no
+      // picture behind them, so they're plain.
+      const face = m.portrait
+        ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+        : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
       const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
       const drive = m.mins != null ? driveText(m.mins) : 'Drive time not known yet';
-      return `<button type="button" class="finder-row finder-card" data-pid="${Number(m.pid)}">
-        <span class="fc-head">${face}<div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${m.away ? `${esc(m.away)}. ${drive} when home.` : drive}</span></div><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></span>
-        ${chips ? `<span class="chips">${chips}</span>` : ''}
-      </button>`;
+      return `<div class="finder-row finder-card">${face}
+        <button type="button" class="fc-open" data-pid="${Number(m.pid)}">
+          <span class="fc-text"><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${m.away ? `${esc(m.away)}. ${drive} when home.` : drive}</span>${m.note ? `<span class="fc-mynote">Your note: ${esc(m.note.split('\n')[0])}</span>` : ''}${chips ? `<span class="chips">${chips}</span>` : ''}</span>
+          <svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg>
+        </button>
+      </div>`;
     }
     const face = m.portrait
       ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
@@ -2413,9 +2426,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const metMsg = (text, bad) => { const m = $('#met-msg'); m.textContent = text || ''; m.hidden = !text; m.classList.toggle('bad', !!bad); };
   const metRowHTML = m => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
-    const face = m.portrait ? `<span class="face">${faceImg(m.portrait)}</span>` : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
+    // A small face always opens the big picture; the rest of the row opens the panel (owner, 2026-12-16).
+    const face = m.portrait
+      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+      : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
     const sub = m.note ? m.note.split('\n')[0] : `Met ${fmtLong(isoDate(m.first_met))}`;
-    return `<li><button type="button" class="met-row" data-met="${m.id}">${face}<span class="met-text"><b>${esc(m.name)}</b><span class="sub">${esc(sub)}</span></span><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
+    return `<li class="met-li">${face}<button type="button" class="met-row" data-met="${m.id}"><span class="met-text"><b>${esc(m.name)}</b><span class="sub">${esc(sub)}</span></span><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
   };
   const renderMetList = () => {
     $('#met-wrap').hidden = !MET.list.length;
@@ -2431,8 +2447,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const scan = metCanScan();
     $('#met-scan-btn').hidden = !scan;
     $('#met-intro').textContent = scan
-      ? "Scan another member's club card to see their name and interests, and keep a note that only you can see."
-      : "At a gathering, open My Card on your phone or tablet and scan another member's card. The people you meet, and your notes about them, show here too.";
+      ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. You can also keep a note on anyone from the Members tab."
+      : "At a gathering, open My Card on your phone or tablet and scan another member's card. The people you meet, and your notes about them, show here too. You can also keep a note on anyone from the Members tab.";
   };
 
   const metDecode = async video => {
@@ -2507,6 +2523,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#met-again').hidden = !fromScan || !metCanScan();
     $('#met-again').lastChild.textContent = 'Scan another card';
     metMsg(again ? `${m.first} is already on your list.` : '');
+    // Always start at their face and name, however long the card (ux-review 2026-12-16).
+    requestAnimationFrame(() => { const sc = $('#met-scrim .sheet-scroll'); if (sc) sc.scrollTop = 0; });
   };
   // When this member first met them, or started a note on them; nothing if neither yet.
   const metWhen = m => {
@@ -2567,7 +2585,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#met-note').addEventListener('blur', metSave);
   const metOpen = (m, fromScan = true) => {
     $('#met-scrim').hidden = false;
-    if (m) { metShow(m, false, fromScan); $('#met-close').focus(); } else { metStart(); $('#met-close').focus(); }
+    // Focus Done for keyboards, without scrolling the panel down to it.
+    if (m) { metShow(m, false, fromScan); $('#met-close').focus({ preventScroll: true }); } else { metStart(); $('#met-close').focus({ preventScroll: true }); }
   };
   const metClose = () => {
     metSave();

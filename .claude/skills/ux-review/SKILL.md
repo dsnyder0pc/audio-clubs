@@ -65,7 +65,33 @@ not a bug.
 ## 2. Judge each screen
 
 For each screen and persona, write down in one sentence **what this person came here to
-do**. Then check:
+do**.
+
+**Check consistency first, and rank a break in it near the top of the report.** These
+members learn the apps by habit: once a tap does something, they expect the same tap to
+do the same thing everywhere. When it doesn't, they decide the app is broken or that
+they did something wrong. A screen that's consistent with the rest beats one that's
+cleverer on its own. So, before the numbered checks:
+
+- **Make a table of every control that appears in more than one place** (a small face, a
+  name, a row, a chevron, a Done or close button, a switch, a link in a sentence) and what
+  tapping it does in each place, across all three apps. Every row must say the same
+  thing. Any difference is a finding, even when each screen makes sense alone.
+- **The same control always does the same thing, in one tap.** A small round face always
+  opens the big picture. A name, or the rest of a row, opens that person's details.
+  Never put one control inside another (a face inside a row button), because then the
+  outer one wins and the inner one stops working, or needs a second tap.
+- **A new feature borrows the behavior that's already there.** When a change reuses
+  something members already know (a face, a row, a panel), check that it still behaves as
+  before. If it can't, that's a question for the owner, not a quiet change.
+
+Example (2026-12-16): to open a member's details from the Members tab, the whole row
+became one button, face included. Tapping a small face, which opened the big picture
+everywhere else, now opened the details instead, and the picture took a second tap. The
+owner: "I don't love the inconsistent behavior." The face and the name are now separate
+buttons in every list in both apps.
+
+Then check:
 
 1. **First things first.** What they came for, or anything they must fix, is at the top.
    Nothing they can't act on pushes it down.
@@ -129,7 +155,9 @@ do**. Then check:
 
 ## 3. Report
 
-List findings ranked by how much they hurt the person, worst first. For each finding give:
+List findings ranked by how much they hurt the person, worst first. A control that behaves
+differently from the same control elsewhere ranks with the bugs, above copy and style. For
+each finding give:
 
 - the screen, persona and state, with a cropped screenshot path (`magick in.png -crop WxH+X+Y out.png`)
 - what's wrong, in one or two sentences from the member's point of view
