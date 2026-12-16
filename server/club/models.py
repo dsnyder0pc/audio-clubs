@@ -254,10 +254,12 @@ class WelcomeCall(models.Model):
 
 class Met(models.Model):
     """One member's own record of another member whose club card they scanned at a gathering
-    (DESIGN.md D28), with a note only they can see. Nobody else, officers included, reads it."""
+    (DESIGN.md D28), or wrote a note about from the Members tab (D32), with a note only they can
+    see. Nobody else, officers included, reads it."""
     owner = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="met")
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="+")
     note = models.TextField(blank=True)
+    scanned = models.BooleanField(default=True)  # False: only a note, from the Members tab (D32)
     first_at = models.DateTimeField(default=timezone.now)
     last_at = models.DateTimeField(default=timezone.now)
 

@@ -11,7 +11,7 @@ from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import geo, mail, paypal, portraits, rules
+from . import geo, mail, paypal, portraits, rules, wording
 from .auth_views import EMAIL_RE, code_matches, issue, link_url, norm_email, person_json, signin_email
 from .models import AuditEntry, Checkout, Met, Payment, Person, SignIn
 from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
@@ -38,7 +38,7 @@ def _clean_sharing(raw):
     s = raw if isinstance(raw, dict) else {}
     return {"email": s.get("email") is True, "phone": s.get("phone") is True, "avail": s.get("avail") is True,
             "days": _pick(s.get("days"), DAYS), "times": _pick(s.get("times"), TIMES),
-            "busy": s["busy"].strip()[:60] if isinstance(s.get("busy"), str) else ""}
+            "busy": wording.tidy(s["busy"], 60).replace("\n", " ") if isinstance(s.get("busy"), str) else ""}
 
 
 def _clean_addresses(raw):
@@ -414,8 +414,22 @@ def profile_save(request):
             return err("We've sent several codes in the last few minutes. Please use the newest one, or try again in 15 minutes.", 429, field="email")
     for k, v in clean.items():
         setattr(p, k, v)
-    p.system_note = str(data.get("system_note", p.system_note))[:280]
+    # What members write for other members to read is checked first (DESIGN.md D31). A refused
+    # one keeps the saved text and says why; the rest of the profile still saves (D14).
+    problems = {}
+    note = data.get("system_note", p.system_note)
+    note = wording.tidy(note, 280) if isinstance(note, str) else p.system_note
+    if note != p.system_note:
+        problems["system_note"] = wording.problem(note)
+        if not problems["system_note"]:
+            p.system_note = note
+    old_busy = (p.sharing or {}).get("busy", "") if isinstance(p.sharing, dict) else ""
     p.sharing = _clean_sharing(data.get("sharing", p.sharing))
+    if p.sharing["busy"] != old_busy:
+        problems["busy"] = wording.problem(p.sharing["busy"])
+        if problems["busy"]:
+            p.sharing["busy"] = old_busy
+    problems = {k: v for k, v in problems.items() if v}
     try:
         p.save()
     except IntegrityError:
@@ -433,7 +447,7 @@ def profile_save(request):
                              f"your old address. If you didn't ask for this, you can ignore this email."))
         except mail.MailError:
             return err("We couldn't send the email just now. Your other changes are saved; please try the email again in a few minutes.", 503, field="email")
-    return ok({"person": person_json(p)})
+    return ok({"person": person_json(p), "problems": problems})
 
 
 @require_POST
@@ -602,8 +616,9 @@ def _member_card(p, mins):
     """What one approved member may see of another: the Members tab's card, and the same after
     scanning a club card (D28). Never a city or an address."""
     share = p.sharing if isinstance(p.sharing, dict) else {}
-    m = {"name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
-         "portrait": p.portrait or None}  # a face counts as a name (DESIGN.md D27)
+    m = {"pid": p.pk, "name": p.name, "first": p.first, "mins": mins, "interests": p.interests, "away": _away_note(p),
+         "portrait": p.portrait or None,  # a face counts as a name (DESIGN.md D27)
+         "system": p.system_note}  # writing it is agreeing to share it (D31)
     if share.get("email"):
         m["email"] = p.inbox
     if share.get("phone") and p.phone:
@@ -633,7 +648,9 @@ def finder(request):
     near, approx = _drive_times(me, members)
     if near is None:
         return ok({"missing": _no_drive_reason(me), "members": []})
-    out = [_member_card(p, mins) for p, mins in near]
+    # This member's own notes on them (D32), so a tap opens the same panel as a scanned card.
+    mine = {m.person_id: m for m in Met.objects.filter(owner=me)}
+    out = [_met_json(mine[p.pk], mins) if p.pk in mine else _member_card(p, mins) for p, mins in near]
     audit(request, "members", "finder", detail=f"{len(out)} members listed")
     return ok({"members": out, "approx": approx})
 
@@ -687,7 +704,7 @@ def _scanner(request):
 
 
 def _met_json(m, mins):
-    return dict(_member_card(m.person, mins), id=m.pk, note=m.note,
+    return dict(_member_card(m.person, mins), id=m.pk, note=m.note, scanned=m.scanned,
                 first_met=timezone.localtime(m.first_at).date().isoformat())
 
 
@@ -719,8 +736,11 @@ def met_scan(request):
         return ok({"unknown": True})
     m, made = Met.objects.get_or_create(owner=me, person=p)
     if not made:
-        m.last_at = timezone.now()
-        m.save(update_fields=["last_at"])
+        made = not m.scanned  # a note from the Members tab, and now they've really met (D32)
+        if made:
+            m.first_at = timezone.now()
+        m.last_at, m.scanned = timezone.now(), True
+        m.save(update_fields=["last_at", "scanned", "first_at"])
     audit(request, "members", "met-scan", p)
     return ok({"met": _met_json(m, _mins_to(me, p)), "again": not made})
 
@@ -758,6 +778,36 @@ def met_note(request, pk):
     m.note = note.replace("\x00", "").strip()[:NOTE_MAX]
     m.save(update_fields=["note"])
     return ok({"note": m.note})
+
+
+@require_POST
+@signed_in
+def met_note_for(request, pid):
+    """A note on a member from the Members tab, whether or not this member has scanned their card
+    (D32): the same private note as after a scan, for the same members the Members tab shows.
+    Clearing a note on someone never scanned takes them off the list again."""
+    me, no = _scanner(request)
+    if no:
+        return no
+    note = body(request).get("note")
+    if not isinstance(note, str):
+        return err("A note is plain text.")
+    p = Person.objects.filter(pk=pid, removed_on__isnull=True).first()
+    if not p or p.pk == me.pk or not rules.named(p):
+        return err("Not found.", 404)  # the same for anyone the Members tab doesn't show
+    note = note.replace("\x00", "").strip()[:NOTE_MAX]
+    m = Met.objects.filter(owner=me, person=p).first()
+    if not m:
+        if not note:
+            return ok({"met": None})
+        m = Met.objects.create(owner=me, person=p, note=note, scanned=False)
+    elif not note and not m.scanned:
+        m.delete()
+        return ok({"met": None})
+    else:
+        m.note = note
+        m.save(update_fields=["note"])
+    return ok({"met": _met_json(m, _mins_to(me, p))})
 
 
 @require_POST

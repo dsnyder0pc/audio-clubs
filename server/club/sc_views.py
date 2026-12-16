@@ -32,7 +32,7 @@ def brief(p):
 
 def full(p):
     return {**brief(p), "email": p.inbox, "shares_email": p.shares_email, "phone": p.phone, "interests": p.interests,
-            "since": p.member_since, "auto_renew": p.auto_renew}
+            "system_note": p.system_note, "since": p.member_since, "auto_renew": p.auto_renew}
 
 
 @require_GET

@@ -11,7 +11,7 @@ from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from club import mail, rules
+from club import mail, rules, wording
 from club.auth_views import issue
 from club.models import AuditEntry, CheckIn, Checkout, Handoff, Met, Newsletter, OutboxEmail, Passkey, Payment, Person, Role, Setting, SignIn, WelcomeCall
 
@@ -631,11 +631,11 @@ class HostileInputTests(Base):
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
-             "met/scan", "met/1/note", "met/1/forget", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
+             "met/scan", "met/1/note", "met/1/forget", "met/person/1/note", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing",
-            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared", "reason"]
+            "person_id", "method", "check_number", "join", "note", "outcome", "on", "role", "id", "phone", "since", "term_end", "lifetime", "nickname", "point", "again", "month", "file", "leader_id", "make_leader", "shared", "reason", "system_note"]
 
     def test_finder_needs_sign_in_and_is_read_only(self):
         self.client.post("/api/auth/signout")
@@ -3002,3 +3002,130 @@ class HandoffTests(Base):
         self.assertNotIn("receiving", mine)
         self.client.post("/api/auth/signout")
         self.assertEqual(self.client.get("/api/sc/handoffs").status_code, 401)
+
+
+class SystemNoteTests(Base):
+    """D31: "My system" on Profile, and the "usually busy" line, are shown to welcomed members
+    with the writer's name, so they're checked first. A refused one keeps the saved text and
+    says why, and the rest of the profile still saves. The bad words in these tests are built
+    from pieces so this public file doesn't spell them out."""
+
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        self.sign_in_as(self.linda)
+
+    def save(self, **kw):
+        return self.post("/api/profile", {"name": "Linda Park", "email": "linda.park@example.com", **kw})
+
+    def test_the_checks(self):
+        ok = ["McIntosh MC275 into Klipsch RP-8000F horns, and a Thorens TD-124 I restored.",
+              "Bass, class, assess, cocktails, Dickens, Hancock, Scunthorpe, spices and a raccoon.",
+              "Magna cum laude in 1975 1982. Model 350 2000. A Pass XA30.8 and 2A3 SET amps.",
+              "Sunday mornings", ""]
+        for text in ok:
+            self.assertIsNone(wording.problem(text), text)
+        contact = ["Call 602-555-0123", "(602) 555 0123", "555.0123", "+1 602 555 0123", "6025550123",
+                   "me@example.com", "me (at) example.com"]
+        for text in contact:
+            self.assertEqual(wording.problem(text), wording.CONTACT, text)
+        for text in ["see https://example.com", "www.example.com", "example.com has deals"]:
+            self.assertEqual(wording.problem(text), wording.LINKS, text)
+        bad = "sh" + "it"
+        for text in [bad, bad.upper(), "This is " + bad + "!", "SH" + "1T", "sh" + "iiit"]:
+            self.assertEqual(wording.problem(text), wording.PROFANITY, text)
+        self.assertEqual(wording.tidy("a\u200b\x07b\r\n\n\n\nc  ", 280), "ab\n\nc")
+        self.assertEqual(len(wording.tidy("x" * 500, 280)), 280)
+
+    def test_a_refused_note_keeps_the_old_one_and_the_rest_still_saves(self):
+        self.assertEqual(self.save(system_note="Tubes and vinyl").json()["problems"], {})
+        r = self.save(system_note="Tubes and " + "sh" + "it", interests=["Headphones"])
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["problems"], {"system_note": wording.PROFANITY})
+        p = Person.objects.get(pk=self.linda.pk)
+        self.assertEqual(p.system_note, "Tubes and vinyl")
+        self.assertEqual(p.interests, ["Headphones"], "the rest of the profile still saves")
+        self.assertEqual(self.save(system_note="  Tubes\n\n\n\nand horns \x00").json()["problems"], {})
+        self.assertEqual(Person.objects.get(pk=self.linda.pk).system_note, "Tubes\n\nand horns")
+        self.assertEqual(self.save(system_note="").json()["problems"], {})
+        self.assertEqual(Person.objects.get(pk=self.linda.pk).system_note, "", "a member can clear it")
+
+    def test_the_busy_line_is_checked_too(self):
+        self.save(sharing={"avail": True, "busy": "Sunday mornings"})
+        r = self.save(sharing={"avail": True, "busy": "call 602-555-0123"}).json()
+        self.assertEqual(r["problems"], {"busy": wording.CONTACT})
+        self.assertEqual(Person.objects.get(pk=self.linda.pk).sharing["busy"], "Sunday mornings")
+
+    def test_welcomed_members_and_the_sc_see_it_new_members_dont(self):
+        self.save(system_note="Tubes and vinyl")
+        self.client.cookies.clear()
+        self.sign_in_as(self.bob)
+        cards = {m["name"]: m for m in self.client.get("/api/finder").json()["members"]}
+        self.assertEqual(cards["Linda Park"]["system"], "Tubes and vinyl")
+        tom = Person.objects.get(email="tom.reyes@example.com")
+        self.assertFalse(rules.welcomed(tom))
+        self.client.cookies.clear()
+        self.sign_in_as(tom)
+        r = self.client.get("/api/finder")
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn("Tubes", r.content.decode())
+        self.client.cookies.clear()
+        officer = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.bob, role="president")
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get(f"/api/sc/person/{officer.pk}").json()["person"]["system_note"], "Tubes and vinyl")
+
+
+class MemberPanelNoteTests(Base):
+    """D32: a member keeps a private note on anyone the Members tab shows them, scanned or not.
+    The Members tab carries only their own notes. A note on someone never scanned goes when it's
+    cleared, and scanning them later makes it a real meeting."""
+
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        self.tom = Person.objects.get(email="tom.reyes@example.com")
+        self.sign_in_as(self.bob)
+
+    def note(self, p, text):
+        return self.post(f"/api/met/person/{p.pk}/note", {"note": text})
+
+    def test_a_note_on_someone_never_scanned(self):
+        r = self.note(self.linda, "  Ask about her Rega  ").json()["met"]
+        self.assertEqual((r["note"], r["scanned"], r["name"], r["pid"]), ("Ask about her Rega", False, "Linda Park", self.linda.pk))
+        card = {m["pid"]: m for m in self.client.get("/api/finder").json()["members"]}[self.linda.pk]
+        self.assertEqual(card["note"], "Ask about her Rega")
+        self.assertIn(self.linda.pk, [m["pid"] for m in self.client.get("/api/met").json()["met"]])
+        self.note(self.linda, "Ask about her Rega P8")
+        self.assertEqual(Met.objects.get(owner=self.bob, person=self.linda).note, "Ask about her Rega P8")
+        self.assertEqual(self.note(self.linda, "").json()["met"], None)
+        self.assertFalse(Met.objects.filter(owner=self.bob, person=self.linda).exists(), "cleared and never met: off the list")
+        self.assertEqual(self.note(self.linda, "").json()["met"], None, "clearing nothing is fine")
+
+    def test_only_my_own_notes_come_with_the_members_tab(self):
+        self.note(self.linda, "Bob's private thought")
+        self.client.cookies.clear()
+        walt = Person.objects.get(email="walt.brenner@example.com")
+        self.sign_in_as(walt)
+        r = self.client.get("/api/finder")
+        self.assertNotIn("private thought", r.content.decode())
+
+    def test_scanning_after_a_note_makes_it_a_meeting(self):
+        self.note(self.linda, "Ask about her Rega")
+        r = self.post("/api/met/scan", {"code": self.linda.card_token}).json()
+        self.assertFalse(r["again"], "a note isn't a meeting")
+        self.assertTrue(r["met"]["scanned"])
+        self.assertEqual(r["met"]["note"], "Ask about her Rega")
+        self.note(self.linda, "")
+        self.assertTrue(Met.objects.filter(owner=self.bob, person=self.linda).exists(), "met in person: stays on the list")
+
+    def test_only_members_the_members_tab_shows(self):
+        self.assertFalse(rules.welcomed(self.tom))
+        self.assertEqual(self.note(self.tom, "x").status_code, 404, "not welcomed yet: no name, no note")
+        self.assertEqual(self.note(self.bob, "x").status_code, 404, "not about yourself")
+        self.assertEqual(self.post("/api/met/person/999999/note", {"note": "x"}).status_code, 404)
+        self.assertEqual(self.post(f"/api/met/person/{self.linda.pk}/note", {"note": ["x"]}).status_code, 400)
+        self.client.cookies.clear()
+        self.sign_in_as(self.tom)
+        self.assertEqual(self.note(self.linda, "x").status_code, 403, "a member not yet welcomed can't keep notes")
+        self.assertFalse(Met.objects.filter(person=self.linda).exists())

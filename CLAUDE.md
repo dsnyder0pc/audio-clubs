@@ -8,7 +8,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | --- | --- |
 | `STATUS.md` | Open work, open questions and the test site's current state. Read it first. |
 | `TODO.md` | Git-ignored, on the owner's computer only: their short daily checklist of what's waiting on them. Add to it when work starts waiting on the owner; delete what's done. |
-| `DESIGN.md` | Each decision (D1 to D30): status, who decided, why, where in the code |
+| `DESIGN.md` | Each decision (D1 to D32): status, who decided, why, where in the code |
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |
@@ -74,7 +74,7 @@ Follow them in every app. The rules live in `server/club/rules.py`.
 - **More at each step, never less** (D13). Each step toward membership shows more about fellow members, never less.
 - **Visitors (public Join page):** no names. Up to five unnamed examples by city ("A member in Sun City West enjoys ..."), plus a count for the wider area. A city is named only if 3 or more members live there.
 - **New members not yet welcomed (paid, before a welcome call or their first check-in):** no names. Counts by interest and drive times from their address.
-- **Welcomed members:** name, portrait (D27: a face counts as a name), picked interests and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
+- **Welcomed members:** name, portrait (D27: a face counts as a name), picked interests, what they wrote under My system (D31, checked for profanity, contact details and links) and a drive time rounded up to 5 minutes ("Under 25 minutes away"). Email, phone and availability are separate opt-ins, all off by default. Never show an address or city, and never a member's name next to a city.
 - **Addresses** go to OpenStreetMap's lookup with no name attached. Map points never leave the server; only rounded drive times and counts do.
 - **Club card QR:** an opaque token only, never a name, number or address. Scanning another member's card shows no more than the Members tab would (D28), and a scanner's notes on another member are private to them.
 

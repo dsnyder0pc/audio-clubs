@@ -2229,12 +2229,15 @@ body.signed-out .tabbar { display: none; }
         parts.push(errBox, '</div>');
         return parts.join('');
       },
-      ints: () => canEdit ? `
+      // "My system" is the member's own words (DESIGN.md D31): shown here, changed only on their Profile.
+      ints: () => (canEdit ? `
         <div class="section-title"><h3>Areas of interest</h3><p class="muted">${TAP} to turn on or off. Other members see these, and ${esc(first)} can change them on their Profile.</p></div>
         <div class="pills" id="e-ints">${(ed.interest_choices || []).map(i => `<button type="button" class="pill" data-int="${esc(i)}" aria-pressed="${(p.interests || []).includes(i)}"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>${esc(i)}</button>`).join('')}</div>
         ${errBox}` : `
         <div class="section-title"><h3>Areas of interest</h3></div>
-        <p>${(p.interests || []).length ? esc(p.interests.join(', ')) : '<span class="muted">None picked yet.</span>'}</p>`,
+        <p>${(p.interests || []).length ? esc(p.interests.join(', ')) : '<span class="muted">None picked yet.</span>'}</p>`) +
+        (p.system_note ? `<div class="section-title" style="margin-top:16px"><h3>Their system</h3><p class="muted">In ${esc(first)}'s own words, from their Profile. Other members see it too.</p></div>
+        <p style="white-space:pre-line;overflow-wrap:anywhere">${esc(p.system_note)}</p>` : ''),
       mem: () => {
         const w = when();
         const through = ed.term_end ? fmtLong(ed.term_end) : 'Not set';

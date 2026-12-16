@@ -635,12 +635,21 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .met-row .met-text { min-width: 0; flex: 1; }
 .met-row .chev { flex: none; width: 22px; height: 22px; color: var(--text-2); }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
+/* A row on the Members tab: tapping it opens the member's panel (DESIGN.md D32). */
+.finder-row { display: grid; gap: 12px; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.finder-row .fc-head > div { flex: 1; min-width: 0; }
+.finder-row .chev { flex: none; width: 24px; height: 24px; color: var(--text-2); }
+.finder-row .chips { margin: 0; }
+.finder-row:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 12px; }
 .finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
 .finder-card .avatar { width: 64px; height: 64px; font-size: 24px; }
 .finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
 .finder-card .chips { margin-top: 0; }
 .chip.match { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .finder-card .fc-line { color: var(--text-2); }
+.finder-card .fc-system { margin: 0; padding-left: 14px; border-left: 3px solid var(--accent); white-space: pre-line; overflow-wrap: anywhere; }
+/* In the member panel there's room to set it as the member's own words (DESIGN.md D32). */
+#met-person .fc-system { border-left: 0; padding: 14px 18px; border-radius: 14px; background: var(--accent-soft); font-family: Newsreader, Georgia, serif; font-size: 21px; line-height: 1.6; }
 .finder-card .btn-row { gap: 10px; }
 .share-preview { border: 1px dashed var(--accent-line); border-radius: 18px; padding: 18px; background: var(--inset); }
 .share-preview .btn { pointer-events: none; }
@@ -1135,8 +1144,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <p class="pill-count" data-pill-count="profile"></p>
           <hr class="divider">
           <div class="field">
-            <label for="p-note">My system / focus <span class="optional">(optional)</span></label>
-            <textarea class="input" id="p-note" maxlength="280" rows="4"></textarea>
+            <label for="p-note">My system <span class="optional">(optional)</span></label>
+            <p class="help" id="p-note-help">What you listen on, or what you're working on. Other members see this with your name. Leave it blank to keep it to yourself.</p>
+            <textarea class="input" id="p-note" maxlength="280" rows="4" aria-describedby="p-note-help p-note-err"></textarea>
+            <p class="error" id="p-note-err" hidden></p>
             <p class="help num" id="p-note-count">0 / 280 characters</p>
             <button class="btn btn-primary" type="button" id="p-note-save" hidden>Save my system</button>
           </div>
@@ -1164,7 +1175,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
             <div class="field"><span class="label">Times</span><div class="pills" data-pills="times"></div><p class="pill-count" data-pill-count="times" hidden></p></div>
             <div class="field">
               <label for="av-busy">Usually busy <span class="optional">(optional)</span></label>
-              <input class="input" id="av-busy" maxlength="60" placeholder="For example, Sunday mornings">
+              <input class="input" id="av-busy" maxlength="60" placeholder="For example, Sunday mornings" aria-describedby="av-busy-err">
+              <p class="error" id="av-busy-err" hidden></p>
             </div>
             <p class="help" id="av-months"></p>
           </div>
@@ -2355,8 +2367,19 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   // that member's name. `large` gives the button that opens the whole picture.
   const faceSrc = (token, size = 's') => `/api/portrait/${encodeURIComponent(token)}/${size}`;
   const faceImg = (token, size = 's') => `<img src="${faceSrc(token, size)}" alt="" width="64" height="64" decoding="async" data-face-img>`;
-  const finderCard = (m, highlight = new Set()) => {
+  // compact: a row on the Members tab, which opens the full card in the member panel (D32).
+  const tapWord = () => matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
+  const finderCard = (m, highlight = new Set(), compact = false) => {
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
+    if (compact) {
+      const face = m.portrait ? `<span class="face">${faceImg(m.portrait)}</span>` : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
+      const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
+      const drive = m.mins != null ? driveText(m.mins) : 'Drive time not known yet';
+      return `<button type="button" class="finder-row finder-card" data-pid="${Number(m.pid)}">
+        <span class="fc-head">${face}<div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${m.away ? `${esc(m.away)}. ${drive} when home.` : drive}</span></div><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></span>
+        ${chips ? `<span class="chips">${chips}</span>` : ''}
+      </button>`;
+    }
     const face = m.portrait
       ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
       : `<div class="avatar" aria-hidden="true">${esc(initials)}</div>`;
@@ -2369,6 +2392,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     return `<div class="finder-card">
       <div class="fc-head">${face}<div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${sub}</span></div></div>
       ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${m.system ? `<p class="fc-system">${esc(m.system)}</p>` : ''}
       ${m.avail ? `<p class="fc-line">Usually free: ${esc(m.avail)}.</p>` : ''}
       ${contact.length ? `<div class="btn-row">${contact.join('')}</div>` : `<p class="fc-line">${esc(m.first)} hasn't shared an email or phone number. Say hello at the next gathering.</p>`}
     </div>`;
@@ -2469,7 +2493,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         : "The camera didn't start. Try again.");
     }
   };
-  const metShow = (m, again) => {
+  const metShow = (m, again, fromScan = true) => {
     MET.open = m;
     $('#met-camera').hidden = true;
     $('#met-title').hidden = true;  // the card below names them
@@ -2477,14 +2501,31 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#met-person').innerHTML = finderCard(m, pillSel.profile);
     $('#met-note').value = m.note || '';
     $('#met-note-help').textContent = 'Only you can see it. It saves as you type.';
-    $('#met-when').textContent = `You first met ${m.first} on ${fmtLong(isoDate(m.first_met))}.`;
+    metWhen(m);
     $('#met-result').hidden = false;
-    $('#met-forget').textContent = `Take ${m.first} off your list`;
     $('#met-forget-ask').hidden = true; $('#met-forget').hidden = false;
-    $('#met-forget-box').hidden = false;
-    $('#met-again').hidden = !metCanScan();
+    $('#met-again').hidden = !fromScan || !metCanScan();
     $('#met-again').lastChild.textContent = 'Scan another card';
     metMsg(again ? `${m.first} is already on your list.` : '');
+  };
+  // When this member first met them, or started a note on them; nothing if neither yet.
+  const metWhen = m => {
+    $('#met-when').textContent = !m.id ? '' : m.scanned === false
+      ? `You started this note on ${fmtLong(isoDate(m.first_met))}.`
+      : `You first met ${m.first} on ${fmtLong(isoDate(m.first_met))}.`;
+    $('#met-forget').textContent = `Take ${m.first} off your list`;
+    $('#met-forget-box').hidden = !m.id;
+  };
+  // Keep the Members tab and People you've met in step after a note is saved or taken off.
+  const metSync = (pid, met) => {
+    const i = MET.list.findIndex(x => x.pid === pid);
+    if (met && i >= 0) Object.assign(MET.list[i], met);
+    else if (met) MET.list.unshift({ ...met });
+    else if (i >= 0) MET.list.splice(i, 1);
+    const f = NEARBY_MEMBERS.find(x => x.pid === pid);
+    if (f && met) Object.assign(f, met);
+    else if (f) { delete f.id; delete f.scanned; delete f.first_met; f.note = ''; }
+    renderMetList();
   };
   const metFound = async code => {
     metStop();
@@ -2513,18 +2554,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const m = MET.open, note = $('#met-note').value;
     if (!m || note === (m.note || '')) return MET.saving;
     const sent = note;
-    MET.saving = api(`met/${m.id}/note`, { note: sent }).then(r => {
-      m.note = r.note;
-      if (MET.open === m && $('#met-note').value === sent) $('#met-note-help').textContent = 'Saved. Only you can see it.';
-      renderMetList();
+    // By member, so a note works whether or not they've met in person (D32).
+    MET.saving = api(`met/person/${m.pid}/note`, { note: sent }).then(r => {
+      if (r.met) Object.assign(m, r.met);
+      else { delete m.id; delete m.scanned; delete m.first_met; m.note = ''; }
+      metSync(m.pid, r.met);
+      if (MET.open === m) { metWhen(m); if ($('#met-note').value === sent) $('#met-note-help').textContent = 'Saved. Only you can see it.'; }
     }).catch(e => { if (MET.open === m) $('#met-note-help').textContent = `Not saved yet. ${e.message}`; });
     return MET.saving;
   };
   $('#met-note').addEventListener('input', () => { clearTimeout(MET.saveTimer); MET.saveTimer = setTimeout(metSave, 700); });
   $('#met-note').addEventListener('blur', metSave);
-  const metOpen = m => {
+  const metOpen = (m, fromScan = true) => {
     $('#met-scrim').hidden = false;
-    if (m) { metShow(m); $('#met-close').focus(); } else { metStart(); $('#met-close').focus(); }
+    if (m) { metShow(m, false, fromScan); $('#met-close').focus(); } else { metStart(); $('#met-close').focus(); }
   };
   const metClose = () => {
     metSave();
@@ -2553,8 +2596,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     clearTimeout(MET.saveTimer);
     try { await api(`met/${m.id}/forget`, {}); }
     catch (e) { $('#met-forget-q').textContent = e.message; return; }
-    MET.list = MET.list.filter(x => x.id !== m.id);
-    renderMetList();
+    metSync(m.pid, null);
     MET.open = null;
     metClose();
     toast(`${m.first} is off your list.`);
@@ -2593,9 +2635,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (q.length) {
       const found = NEARBY_MEMBERS.filter(m => nameMatch(m, q));
       filterLabel();
-      $('#mf-list').innerHTML = found.map(m => `<li class="card">${finderCard(m, pillSel.profile)}</li>`).join('');
+      $('#mf-list').innerHTML = found.map(m => `<li class="card">${finderCard(m, pillSel.profile, true)}</li>`).join('');
       $('#mf-count').textContent = !found.length ? 'No one by that name.'
-        : `${plural(found.length, 'member')} by that name, nearest first, at any distance.`;
+        : `${plural(found.length, 'member')} by that name, nearest first, at any distance. ${tapWord()} a member to see more.`;
       return;
     }
     const want = pillSel.finder;
@@ -2606,13 +2648,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const highlight = want.size ? want : pillSel.profile;
     const where = maxMins ? ` within ${maxMins} minutes` : '';
     filterLabel();
-    $('#mf-list').innerHTML = shown.map(m => `<li class="card">${finderCard(m, highlight)}</li>`).join('');
+    $('#mf-list').innerHTML = shown.map(m => `<li class="card">${finderCard(m, highlight, true)}</li>`).join('');
     $('#mf-count').textContent = !$('#mf-missing').hidden ? ''
       : !NEARBY_MEMBERS.length ? 'No other members are listed yet.'
       : !shown.length ? `Nobody${where} matches yet. Try a longer drive or fewer interests in Filters.`
-      : `${plural(shown.length, 'member')}${where}.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted.`;
+      : `${plural(shown.length, 'member')}${where}.${away ? ` ${plural(away, 'more member')} ${away === 1 ? 'is' : 'are'} away for the season.` : ''} ${want.size ? 'The interests you picked' : 'Interests you share'} are highlighted. ${tapWord()} a member to see more.`;
   };
   pillHooks.finder = renderFinder;
+  $('#mf-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-pid]');
+    const m = b && NEARBY_MEMBERS.find(x => String(x.pid) === b.dataset.pid);
+    if (m) metOpen(m, false);
+  });
   const filterLabel = () => {
     const n = pillSel.finder.size + (maxMins ? 1 : 0) + (isOn('#mf-az') ? 1 : 0);
     const open = $('#mf-filter-btn').getAttribute('aria-expanded') === 'true';
@@ -2709,6 +2756,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#share-preview').innerHTML = finderCard({
       name: `${first} ${parts.slice(1).join(' ')}`, first, mins: null, preview: true, portrait: ME && ME.portrait,
       interests: INTERESTS.filter(i => pillSel.profile.has(i)),
+      system: (ME && ME.system_note) || '',
       email: isOn('#s-email') ? c.email : null,
       phone: isOn('#s-phone') ? c.phone : null,
       avail: avail ? availText() : null
@@ -3152,6 +3200,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       });
       const askedNew = r.person.email_pending && r.person.email_pending !== (ME && ME.email_pending);
       ME = r.person;
+      // Refused wording (DESIGN.md D31): the rest saved; what was typed stays in the box to fix.
+      const problems = r.problems || {};
+      [['system_note', '#p-note-err'], ['busy', '#av-busy-err']].forEach(([k, sel]) => {
+        $(sel).textContent = problems[k] || ''; $(sel).hidden = !problems[k];
+      });
+      const refused = problems.system_note || problems.busy;
       dirty = false;
       if (!editing.contact) profile.contact = { name: ME.name, nickname: ME.nickname, email: ME.email, phone: ME.phone };
       if (!editing.addr.some(Boolean)) profile.addresses = (ME.addresses || []).map((a, i) => ({ ...a, icon: i ? 'i-pine' : 'i-home', tag: i ? seasonTag(a.season) : 'Home in Arizona' }));
@@ -3162,7 +3216,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       $('#p-note-save').hidden = !noteChanged();
       if (say === 'address') say = ME.home === 'not-found' ? 'Address saved. We\'ll put it on the map for you soon.' : 'Address saved.';
       if (askedNew) { say = `Saved. Check ${ME.email_pending} for a 6-digit code to finish changing your email address.`; requestAnimationFrame(() => $('#pc-code')?.focus()); }
-      if (say) toast(say);
+      if (refused) toast(refused, 'info');  // not a check mark: it wasn't saved
+      else if (say) toast(say);
     } catch (e) {
       // Reopen a card whose details the server refused, with what the member typed still in it.
       if (e.data && ['name', 'email'].includes(e.data.field)) { editing.contact = true; renderContact(); }
