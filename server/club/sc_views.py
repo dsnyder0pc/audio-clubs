@@ -748,7 +748,7 @@ def person_remove(request, pk):
     if reason == "other" and not note:
         return err("Please say why, in a few words.", field="note")
     if "admin" in p.roles_now():
-        return err(f"{p.name} has the prototype admin role, which only the server can end.", 403)
+        return err(f"{p.name} has the Site admin role, which only the server can end.", 403)
     if p.household.filter(removed_on__isnull=True).exists():
         return err(f"{p.name} leads a household. Make someone else its leader first (open their record, "
                    "Household), or take its members out.", 409)
@@ -911,7 +911,7 @@ def audit_log(request):
 
 # ---------- Roles (club officers only, DESIGN.md D7) ----------
 
-# The prototype's admin role is granted only on the server (grant_role), never here.
+# The Site admin role is granted only on the server (grant_role), never here.
 ASSIGNABLE = [(k, label) for k, label in Role.ROLES if k != "admin"]
 SELF_CHANGE = "Another officer has to change your own roles. That way no one can give themselves more access."
 
@@ -999,14 +999,6 @@ def set_pretend_pay(request):
     on = bool(body(request).get("on"))
     Setting.objects.update_or_create(key="pay_pretend", defaults={"value": on})
     return ok({"paypal": paypal.mode()})
-
-
-@require_GET
-@_poc
-@needs("poc")
-def sample_cards(request):
-    rows = Person.objects.filter(email__endswith="@example.com").order_by("name")
-    return ok({"cards": [{"name": p.name, "status": rules.status(p), "url": f"{settings.SITE_URL}/c/{p.card_token}"} for p in rows]})
 
 
 # ---------- Newsletter (DESIGN.md D16) ----------

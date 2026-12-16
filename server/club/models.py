@@ -130,7 +130,7 @@ class Person(models.Model):
 
 class Role(models.Model):
     ROLES = [
-        ("admin", "Prototype admin"),
+        ("admin", "Site admin"),
         ("president", "President"),
         ("vice_president", "Vice President"),
         ("treasurer", "Treasurer"),

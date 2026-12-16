@@ -1210,10 +1210,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           </div>
         </div>
 
-        <div class="card stack tour-card" id="poc-card" hidden>
-          <div class="section-title"><h3>Proof of concept</h3><p class="muted" id="poc-note">Test data only. Names here are made up.</p></div>
-        </div>
-
         <!-- Last on the page, where the SC app's Settings has the way back here (owner, 2026-12-13).
              Only for someone with a Steering Committee role. -->
         <div class="card stack" id="sc-card" hidden>
@@ -2928,7 +2924,10 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const platform = /Android/i.test(ua) ? 'google' : /iPhone|iPad|iPod/i.test(ua) ? 'apple' : null;
   // Apple Wallet is on hold (it needs a $99/year Apple Developer account). iPhones get a Home Screen tip instead.
   // A computer has no wallet app: no card at all, rather than a button that can't work (owner, 2026-12-12).
-  if (!platform) $('#wallet-card').remove();
+  // Google Wallet is hidden until the club has a Google Wallet issuer account and the server makes real
+  // passes (owner, 2026-12-15). Set this true then, and drop the stand-in panel's "Prototype" wording.
+  const GOOGLE_WALLET_READY = false;
+  if (!platform || (platform === 'google' && !GOOGLE_WALLET_READY)) $('#wallet-card').remove();
   if (platform === 'apple') {
     $('#wallet-card').innerHTML = '<div class="section-title"><h3>Open your card with one tap</h3><p class="muted">In Safari, tap the Share button, then Add to Home Screen. Your club card is then one tap away at the door.</p></div>';
   }
@@ -3036,12 +3035,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#profile-title').textContent = `Hello, ${p.first}`;
     CARD_CODE = p.card_url;
     const sc = (p.roles || []).length > 0;
-    $('#poc-card').hidden = !SITE.poc;
-    $('#poc-note').textContent = (SITE.real_members
-      ? "This is the club's test site. The members are real, and the club emails only its testers. "
-      : 'Test data only. Names here are made up. ') + (SITE.paypal === 'sandbox'
-      ? "Payments go through PayPal's sandbox, with play money: pay by card with test card 4012 0000 7777 7777 (or 4005 5192 0000 0004 if that's declined), or log in at PayPal with a sandbox test buyer. Never use a real card or your own PayPal account."
-      : SITE.paypal === 'live' ? 'Payments are real.' : 'Payments are pretend; no PayPal is involved.');
     $('#sc-card').hidden = !sc;
     // From inside the installed Members app, /sc/ opens in the app's own window, which can't install
     // another app. Tell the SC app, so its Install card can say how to get to Chrome (owner, 2026-12-11).

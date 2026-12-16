@@ -77,5 +77,4 @@ urlpatterns = [
     path("sc/audit", s.audit_log),
     path("sc/poc/outbox", s.outbox),
     path("sc/poc/pretend-pay", s.set_pretend_pay),
-    path("sc/poc/cards", s.sample_cards),
 ]

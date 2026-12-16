@@ -1,5 +1,5 @@
-"""QA 2026-12-12 afternoon: fingerprint offered only where the device can do it, wallet card only on
-Android, reminder month with its year, lifetime heading. Run against the local server,
+"""QA 2026-12-12 afternoon: fingerprint offered only where the device can do it, wallet card nowhere until
+Google Wallet is ready, reminder month with its year, lifetime heading. Run against the local server,
 freshly seeded (see ux-review)."""
 import pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
@@ -62,10 +62,8 @@ with sync_playwright() as p:
     check("Android: offer screen says phone", "your phone" in ot or "this phone" in ot, ot[:150])
     pg.click("#passkey-no"); pg.wait_for_timeout(500)
     pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
-    check("Android: wallet card shown", pg.is_visible("#wallet-card"))
-    pg.click("[data-wallet=google]"); pg.wait_for_timeout(400)
-    st = pg.inner_text("[data-pass-status]")
-    check("wallet pass status never says Renews", not st.startswith("Renews"), st)
+    # Google Wallet is hidden until the issuer account and real passes exist (owner, 2026-12-15).
+    check("Android: no wallet card until Google Wallet is ready", pg.locator("#wallet-card").count() == 0)
     check("no script errors (Android)", not e3, e3)
     # D. iPhone: Home Screen tip, no Google Wallet button
     c = b.new_context(viewport={"width": 390, "height": 844}, user_agent=IPHONE, is_mobile=True, has_touch=True); pg = c.new_page()

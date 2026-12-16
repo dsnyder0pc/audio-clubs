@@ -756,11 +756,6 @@ a.plain:hover { text-decoration: underline; }
 /* A name inside a sentence that opens that person's record. */
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Sample cards to scan */
-.sample-qr { background: #fff; border-radius: 16px; padding: 16px; width: 272px; margin: 0 auto; }
-.sample-qr canvas { display: none !important; }
-.sample-qr img, .sample-qr svg { display: block; width: 240px; height: 240px; }
-.sample-name { font-family: "Newsreader", serif; font-size: 26px; font-weight: 600; text-align: center; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mail-body { white-space: pre-wrap; font-size: 16px; color: var(--text-2); margin-top: 6px; overflow-wrap: anywhere; }
 body.signed-out .tabbar { display: none; }
@@ -794,7 +789,6 @@ body.signed-out .tabbar { display: none; }
     <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="7.5" width="16.5" height="12" rx="2.5"/><path d="M16 13.5h2"/></symbol>
-    <symbol id="i-card"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M4 12h16"/></symbol>
   </defs>
 </svg>
@@ -883,16 +877,6 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <div class="card stack" data-handoff-mine="door" hidden></div>
-
-        <div class="card stack tour-card" id="sim-card" hidden>
-          <h3>Proof of concept: try a card</h3>
-          <p style="color:var(--text-2)">No camera handy? Pick a sample member and send their card's code, just as the camera would.</p>
-          <div class="field">
-            <label for="sim-pick">Sample card</label>
-            <select class="input" id="sim-pick"></select>
-          </div>
-          <button class="btn btn-secondary" type="button" id="sim-scan">Simulate a scan</button>
-        </div>
       </div>
     </section>
 
@@ -1071,7 +1055,6 @@ body.signed-out .tabbar { display: none; }
             <button class="switch" type="button" role="switch" aria-checked="false" id="pretend-switch" aria-label="Pretend payments"><span class="state on">ON</span><span class="state off">OFF</span></button>
           </div>
           <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="samples-open"><svg aria-hidden="true"><use href="#i-card"/></svg>Show sample cards to scan</button>
             <button class="btn btn-secondary" type="button" id="outbox-open"><svg aria-hidden="true"><use href="#i-mail"/></svg>Emails the app sent</button>
           </div>
         </div>
@@ -1211,24 +1194,6 @@ body.signed-out .tabbar { display: none; }
         <button class="btn btn-primary" type="button" id="approve-ok">Mark as welcomed</button>
         <button class="btn btn-secondary" type="button" data-close>Cancel</button>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- ============ SAMPLE CARDS TO SCAN (prototype only) ============ -->
-<div class="scrim" id="samples-scrim" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="samples-title">
-    <div class="stack">
-      <p class="muted">Prototype: show this on a second phone, then scan it from Door check-in.</p>
-      <h2 id="samples-title" class="sr-only">Sample cards</h2>
-      <p class="sample-name" id="sample-name"></p>
-      <div class="sample-qr" id="sample-qr" role="img" aria-label="Sample club card code"></div>
-      <p class="muted center" id="sample-status"></p>
-      <div class="pager">
-        <button class="btn btn-secondary" type="button" id="sample-prev"><svg aria-hidden="true"><use href="#i-arrow-l"/></svg>Previous</button>
-        <button class="btn btn-secondary" type="button" id="sample-next">Next<svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button>
-      </div>
-      <button class="btn btn-secondary" type="button" data-close>Close</button>
     </div>
   </div>
 </div>
@@ -2358,7 +2323,7 @@ body.signed-out .tabbar { display: none; }
       other: 'Please say why in the note below.'
     };
     const removeView = () => {
-      const blocked = ed.admin ? `${first} has the prototype admin role, which only the server can end.`
+      const blocked = ed.admin ? `${first} has the Site admin role, which only the server can end.`
         : ed.leads ? `${first} leads a household. Make someone else in it the leader first (open their record, then Household), or take its members out.` : '';
       $('#member-body').innerHTML = blocked ? `
         <h2 id="m-name">Remove ${esc(p.name)} from the roster?</h2>
@@ -2731,42 +2696,6 @@ body.signed-out .tabbar { display: none; }
       toast(on ? 'Pretend payments on. New joins and renewals skip PayPal.' : "Back to PayPal's sandbox for new payments.");
     } catch (e) { sw.setAttribute('aria-checked', String(!on)); fail(e); }
   });
-  let SAMPLES = [], sampleAt = 0, qrLoading = null;
-  const loadQR = () => qrLoading || (qrLoading = new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = '../vendor/qrcodejs-1.0.0.min.js';
-    s.onload = ok; s.onerror = () => { qrLoading = null; no(new Error("The code drawing library didn't load.")); };
-    document.head.appendChild(s);
-  }));
-  const STATUS_WORD = { current: 'Current', soon: 'Renewal due', grace: 'Grace period', lapsed: 'Lapsed', lifetime: 'Lifetime', none: 'Not paid' };
-  // Draw a QR code as SVG from the library's module grid. qrcodejs 1.0.0 skips its own
-  // canvas-to-image step on any browser whose user agent says "Android 10" or later
-  // (its version check only reads one digit), so we only use it to compute the pattern.
-  const qrSVG = text => {
-    const q = new window.QRCode(document.createElement('div'), { text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
-    const m = q._oQRCode, n = m.getModuleCount();
-    let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${n}" height="${n}" fill="#ffffff"/><path d="${d}" fill="#111111"/></svg>`;
-  };
-  const drawSample = () => {
-    const s = SAMPLES[sampleAt];
-    $('#sample-name').textContent = s.name;
-    $('#sample-status').textContent = STATUS_WORD[s.status] || '';
-    const box = $('#sample-qr');
-    box.innerHTML = qrSVG(s.url);
-  };
-  const loadSamples = async () => {
-    const r = await api('sc/poc/cards');
-    SAMPLES = [...r.cards, { name: 'An old, replaced card', status: '', url: location.origin + '/c/ZZZZ-9999' }];
-    $('#sim-pick').innerHTML = SAMPLES.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
-  };
-  $('#sim-scan').addEventListener('click', () => onCode(SAMPLES[$('#sim-pick').value].url));
-  $('#samples-open').addEventListener('click', async () => {
-    try { await loadSamples(); await loadQR(); drawSample(); openSheet('samples-scrim', '#sample-next'); } catch (e) { fail(e); }
-  });
-  $('#sample-prev').addEventListener('click', () => { sampleAt = (sampleAt + SAMPLES.length - 1) % SAMPLES.length; drawSample(); });
-  $('#sample-next').addEventListener('click', () => { sampleAt = (sampleAt + 1) % SAMPLES.length; drawSample(); });
   $('#outbox-open').addEventListener('click', async () => {
     try {
       const r = await api('sc/poc/outbox');
@@ -2974,7 +2903,7 @@ body.signed-out .tabbar { display: none; }
   });
   $('#role-holders').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openMember(b.dataset.id); });
 
-  const ROLE_NAMES = { admin: 'Prototype admin', president: 'President', vice_president: 'Vice President', sc_member: 'Steering Committee member', webmaster: 'Webmaster', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
+  const ROLE_NAMES = { admin: 'Site admin', president: 'President', vice_president: 'Vice President', sc_member: 'Steering Committee member', webmaster: 'Webmaster', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
   const boot = async () => {
     try { ME = await api('sc/me'); }
     catch (e) { if (e.status !== 401) toast(e.message); return showSignIn(); }
@@ -2997,10 +2926,8 @@ body.signed-out .tabbar { display: none; }
     $('#role-card').hidden = !admin;
     $('#poc-card').hidden = !(ME.poc && admin);
     if (ME.real_members) $('#poc-text').textContent = "These are the club's real members. The test site emails only its testers, and nothing here carries over to the live app. These tools are for demos.";
-    $('#sim-card').hidden = !(ME.poc && admin);
     $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
     renderPretend();
-    if (ME.poc && admin) loadSamples().catch(() => {});
     applyRoles();
     showTab(location.hash.slice(1) || 'door');
   };
