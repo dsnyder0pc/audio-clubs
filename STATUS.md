@@ -2,14 +2,25 @@
 
 This file is the project's working memory, for any person or AI agent picking up the work. `CLAUDE.md` gives the rules and the layout, and `DESIGN.md` records each decision. This file holds what's in progress, what's waiting on someone, and how the test site is set right now. Keep it current with every change that opens or closes an item, and delete finished items: git keeps the history.
 
-Last updated: 2026-12-15, with the launch punch list.
+Last updated: 2026-12-16: the feature hold.
+
+## Feature hold until the Steering Committee weighs in (owner, 2026-12-16)
+
+The President asked that plans go to the whole Steering Committee as a proposal, with time for feedback, before the club commits to more. So, until the SC has reviewed the apps:
+
+- **No new member-facing features.** Fixes, launch needs (the Dec 31 milestone, door check-in for Jan 27, the newsletter by Jan 14) and work the owner asks for to prepare the proposal are fine.
+- **Ideas wait in this file**, under "Deferred on purpose", for the SC to weigh.
+- **Member portraits (D27) are on hold as a feature.** Some SC members may see a photo as an imposition. Ask no one directly for a selfie until the SC decides. Profile's card for a member without one ("Would you like a drawn portrait?") stays, and says pictures are appreciated but entirely optional (owner, 2026-12-16). Portraits already made stay, except where the member asks otherwise; one was taken down at its member's wish (2026-12-16).
+- The proposal for the SC splits what the apps need for launch from what is up to the SC (pictures, sharing contact details with one member, the Members tab's interests and drive times, the Zoom card). It's a private document of the owner's, not in the repo.
+
+Lift the hold only when the owner says the SC has given its feedback.
 
 ## The test site right now
 
 The proof of concept runs on the owner's personal server, with real members loaded from the membership spreadsheet (`DESIGN.md` D15).
 
 - **Pretend payments is on**, by the owner's choice, so SC testers can renew without typing a sandbox test card. Turn it off only when the owner says. When it goes off, the private tester guide needs its test card steps back.
-- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists seventeen testers. Add one by name with `ops/testers.sh "First Last"`, or someone with no club record yet with `ops/testers.sh --email ADDRESS` (it backs up the file and restarts the service); `ops/testers.sh --list` shows who they are. Everyone else's mail stays in the outbox.
+- **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists nineteen testers. Add one by name with `ops/testers.sh "First Last"`, or someone with no club record yet with `ops/testers.sh --email ADDRESS` (it backs up the file and restarts the service); `ops/testers.sh --list` shows who they are. Everyone else's mail stays in the outbox.
 - **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
 - **D19 is live** (2026-12-15, `436408a`): new members are members from payment, and see names after a welcome call or a greeter's check-in. The A6 switch is gone; migration 0020 found nobody waiting.

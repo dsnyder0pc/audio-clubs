@@ -2251,13 +2251,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (h.leader) {
       const L = h.leader;
       el.innerHTML = `<div class="card-head"><h3>Your household</h3></div>
-        ${L.portrait ? `<div class="hh-who"><button type="button" class="face" data-face="${esc(L.portrait)}" data-face-name="${esc(L.name)}" aria-label="Show ${esc(L.first)}'s picture larger">${faceImg(L.portrait)}</button><p><b>${esc(L.name)}</b></p></div>` : ''}
+        ${L.portrait ? `<div class="hh-who"><button type="button" class="face" data-face="${esc(L.portrait)}" data-face-name="${esc(L.name)}" aria-label="Show ${esc(L.first)}'s portrait larger">${faceImg(L.portrait)}</button><p><b>${esc(L.name)}</b></p></div>` : ''}
         <p>Your membership comes with ${esc(h.leader.name)}'s. ${esc(h.leader.first)} renews for your household and holds its one vote. If you'd like your own membership and vote, ask ${esc(h.leader.first)} to remove you, then join on the Join tab.</p>`;
       return;
     }
     const rows = h.members.map(m => `
       <div class="addr-card">
-        <div class="hh-who">${m.portrait ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.name.split(' ')[0])}'s picture larger">${faceImg(m.portrait)}</button>` : ''}<p class="addr-text"><b>${esc(m.name)}</b><br>${m.shares_email ? 'Uses your email address' : `<span class="num">${esc(m.email)}</span>`}</p></div>
+        <div class="hh-who">${m.portrait ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.name.split(' ')[0])}'s portrait larger">${faceImg(m.portrait)}</button>` : ''}<p class="addr-text"><b>${esc(m.name)}</b><br>${m.shares_email ? 'Uses your email address' : `<span class="num">${esc(m.email)}</span>`}</p></div>
         ${hh.confirm === m.id ? `
           <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove ${esc(m.name)} from your household? Their membership ends, and we'll let them know by email.</span></div>
           <div class="btn-row">
@@ -2508,7 +2508,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       // as everywhere else; the name and the rest open the member's panel. Initials have no
       // picture behind them, so they're plain.
       const face = m.portrait
-        ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+        ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s portrait larger">${faceImg(m.portrait)}</button>`
         : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
       const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
       const drive = m.mins != null ? driveText(m.mins) : 'Drive time not known yet';
@@ -2521,7 +2521,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       </div>`;
     }
     const face = m.portrait
-      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s portrait larger">${faceImg(m.portrait)}</button>`
       : `<div class="avatar" aria-hidden="true">${esc(initials)}</div>`;
     const chips = m.interests.map(i => `<span class="chip${highlight.has(i) ? ' match' : ''}">${esc(i)}</span>`).join('');
     const drive = m.mins != null ? driveText(m.mins) : m.preview ? 'Your drive time, rounded up to 5 minutes' : 'Drive time not known yet';
@@ -2569,7 +2569,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
     // A small face always opens the big picture; the rest of the row opens the panel (owner, 2026-12-16).
     const face = m.portrait
-      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s picture larger">${faceImg(m.portrait)}</button>`
+      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s portrait larger">${faceImg(m.portrait)}</button>`
       : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
     const gives = [m.give_email && 'email address', m.give_phone && 'phone number'].filter(Boolean);
     const sub = m.note ? m.note.split('\n')[0] : m.scanned !== false ? `Met ${fmtLong(isoDate(m.first_met))}`
@@ -2994,22 +2994,22 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const cf = $('#card-face');
     cf.innerHTML = p.portrait ? faceImg(p.portrait) : '';
     cf.hidden = !p.portrait;
-    if (p.portrait) { cf.dataset.face = p.portrait; cf.dataset.faceName = p.name; cf.setAttribute('aria-label', 'Show your picture larger'); }
+    if (p.portrait) { cf.dataset.face = p.portrait; cf.dataset.faceName = p.name; cf.setAttribute('aria-label', 'Show your portrait larger'); }
     else delete cf.dataset.face;
     if (p.portrait) {
       const st = p.membership.status;
       const who = p.membership.welcomed === false ? 'Other members will see it beside your name once the club has welcomed you.'
         : ['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? 'Other members see it beside your name, and so does the greeter at the door.'
         : 'Other members will see it beside your name again once you renew.';
-      card.innerHTML = `<div class="section-title"><h3>Your picture</h3></div>
-        <div class="picture-row"><button type="button" class="face face-me" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show your picture larger">${faceImg(p.portrait)}</button><p>${who}</p></div>
+      card.innerHTML = `<div class="section-title"><h3>Your portrait</h3></div>
+        <div class="picture-row"><button type="button" class="face face-me" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show your portrait larger">${faceImg(p.portrait)}</button><p>${who}</p></div>
         <p class="muted">${c ? `To change it or take it down, write to ${esc(c.first)} at <a href="${mailto}">${esc(c.email)}</a>.` : 'To change it or take it down, ask any club officer.'}</p>`;
       card.hidden = false;
       return;
     }
     card.hidden = !c;
     if (!c) return;
-    card.innerHTML = `<div class="section-title"><h3>Add your picture</h3><p class="muted">A picture beside your name helps members put a face to it. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
+    card.innerHTML = `<div class="section-title"><h3>Would you like a drawn portrait?</h3><p class="muted">A portrait beside your name helps members put a face to it. Portraits are appreciated, but entirely optional. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
       <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. Hold your phone at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
       <a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${esc(c.first)}</a>
       <p>Or write to ${esc(c.first)} at <span class="num">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
@@ -3022,7 +3022,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (!b) return;
     faceFrom = b;
     $('#face-img').src = faceSrc(b.dataset.face, 'l');
-    $('#face-img').alt = `Picture of ${b.dataset.faceName}`;
+    $('#face-img').alt = `Portrait of ${b.dataset.faceName}`;
     $('#face-title').textContent = b.dataset.faceName;
     $('#face-scrim').hidden = false;
     $('#face-close').focus();
@@ -3225,8 +3225,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#met-card').hidden = !approved;
     if (approved) { paintMetIntro(); loadMet(); } else { MET.list = []; renderMetList(); }
     $('[data-share-who]').textContent = m.status === 'lapsed'
-      ? `While your membership has lapsed, other members don't see you. Once you renew, they see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee.`
-      : `Other members always see your name${p.portrait ? ' and picture' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
+      ? `While your membership has lapsed, other members don't see you. Once you renew, they see your name${p.portrait ? ' and portrait' : ''}, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee.`
+      : `Other members always see your name${p.portrait ? ' and portrait' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
     $('#profile-title').textContent = `Hello, ${p.first}`;
     CARD_CODE = p.card_url;
     const sc = (p.roles || []).length > 0;

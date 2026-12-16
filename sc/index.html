@@ -1470,7 +1470,7 @@ body.signed-out .tabbar { display: none; }
     if (!b) return;
     faceFrom = b;
     $('#face-img').src = `/api/portrait/${encodeURIComponent(b.dataset.face)}/l`;
-    $('#face-img').alt = `Picture of ${b.dataset.faceName}`;
+    $('#face-img').alt = `Portrait of ${b.dataset.faceName}`;
     $('#face-title').textContent = b.dataset.faceName;
     $('#face-scrim').hidden = false;
     $('#face-close').focus({ preventScroll: true });
@@ -1591,7 +1591,7 @@ body.signed-out .tabbar { display: none; }
     if (!p.portrait) return `<div class="avatar" aria-hidden="true">${esc(p.name[0])}</div>`;
     const img = `<img src="/api/portrait/${encodeURIComponent(p.portrait)}/s" alt="" width="64" height="64" decoding="async" data-face-img>`;
     return open
-      ? `<button type="button" class="face ${cls}" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show ${esc(p.name.split(' ')[0])}'s picture larger">${img}</button>`
+      ? `<button type="button" class="face ${cls}" data-face="${esc(p.portrait)}" data-face-name="${esc(p.name)}" aria-label="Show ${esc(p.name.split(' ')[0])}'s portrait larger">${img}</button>`
       : `<div class="face ${cls}" aria-hidden="true">${img}</div>`;
   };
   // A picture that can't load leaves a plain circle, so the rows stay lined up.
@@ -2181,22 +2181,22 @@ body.signed-out .tabbar { display: none; }
         const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
         const off = m.status === 'removed' ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Off the roster since ${fmtLong(m.removed_on)}. ${esc(m.reason)}.${m.note ? ` ${esc(m.note)}${/[.!?]$/.test(m.note) ? '' : '.'}` : ''}${m.by ? ` Taken off by ${esc(m.by)}.` : ''}${m.erased ? ' Their details were erased.' : ' They can\'t sign in, and their old club card doesn\'t work.'}</span></div>` : '';
         return `<div>${badge(m)}</div>${p.portrait && !p.can_picture ? face(p, 'face-record') : ''}<h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
-          ${ed && ed.self ? `<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.${p.can_picture ? ' Your picture is added here, in the Picture card.' : ''}</p>` : ''}`;
+          ${ed && ed.self ? `<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.${p.can_picture ? ' Your portrait is added here, in the Portrait card.' : ''}</p>` : ''}`;
       },
       // Only the portrait role (the Secretary for now) adds the drawing the member approved (DESIGN.md D27),
       // their own included. The server says who that is (can_picture).
       pic: () => p.portrait ? `
-        <div class="card-head"><h3>Picture</h3></div>
+        <div class="card-head"><h3>Portrait</h3></div>
         ${face(p, 'face-record')}
-        <p class="muted">Members who can see ${esc(first)}'s name see this picture beside it.</p>
+        <p class="muted">Members who can see ${esc(first)}'s name see this portrait beside it.</p>
         ${editing.confirmPic ? `
-          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Take down ${esc(first)}'s picture? It's deleted from the club's server. To put it back, add the picture again.</span></div>
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Take down ${esc(first)}'s portrait? It's deleted from the club's server. To put it back, add the portrait again.</span></div>
           <div class="btn-row"><button class="btn btn-danger" type="button" data-m="pic-remove-yes">Yes, take it down</button><button class="btn btn-secondary" type="button" data-m="pic-remove-no">Cancel</button></div>` : `
-          <div class="btn-row"><button class="btn btn-secondary" type="button" data-m="pic-add">Replace the picture</button><button class="btn btn-ghost" type="button" data-m="pic-remove">Take it down</button></div>`}
+          <div class="btn-row"><button class="btn btn-secondary" type="button" data-m="pic-add">Replace the portrait</button><button class="btn btn-ghost" type="button" data-m="pic-remove">Take it down</button></div>`}
         ${errBox}` : `
-        <div class="card-head"><h3>Picture</h3></div>
-        <p class="muted">No picture yet. Once ${esc(first)} has approved the drawing, add it here. Use the square drawing in the club's style, not the selfie.</p>
-        <button class="btn btn-secondary" type="button" data-m="pic-add">Add a picture</button>
+        <div class="card-head"><h3>Portrait</h3></div>
+        <p class="muted">No portrait yet. Once ${esc(first)} has approved the drawing, add it here. Use the square drawing in the club's style, not the selfie.</p>
+        <button class="btn btn-secondary" type="button" data-m="pic-add">Add a portrait</button>
         ${errBox}`,
       contact: () => { const textsSwitch = ME.roles.includes('admin') && ed && !ed.self && p.phone && m.status !== 'removed'; return !editing.contact ? `
         <div class="card-head"><h3>Contact info</h3>${editBtn('edit-contact')}</div>
@@ -2572,7 +2572,7 @@ body.signed-out .tabbar { display: none; }
           const f = input.files[0];
           if (!f) return;
           const had = !!p.portrait;
-          b.disabled = true; b.textContent = 'Adding the picture, please wait';
+          b.disabled = true; b.textContent = 'Adding the portrait, please wait';
           const fd = new FormData();
           fd.append('file', f);
           try {
@@ -2580,9 +2580,9 @@ body.signed-out .tabbar { display: none; }
             let j = {};
             try { j = await r.json(); } catch (e2) {}
             if (r.status === 413) throw new Error('That file is too large. Please choose a smaller picture.');
-            if (!r.ok) throw new Error(j.error || "The picture didn't upload. Please try again.");
+            if (!r.ok) throw new Error(j.error || "The portrait didn't upload. Please try again.");
             p = j.person; changedAny = true; draw('head', 'pic');
-            toast(had ? 'Picture replaced.' : 'Picture added.');
+            toast(had ? 'Portrait replaced.' : 'Portrait added.');
           } catch (err) {
             draw('pic');
             showErr('mc-pic', err.message === 'Failed to fetch' ? "We couldn't reach the club's server. Check the connection and try again." : err.message);
@@ -2593,7 +2593,7 @@ body.signed-out .tabbar { display: none; }
       if (act === 'pic-remove') { editing.confirmPic = true; draw('pic'); }
       if (act === 'pic-remove-no') { editing.confirmPic = false; draw('pic'); }
       if (act === 'pic-remove-yes') {
-        try { p = (await api(`sc/person/${p.id}/portrait/remove`, {})).person; changedAny = true; editing.confirmPic = false; draw('head', 'pic'); toast('Picture taken down.'); }
+        try { p = (await api(`sc/person/${p.id}/portrait/remove`, {})).person; changedAny = true; editing.confirmPic = false; draw('head', 'pic'); toast('Portrait taken down.'); }
         catch (err) { showErr('mc-pic', err.message); }
       }
       if (act === 'pay') { closeSheets(); openPay({ person: p }); }
