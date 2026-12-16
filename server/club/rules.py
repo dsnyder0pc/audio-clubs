@@ -94,13 +94,17 @@ def summary(p, on=None):
                 "lifetime": p.lifetime, "industry": p.industry, "calendar_term": False, "votes": False, "erased": p.erased}
     lead = leader(p)
     if lead and not leader(lead):
-        # Dates and status are the leader's; there is nothing for this person to renew.
+        # Dates and status are the leader's; there is nothing for this person to renew. A Lifetime or
+        # Industry leader's membership never expires, so no date is shown (an old paid term may be on file).
         out = {k: v for k, v in summary(lead, on).items() if k not in ("renewal", "paid_on")}
         out.update(status=status(p, on), lifetime=False, industry=False, calendar_term=False, member_since=p.member_since,
                    household_leader={"name": lead.name, "first": lead.first}, votes=False)
         return out
     s = status(p, on)
-    out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end else None,
+    # Lifetime and Industry never expire (D36): a term paid before then stays on file, so turning the
+    # switch off restores it, but it isn't shown, or a household and the door would read an old date.
+    never = s in ("lifetime", "industry")
+    out = {"status": s, "term_end": p.term_end.isoformat() if p.term_end and not never else None,
            "member_since": p.member_since, "lifetime": p.lifetime, "industry": p.industry,
            "calendar_term": calendar_term(p)}
     out["welcomed"] = welcomed(p)
@@ -109,7 +113,7 @@ def summary(p, on=None):
     if s in ("current", "soon", "grace", "lapsed", "none"):
         start, end = renewal_term(p, on)
         out["renewal"] = {"start": start.isoformat(), "end": end.isoformat()}
-    if p.term_end:
+    if p.term_end and not never:
         out["grace_end"] = (p.term_end + timedelta(days=settings.GRACE_DAYS)).isoformat()
     out["votes"] = votes(p, on)
     return out

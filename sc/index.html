@@ -910,13 +910,8 @@ body.signed-out .tabbar { display: none; }
       <div class="stack-lg">
         <div class="stack">
           <h1 id="members-title">Members</h1>
-          <p style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
-        </div>
-        <!-- How many members the club has (DESIGN.md D36). -->
-        <div class="card stack" id="member-totals" hidden>
-          <h2 class="num" id="mt-total" style="font-size:28px"></h2>
-          <ul class="counts" id="mt-list"></ul>
-          <p class="muted" id="mt-note"></p>
+          <!-- How many members the club has (DESIGN.md D36), in one sentence so Find a member stays near the top. -->
+          <p class="num" id="mt-total" style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
         </div>
         <div class="card stack" id="map-card" hidden>
           <h2 id="map-title" style="font-size:24px">Addresses to put on the map</h2>
@@ -937,6 +932,7 @@ body.signed-out .tabbar { display: none; }
           <div class="pills" id="status-pills" role="group" aria-label="Show members who are"></div>
           <ul class="rows" id="member-list"></ul>
         </div>
+        <p class="muted" id="mt-note" hidden></p>
         <p class="muted">Opening a member's record is recorded in the audit log.</p>
       </div>
     </section>
@@ -2074,11 +2070,12 @@ body.signed-out .tabbar { display: none; }
   // How many members the club has (D36): the question the President is asked most.
   const renderTotals = t => {
     if (!t) return;
-    $('#mt-total').textContent = t.total === 1 ? '1 member' : `${t.total} members`;
-    const rows = [['Paying dues', t.paying], ['Lifetime', t.lifetime], ['Industry', t.industry], ['Household members', t.household]];
-    $('#mt-list').innerHTML = rows.map(([k, n]) => `<li><span>${k}</span><span class="n num">${n}</span></li>`).join('');
+    const parts = [[t.paying, 'paying dues'], [t.lifetime, 'Lifetime'], [t.industry, 'Industry'], [t.household, t.household === 1 ? 'household member' : 'household members']]
+      .filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+    const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('');
+    $('#mt-total').textContent = `${t.total === 1 ? '1 member' : `${t.total} members`}${list ? `: ${list}` : ''}.`;
     $('#mt-note').textContent = `Paying dues counts members who are current or due to renew${t.grace ? `, and ${t.grace === 1 ? 'the 1 member' : `the ${t.grace} members`} in the 60-day grace period` : ''}. Household members share a membership and its one vote. Lapsed members aren't counted${t.test ? `, and neither ${t.test === 1 ? 'is the 1 test account' : `are the ${t.test} test accounts`}` : ''}.`;
-    $('#member-totals').hidden = false;
+    $('#mt-note').hidden = false;
   };
   $('#status-pills').addEventListener('click', e => {
     const b = e.target.closest('[data-filter]');
@@ -2278,7 +2275,8 @@ body.signed-out .tabbar { display: none; }
         <div class="sys-text">${sysHTML(p.system_note)}</div>` : ''),
       mem: () => {
         const w = when();
-        const through = ed.term_end ? fmtLong(ed.term_end) : 'Not set';
+        // Lifetime and Industry never expire (D36); an old paid term stays on file but isn't shown.
+        const through = ed.lifetime || ed.industry ? 'Never expires' : ed.term_end ? fmtLong(ed.term_end) : 'Not set';
         const life = `
           <div class="toggle-row">
             <div class="txt" id="e-life-lbl"><b>Lifetime member</b><span>Granted by a two-thirds vote of the Steering Committee. No dues, never expires.</span></div>
@@ -2290,7 +2288,7 @@ body.signed-out .tabbar { display: none; }
           </div>`;
         return !editing.mem ? `
           <div class="card-head"><h3>Membership</h3>${editBtn('edit-mem')}</div>
-          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(p.household && p.household.leader ? `${m.term_end ? fmtLong(m.term_end) : 'Not set'}, with ${p.household.leader.name}'s` : through)], ['Votes', m.votes ? 'Yes' : 'No'], ...(m.welcomed === false ? [['Welcomed', 'Not yet. They see no other members\' names until a welcome call or their first check-in.']] : [])])}
+          ${kv([...(w && !['Member through', 'Renewal date'].includes(w[0]) ? [[w[0], esc(w[1])]] : []), ['Member since', esc(ed.since || 'New')], ['Member through', esc(p.household && p.household.leader ? `${m.term_end ? fmtLong(m.term_end) : m.status === 'current' ? 'Never expires' : 'Not set'}, with ${p.household.leader.name}'s` : through)], ['Votes', m.votes ? 'Yes' : 'No'], ...(m.welcomed === false ? [['Welcomed', 'Not yet. They see no other members\' names until a welcome call or their first check-in.']] : [])])}
           ${life}${errBox}` : `
           <div class="card-head"><h3>Edit membership</h3></div>
           <div class="stack">
@@ -2844,13 +2842,15 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Newsletter: the editor uploads the month's PDF (DESIGN.md D16) ---------- */
   let NL = null, nlMonth = '', nlAsk = '';
+  // "57 members, 1 of them a test account": the Members tab's count leaves test accounts out (D36).
+  const nlWho = () => `${NL.recipients} members` + (NL.test_recipients ? `, ${NL.test_recipients} of them ${NL.test_recipients === 1 ? 'a test account' : 'test accounts'}` : '');
   const nlIssueCard = o => {
     const i = o.issue;
     if (!i) return `
       <div class="card stack" data-nl="${o.month}">
         <h2 style="font-size:24px">${esc(o.name)} issue</h2>
-        ${o.late ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>This issue is late. Upload it now, and it goes to ${NL.recipients} members on ${esc(o.scheduled)}.</span></div>`
-          : `<p>${!o.early ? `Upload it by ${esc(o.scheduled)}, and it goes to ${NL.recipients} members then.` : `Ready early? Upload it now, and it goes to members on ${esc(o.scheduled)}.`}</p>`}
+        ${o.late ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>This issue is late. Upload it now, and it goes to ${nlWho()} on ${esc(o.scheduled)}.</span></div>`
+          : `<p>${!o.early ? `Upload it by ${esc(o.scheduled)}, and it goes to ${nlWho()} then.` : `Ready early? Upload it now, and it goes to members on ${esc(o.scheduled)}.`}</p>`}
         <p class="error" role="alert" hidden></p>
         <button class="btn ${!o.early ? 'btn-primary' : 'btn-secondary'}" type="button" data-nl-act="pick">Choose the PDF</button>
       </div>`;
@@ -2859,12 +2859,12 @@ body.signed-out .tabbar { display: none; }
       <div class="card stack" data-nl="${o.month}">
         <h2 style="font-size:24px">${esc(o.name)} issue</h2>
         ${i.problem ? `<div class="notice" role="status"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Not sent yet. ${esc(i.problem)} You don't need to do anything.</span></div>`
-          : `<div class="notice on" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><span>${i.sending ? `Going out to ${NL.recipients} members within 15 minutes.` : `Goes to ${NL.recipients} members on ${esc(i.send_at)}.`}</span></div>`}
+          : `<div class="notice on" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg><span>${i.sending ? `Going out to ${nlWho()} within 15 minutes.` : `Goes to ${nlWho()} on ${esc(i.send_at)}.`}</span></div>`}
         <p class="muted">${i.file_name ? `<b class="file-name">${esc(i.file_name)}</b>, uploaded` : 'Uploaded'} ${esc(i.uploaded)}${i.uploaded_by ? ` by ${esc(i.uploaded_by)}` : ''}.</p>
         <a class="btn btn-secondary" href="${esc(i.url)}" target="_blank" rel="noopener">Open the PDF</a>
         <p class="error" role="alert" hidden></p>
         ${ask === 'send' ? `
-          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Send the ${esc(o.name)} newsletter to ${NL.recipients} members now? It goes out within 15 minutes and can't be taken back.</span></div>
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Send the ${esc(o.name)} newsletter to ${nlWho()} now? It goes out within 15 minutes and can't be taken back.</span></div>
           <div class="btn-row"><button class="btn btn-primary" type="button" data-nl-act="send-yes">Yes, send it now</button><button class="btn btn-secondary" type="button" data-nl-act="no">Cancel</button></div>`
         : ask === 'remove' ? `
           <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove this PDF? Nothing goes to members until you upload another.</span></div>

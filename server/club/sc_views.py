@@ -1066,6 +1066,8 @@ def newsletter_state(request):
                   "issue": _issue_json(waiting[m]) if m in waiting else None} for m in open_months],
         "sent": [_issue_json(n) for n in sent],
         "recipients": len(newsletter.recipients()),
+        # The SC count leaves the test site's test accounts out (D36); say so here, so the numbers agree.
+        "test_recipients": sum(1 for x in newsletter.recipients() if x.test_account),
         "test_site": bool(settings.MAIL_ONLY_TO),
     })
 

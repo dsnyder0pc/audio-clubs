@@ -1888,14 +1888,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   ['#j-a1', '#j-city', '#j-state', '#j-zip'].forEach(id => $(id).addEventListener('input', () => { $('#j-map-note').hidden = true; }));
   // A US number with its area code, or none: the same rule as the server (club/phones.py).
   const phoneOk = v => {
-    const t = String(v || '').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00a0]/g, ' ').trim();
+    const t = String(v || '').normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00a0]/g, ' ').trim();
     if (!t) return true;
     if (/[^\d\s().+-]/.test(t)) return false;
     let d = t.replace(/\D/g, '');
     if (d.length === 11 && d[0] === '1') d = d.slice(1);
     return d.length === 10 && !(t[0] === '+' && !t.slice(1).trim().startsWith('1'));
   };
-  const PHONE_PROBLEM = 'Please enter a US phone number with its area code, like 602-555-0123.';
+  const PHONE_PROBLEM = 'Please enter a US phone number with its area code, like 602-555-0123. Leave out any extension or note.';
   const validateStep2 = () => {
     const name = $('#j-name'), email = $('#j-email'), phone = $('#j-phone');
     const nameOk = name.value.trim().split(/\s+/).length >= 2;
@@ -2095,14 +2095,17 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#card-renew').hidden = true;
     const [badgeKind, badgeText] = s === 'lapsed' ? ['due', `Lapsed with ${L.first}'s`] : s === 'grace' ? ['wait', `Comes with ${L.first}'s`] : ['ok', `Comes with ${L.first}'s`];
     $$('[data-status-badge]').forEach(el => el.innerHTML = `<span class="badge ${badgeKind}"><span class="led"></span>${esc(badgeText)}</span>`);
+    // A Lifetime or Industry leader's membership never expires, so it has no date (D36).
+    const never = !end && s === 'current';
     $('[data-status-date-label]').textContent = s === 'lapsed' ? 'Ended' : 'Renewal date';
-    $('[data-status-date]').textContent = end ? fmtLong(end) : 'Set by ' + L.first;
-    $('[data-status-when]').textContent = `${L.first} renews for your household`;
+    $('[data-status-date]').textContent = never ? 'Never needed' : end ? fmtLong(end) : 'Set by ' + L.first;
+    $('[data-status-when]').textContent = never ? '' : `${L.first} renews for your household`;
     const line = {
       lapsed: `${esc(L.name)}'s membership lapsed on <span class="num">${end ? fmtLong(end) : ''}</span>, and yours with it. When ${esc(L.first)} renews, yours comes back.`,
       grace: `Your membership comes with ${esc(L.name)}'s. ${esc(L.first)}'s renewal was due <span class="num">${end ? fmtLong(end) : ''}</span>. When ${esc(L.first)} renews, yours renews too.`,
       soon: `Your membership comes with ${esc(L.name)}'s. ${esc(L.first)}'s renewal is due <span class="num">${end ? fmtLong(end) : ''}</span>. When ${esc(L.first)} renews, yours renews too.`
-    }[s] || `Your membership comes with ${esc(L.name)}'s, so there are no dues for you to pay. ${esc(L.first)} renews for your household.`;
+    }[s] || (never ? `Your membership comes with ${esc(L.name)}'s, which never expires, so there are no dues for you to pay.`
+      : `Your membership comes with ${esc(L.name)}'s, so there are no dues for you to pay. ${esc(L.first)} renews for your household.`);
     $('[data-status-note]').hidden = true;
     $('#renew-pay').hidden = true;
     $('#renew-done').hidden = false;
@@ -2686,7 +2689,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (f && met) Object.assign(f, met);
     else if (f) metUnlist(f);
     renderMetList();
-    if (isOn('#mf-mine')) renderFinder();
+    // The row's star and "Your note" line change too, so redraw the list whatever the filters
+    // (owner, 2026-12-16: a star appeared only after leaving the tab and coming back).
+    if (f) renderFinder();
   };
   const metUnlist = m => { delete m.id; delete m.scanned; delete m.first_met; m.note = ''; m.give_email = m.give_phone = false; };
   // After a change to their row: keep every copy in step, and redraw the card if the star came or went.
@@ -3178,8 +3183,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (url) b.href = url; else b.removeAttribute('href');
     const st = ME && ME.membership ? ME.membership.status : '';
     note.hidden = !!url || !when;
-    note.textContent = !ME ? 'Members find the link here once they sign in.'
-      : !['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? 'Renew your membership to join the Zoom chat.'
+    note.innerHTML = !ME ? 'Members find the link here once they sign in.'
+      : !['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? '<a href="#renew">Renew your membership</a> to join the Zoom chat.'
       : 'Once the club has welcomed you, the link appears here. A club member lets people in, and by then they will know you.';
     $('#meet-card').hidden = !SITE.next_meeting && !when;
   };
@@ -3240,7 +3245,20 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $$('[data-me-cardname]').forEach(el => el.textContent = `${p.first} ${p.name.split(' ').slice(1).join(' ')}`);
     $('#profile-title').textContent = `Hello, ${p.first}`;
   };
+  // Back to the app after a while (an installed app can stay open for days): if the membership or
+  // the Zoom link changed meanwhile, such as a welcome call or a renewal at the door, show it now.
+  let meAt = Date.now();
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !ME || Date.now() - meAt < 5 * 60e3) return;
+    meAt = Date.now();
+    try {
+      const r = await api('me');
+      if (!r.person || r.person.id !== ME.id) return;
+      if (JSON.stringify(r.person.membership) + r.zoom_chat_url !== JSON.stringify(ME.membership) + (SITE.zoom_chat_url || '')) await refreshMe();
+    } catch (e) { /* offline: try again next time */ }
+  });
   const refreshMe = async () => {
+    meAt = Date.now();
     const r = await api('me');
     SITE = r; TODAY = isoDate(r.today); ME = r.person;
     duesAmount = r.dues || '';

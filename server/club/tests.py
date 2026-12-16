@@ -3368,6 +3368,29 @@ class MemberCountTests(Base):
         r = edit(industry=True).json()["person"]
         self.assertEqual((r["edit"]["lifetime"], r["edit"]["industry"], r["membership"]["status"]), (False, True, "industry"))
 
+    def test_an_old_paid_term_never_shows_for_lifetime_or_industry_or_their_household(self):
+        """QA 2026-12-16: a household under an Industry leader read "Member through" a date long past."""
+        ed = Person.objects.get(email="ed.kowalski@example.com")  # lapsed, with an old term on file
+        old = ed.term_end
+        ed.industry = True
+        ed.save()
+        kim = Person.objects.create(name="Kim Kowalski", email="kim.k@example.com", household_of=ed)
+        for p in (ed, kim):
+            s = rules.summary(p)
+            self.assertIsNone(s["term_end"])
+            self.assertNotIn("grace_end", s)
+        self.assertEqual(rules.summary(kim)["status"], "current")
+        ed.industry = False  # switched off: the paid term is back
+        ed.save()
+        self.assertEqual(rules.summary(ed)["term_end"], old.isoformat())
+
+    def test_the_newsletter_screen_counts_test_accounts(self):
+        Role.objects.create(person=self.linda, role="editor")
+        self.bob.test_account = True
+        self.bob.save()
+        r = self.client.get("/api/sc/newsletter").json()
+        self.assertEqual(r["test_recipients"], 1)
+
     def test_an_industry_leaders_household_is_current(self):
         frank = Person.objects.get(email="frank.delgado@example.com")
         frank.industry = True
@@ -3384,6 +3407,12 @@ class PhoneNumberTests(Base):
     def setUp(self):
         super().setUp()
         self.sign_in_as(self.bob)
+
+    def test_full_width_digits_and_what_the_message_says(self):
+        from club import phones
+        self.assertEqual(phones.tidy("\uff16\uff10\uff12-\uff15\uff15\uff15-\uff10\uff11\uff12\uff13"), "602-555-0123")
+        self.assertIsNone(phones.tidy("602-555-0123 x12"))
+        self.assertIn("extension", phones.PROBLEM)
 
     def test_the_forms_members_typed(self):
         from club.phones import tidy

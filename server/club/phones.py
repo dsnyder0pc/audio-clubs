@@ -5,14 +5,15 @@ Only US numbers with an area code are taken: members typed them as 6025550123, 1
 since calling them can be expensive, and so are numbers with too few or too many digits.
 """
 import re
+import unicodedata
 
-PROBLEM = "Please enter a US phone number with its area code, like 602-555-0123."
+PROBLEM = "Please enter a US phone number with its area code, like 602-555-0123. Leave out any extension or note."
 
 
 def tidy(raw):
     """"" for no number, "602-555-0123" for a US number, or None if it can't be one."""
     # Spreadsheets and copied text carry invisible marks (direction marks, zero-width spaces).
-    text = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00a0]", " ", str(raw or "")).strip()
+    text = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00a0]", " ", unicodedata.normalize("NFKC", str(raw or ""))).strip()  # NFKC: full-width digits from some keyboards
     if not text:
         return ""
     if len(text) > 40 or re.search(r"[^\d\s().+-]", text):

@@ -104,7 +104,7 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 - **A tester's ideas for the Communications app (2026-12-16):** upcoming US audio shows on the Events page, and a reading list of links to good articles, so visitors see a serious club. Both editor-curated, links only, and public. The weekly Zoom chat on the public site is already in the mock-up (`tools/mock_site.py`), without the link.
 - **Gear for sale and members' deal tips: not pursued (owner, 2026-12-16)** unless the SC decides they're essential. Both bring upkeep and liability for the club. The bylaws already put members' classified ads in the newsletter.
 
-- **Wider tablet layouts** (D20).
+- **Wider tablet layouts** (D20). The owner hopes for wider layouts on landscape tablets and computers later (2026-12-16); one reason is that a full 500-character "My system" fills a phone's member panel and pushes Email, Call and the member's note far down. Tabled until then.
 - **The video walkthrough script.** The owner records a tour of both apps and drafts a script only when they ask, from fresh local screenshots, never real members' data.
 - **Google Wallet** (D22): built with the live site at azavclub.com, when the owner makes the club's Google Cloud project for the Gmail API.
 - **Apple Wallet** (`CLAUDE.md`, wallet passes).
