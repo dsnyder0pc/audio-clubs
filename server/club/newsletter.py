@@ -157,6 +157,8 @@ def letter(n, person):
          .button("Open the newsletter", url(n)))
     if settings.NEXT_MEETING:
         l.p(settings.NEXT_MEETING)
+    if settings.ZOOM_CHAT:  # never the link: emails get forwarded (D37)
+        l.p(f"The club's Zoom chat: {settings.ZOOM_CHAT}. The link is on the My Card tab of the club app.")
     return l.small("It opens as a PDF on your phone or computer.")
 
 

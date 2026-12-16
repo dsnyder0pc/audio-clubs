@@ -670,6 +670,8 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .finder-card { position: relative; }
 .finder-card .fc-star { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; color: var(--accent); }
 .finder-card.starred .fc-name { padding-right: 26px; }
+/* In a short row (a name and a drive time) the chevron met the star: move it down to clear it (owner, 2026-12-16). */
+.finder-row.starred .chev { margin-top: 30px; }
 /* Shared with you personally: friendly, but not the point of the card, so quieter. */
 .finder-card .fc-personal { margin: 0; color: var(--text-2); font-size: 16px; font-style: italic; }
 /* On a tablet or computer, a phone number (and on a computer an email address) is shown to copy,
@@ -842,6 +844,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
               <h3>Free monthly gatherings &amp; shootouts</h3>
               <p>Hosted in members' rooms and local venues across Phoenix, Scottsdale, Tempe and the West Valley. Bring a record, hear a new amp, compare DACs blind.</p>
               <p class="muted" style="margin-top:8px" data-next-meeting hidden></p>
+              <p class="muted" style="margin-top:8px" data-zoom-chat hidden></p>
             </div>
           </div>
 
@@ -1040,6 +1043,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card stack">
             <div class="section-title"><h2>Until then</h2></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
+            <div class="benefit" data-zoom-welcome hidden><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>The club's Zoom chat</b><p></p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter comes to your email, starting with the next issue.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names once we've welcomed you, by that call or at your first meeting. Every new member is welcomed the same way, and it protects you too.</p></div></div>
           </div>
@@ -1397,6 +1401,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <button class="btn btn-primary" type="button" data-goto="renew" id="card-renew" hidden>Renew now</button>
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span><span id="wake-note"></span>If the scanner has trouble, turn your screen brightness up, or just tell the greeter your name. The code only checks you in. It doesn't hold your address or any other details.</span></div>
+
+        <!-- Club meetings (DESIGN.md D37): parked here until the Communications app owns them. -->
+        <div class="card stack" id="meet-card" hidden>
+          <div class="section-title"><h3>Club meetings</h3></div>
+          <div class="stack" id="meet-next" hidden><b>Next meeting</b><p data-next-meeting></p></div>
+          <div class="stack" id="meet-zoom" hidden>
+            <b>The club's Zoom chat</b>
+            <p id="meet-zoom-when"></p>
+            <a class="btn btn-secondary" id="meet-zoom-btn" target="_blank" rel="noopener" hidden><svg aria-hidden="true"><use href="#i-people"/></svg>Join the Zoom chat</a>
+            <p class="muted" id="meet-zoom-note" hidden></p>
+          </div>
+        </div>
 
         <div class="card stack" data-install-card hidden>
           <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
@@ -3146,6 +3162,27 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   let ME = null, SITE = {};
+  /* Club meetings on My Card, and the Zoom chat (DESIGN.md D37). The server sends the Zoom link only
+     to welcomed members in good standing: someone lets people in by sight, so a newcomer the club
+     hasn't met yet would be left in the waiting room. */
+  const paintMeetings = () => {
+    const when = SITE.zoom_chat || '', url = SITE.zoom_chat_url || '';
+    $$('[data-zoom-chat]').forEach(el => { el.textContent = when ? `Members also meet on Zoom. ${when}.` : ''; el.hidden = !when; });
+    const w = $('[data-zoom-welcome]');
+    if (w) { w.hidden = !when; w.querySelector('p').textContent = `${when}. Once the club has welcomed you, you'll find the link on the My Card tab.`; }
+    $('#meet-next').hidden = !SITE.next_meeting;
+    $('#meet-zoom').hidden = !when;
+    $('#meet-zoom-when').textContent = when ? when + '.' : '';
+    const b = $('#meet-zoom-btn'), note = $('#meet-zoom-note');
+    b.hidden = !url;
+    if (url) b.href = url; else b.removeAttribute('href');
+    const st = ME && ME.membership ? ME.membership.status : '';
+    note.hidden = !!url || !when;
+    note.textContent = !ME ? 'Members find the link here once they sign in.'
+      : !['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? 'Renew your membership to join the Zoom chat.'
+      : 'Once the club has welcomed you, the link appears here. A club member lets people in, and by then they will know you.';
+    $('#meet-card').hidden = !SITE.next_meeting && !when;
+  };
   const NEXT = new URLSearchParams(location.search).get('next');  // e.g. /sc/ after signing in for the SC app
 
   const applyMe = () => {
@@ -3154,6 +3191,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('.tab[data-tab="join"]').hidden = !!p;  // a signed-in member has nothing to join
     // The next meeting is a server setting (NEXT_MEETING), never made up in the page.
     $$('[data-next-meeting]').forEach(el => { el.textContent = SITE.next_meeting || (el.tagName === 'P' ? '' : 'Every monthly gathering is open to you.'); if (el.tagName === 'P') el.hidden = !SITE.next_meeting; });
+    paintMeetings();
     $('[data-ask-club]').innerHTML = SITE.club_email
       ? `<span>Questions? <a href="mailto:${esc(SITE.club_email)}">Email the club</a>.</span>` : 'Questions? Any club officer can help.';
     if (!p) { CARD_CODE = ''; return; }

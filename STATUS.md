@@ -43,6 +43,7 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 - [ ] **Sharing with one member, Your people, texting and "Usually free" (D33, D34):** on the test site since 2026-12-16 (migration `0024` cleared one member's days and times picked with the old switch off, and one "Usually busy" entry). Waiting on the owner to try it on the Pixel, the tablet and the computer, then to turn on "can get texts" for members they already text with (SC app, the member's Contact card, Site admin only). The owner may drop Your people from My Card later, since the Members tab filter covers it; testers' views first. Browser check: `tools/qa_share.py`.
 - [ ] **Phone numbers one way, and lists in My system (D35, D31):** on the test site since 2026-12-16. Migration `0025` turned all 42 numbers there into 602-555-0123 (none were international). Waiting on the owner to look at a few members' numbers and at a tester's system list.
 - [ ] **How many members, and Industry members (D36):** on the test site since 2026-12-16. The SC app's Members tab opens with the total and its breakdown; Industry and Household filters; an Industry switch on each record. No one is marked Industry on the test site yet. Waiting on the owner and the SC to try it, and to mark the club's Industry members.
+- [ ] **Club meetings on My Card and the Zoom chat (D37):** on the test site since 2026-12-16. The owner opened Zoom with it on an Android phone, an Android tablet and a Windows laptop (2026-12-16); a neighbor may try it this weekend. The star's lowered chevron in short rows is on the test site too; the owner is still thinking about it.
 
 - [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built. Test accounts are tracked now: `manage.py test_accounts` lists what stays and what to check.
 - [ ] **Least-privilege database logins:** the app's login gets INSERT and SELECT only on the audit table; a separate login runs migrations (D21).
@@ -99,6 +100,9 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 - **Tablet tab bar cut-off.** Fixed on 2026-12-08 (`--app-h`); it was intermittent, so keep asking. If it comes back, log `innerHeight`, `visualViewport.height` and `100dvh` when it happens.
 
 ## Deferred on purpose
+
+- **A tester's ideas for the Communications app (2026-12-16):** upcoming US audio shows on the Events page, and a reading list of links to good articles, so visitors see a serious club. Both editor-curated, links only, and public. The weekly Zoom chat on the public site is already in the mock-up (`tools/mock_site.py`), without the link.
+- **Gear for sale and members' deal tips: not pursued (owner, 2026-12-16)** unless the SC decides they're essential. Both bring upkeep and liability for the club. The bylaws already put members' classified ads in the newsletter.
 
 - **Wider tablet layouts** (D20).
 - **The video walkthrough script.** The owner records a tour of both apps and drafts a script only when they ask, from fresh local screenshots, never real members' data.

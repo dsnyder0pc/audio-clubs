@@ -8,7 +8,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | --- | --- |
 | `STATUS.md` | Open work, open questions and the test site's current state. Read it first. |
 | `TODO.md` | Git-ignored, on the owner's computer only: their short daily checklist of what's waiting on them. Add to it when work starts waiting on the owner; delete what's done. |
-| `DESIGN.md` | Each decision (D1 to D36): status, who decided, why, where in the code |
+| `DESIGN.md` | Each decision (D1 to D37): status, who decided, why, where in the code |
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |

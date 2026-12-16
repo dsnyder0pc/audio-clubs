@@ -3,6 +3,7 @@
 Everything secret or site-specific comes from the environment. On the server
 that is /etc/azavclub/<site>.env, loaded by systemd; nothing secret is in git.
 """
+from django.core.exceptions import ImproperlyConfigured
 import os
 from pathlib import Path
 
@@ -145,6 +146,14 @@ MAIL_ONLY_TO = [a.strip().lower() for a in env("MAIL_ONLY_TO", "").split(",") if
 # One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
 # general meeting on Wednesday, January 27." Empty shows nothing. The Communications app will own this.
 NEXT_MEETING = env("NEXT_MEETING", "")
+# The club's weekly Zoom chat (DESIGN.md D37), until the Communications app owns it. ZOOM_CHAT is
+# when, as words for anyone, such as "Every Friday, 7:00 to 8:30 PM Arizona time". ZOOM_CHAT_URL is
+# the meeting link with its password: private, so it lives only in the server's settings, and the
+# app gives it only to welcomed members in good standing. Never put it in an email.
+ZOOM_CHAT = env("ZOOM_CHAT", "")
+ZOOM_CHAT_URL = env("ZOOM_CHAT_URL", "")
+if ZOOM_CHAT_URL and not ZOOM_CHAT_URL.startswith("https://"):
+    raise ImproperlyConfigured("ZOOM_CHAT_URL must start with https://")
 GMAIL_CLIENT_ID = env("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = env("GMAIL_CLIENT_SECRET", "")
 GMAIL_REFRESH_TOKEN = env("GMAIL_REFRESH_TOKEN", "")

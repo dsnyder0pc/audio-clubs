@@ -565,6 +565,26 @@ class SiteSettingsTests(Base):
             r = self.client.get("/api/me").json()
         self.assertEqual((r["next_meeting"], r["club_email"]), ("", ""))
 
+    @override_settings(ZOOM_CHAT="Every Friday, 7:00 to 8:30 PM Arizona time", ZOOM_CHAT_URL="https://zoom.example.com/j/1?pwd=x")
+    def test_the_zoom_link_goes_only_to_welcomed_members_in_good_standing(self):
+        """D37: someone admits people by sight, so no newcomer is left in the waiting room."""
+        link = lambda: self.client.get("/api/me").json()["zoom_chat_url"]
+        self.assertEqual(self.client.get("/api/me").json()["zoom_chat"], "Every Friday, 7:00 to 8:30 PM Arizona time")
+        self.assertEqual(link(), "")  # a visitor
+        self.sign_in_as(self.bob)
+        self.assertEqual(link(), "https://zoom.example.com/j/1?pwd=x")
+        tom = Person.objects.get(email="tom.reyes@example.com")  # paid, not welcomed yet
+        self.sign_in_as(tom)
+        self.assertEqual(link(), "")
+        self.sign_in_as(Person.objects.get(email="frank.delgado@example.com"))  # lapsed
+        self.assertEqual(link(), "")
+        from club import newsletter
+        from club.models import Newsletter
+        n = Newsletter(month=date(2027, 1, 1))
+        body = str(newsletter.letter(n, self.bob).__dict__)
+        self.assertIn("Every Friday", body)
+        self.assertNotIn("zoom.example.com", body)
+
 
 class EmailChangeTests(Base):
     """A new email address takes effect only after the member types the code sent to it
