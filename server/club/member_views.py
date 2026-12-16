@@ -214,7 +214,9 @@ def complete(checkout, method, order_id="", capture_id=""):
                 rules.apply_renewal(p, now)
             else:
                 p = Person.objects.create(name=d["name"], nickname=d["nickname"], email=d["email"], phone=d["phone"],
-                                          addresses=d["addresses"], interests=d["interests"], auto_renew=c.auto_renew)
+                                          addresses=d["addresses"], interests=d["interests"], auto_renew=c.auto_renew,
+                                          # No real money moves on the test site, so a join there is a test.
+                                          test_account=True if settings.POC else None)
                 rules.apply_join_payment(p, now)
         else:
             p = c.person

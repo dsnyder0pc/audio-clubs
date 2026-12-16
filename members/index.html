@@ -2236,6 +2236,24 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (profile.addresses[0]) profile.addresses[0].tag = primaryTag(profile.addresses[1] && profile.addresses[1].season);
     const el = $('#address-card');
     const parts = [`<div class="card-head"><h3>Addresses</h3></div><div class="stack">`];
+    // A household lives at its leader's addresses (DESIGN.md D25): a household member sees them
+    // with no way to change them, and the leader is told that a change reaches everyone.
+    const lead = ME && ME.household && ME.household.leader;
+    if (lead) {
+      parts.push(`<p class="muted">Your household shares ${esc(lead.first)}'s addresses. To change them, ask ${esc(lead.first)} to update their Profile.</p>`);
+      profile.addresses.forEach(a => parts.push(`
+          <div class="addr-card">
+            <span class="addr-tag"><svg aria-hidden="true"><use href="#${a.icon}"/></svg>${esc(a.tag)}</span>
+            <p class="addr-text">${addrText(a)}</p>
+          </div>`));
+      if (!profile.addresses.length) parts.push(`<p class="muted">${esc(lead.first)} hasn't added an address yet.</p>`);
+      parts.push('</div>');
+      el.innerHTML = parts.join('');
+      return;
+    }
+    if (ME && ME.household && ME.household.members && ME.household.members.length && profile.addresses.length) {
+      parts.push(`<p class="muted">Your household shares these addresses, so a change here changes theirs too.</p>`);
+    }
     profile.addresses.forEach((a, i) => {
       if (!editing.addr[i]) {
         parts.push(`

@@ -68,6 +68,11 @@ class Person(models.Model):
     # What the membership spreadsheet said at the last import (club/roster.py), so a later import
     # changes only what the sheet changed and never what the member has since changed in the app.
     sheet_row = models.JSONField(default=dict, blank=True)
+    # For a record made on the test site rather than loaded from the club's spreadsheet: True for a
+    # test account that stays behind at the move to production, False for a real person who moves
+    # (a household member a real member added), None for not sorted yet. Joining through the app on
+    # the test site marks True, since no real money moves there. See `manage.py test_accounts`.
+    test_account = models.BooleanField(null=True, blank=True, default=None)
     # The member's drawn portrait (DESIGN.md D27): a random name for its files under MEDIA_ROOT/portraits,
     # served only through the API to people who may see this person's name. Empty: no portrait.
     portrait = models.CharField(max_length=32, blank=True)
@@ -80,6 +85,24 @@ class Person(models.Model):
 
     def __str__(self):
         return self.name
+
+    # A household lives at its leader's addresses (owner, 2026-12-16, DESIGN.md D25): a household
+    # member's copy always matches the leader's, and a change to the leader's reaches them all.
+    HOME_FIELDS = ("addresses", "home_lat", "home_lon", "home_key", "home_manual")
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        touches_home = fields is None or bool(set(fields) & set(self.HOME_FIELDS))
+        if self.household_of_id and touches_home:
+            lead = Person.objects.filter(pk=self.household_of_id).values(*self.HOME_FIELDS).first()
+            if lead:
+                for f in self.HOME_FIELDS:
+                    setattr(self, f, lead[f])
+                if fields is not None:
+                    kwargs["update_fields"] = set(fields) | set(self.HOME_FIELDS)
+        super().save(*args, **kwargs)
+        if not self.household_of_id and touches_home:
+            Person.objects.filter(household_of_id=self.pk).update(**{f: getattr(self, f) for f in self.HOME_FIELDS})
 
     @property
     def first(self):

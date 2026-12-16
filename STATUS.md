@@ -40,13 +40,14 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 
 **To build or fix before launch:**
 
-- [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built.
+- [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built. Test accounts are tracked now: `manage.py test_accounts` lists what stays and what to check.
 - [ ] **Least-privilege database logins:** the app's login gets INSERT and SELECT only on the audit table; a separate login runs migrations (D21).
 - [ ] **Off-site copies of the nightly backups** (the club's Google Drive), and a restore test before the first real payment.
 - [ ] **Pin the Python packages** in a lock file, so production gets the tested versions.
 - [ ] **Keeping only what the law needs** (owner, 2026-12-15; the club is an Arizona nonprofit corporation, A.R.S. 10-11601): a nightly job erases a former member's contact details, addresses, map point, picture, interests and card-scan notes a year after their membership ends (or a year after they're taken off the roster, or at once on request), keeping the name, membership dates and payments; payments go after 7 years (IRS), access log entries and check-ins after 3 years, sign-in records after 90 days. Extends the duplicate-record erase (D26); needs a DESIGN.md entry. Details in `PRIVACY-DRAFT.md`, question 1.
 - [ ] **A plain privacy page** in the Members app. Drafted in `PRIVACY-DRAFT.md` (2026-12-15) for the owner and the SC to review; its open questions are at the end. Build the page once the text is agreed.
 - [ ] The SC record lists the renewal reminders sent (item 4 below). Useful, not blocking.
+- [ ] **Installing after opening an email link** (found 2026-12-16): a tester opened the Members app from a link in the Gmail app on an Android tablet and got no install offer. Chrome reports both apps installable, so the cause is Gmail's built-in browser view, which can't install and has no "Install app" in its menu, and most members will arrive this way. The Install card's directions ("Tap its menu (⋮ ...), then Install app") are wrong there. Fix: when the page was opened from inside an app (on Android, `document.referrer` starts with `android-app://`, such as Gmail's), the Install card says to tap ⋮ and choose Open in Chrome, then install. Sign-in carries over, since that view shares Chrome's cookies. Confirm on the tester's tablet. **iPhone and iPad are untested:** the owner has no Apple devices. Links in Gmail, Outlook and Apple Mail open in an in-app view there too, and installing needs Safari's Share button and "Add to Home Screen"; the referrer trick may not work, so the iPhone wording may have to cover both cases. Needs a tester with an iPhone or iPad.
 
 **The move (`ops/README.md`):**
 

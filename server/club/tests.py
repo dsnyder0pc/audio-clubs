@@ -3129,3 +3129,89 @@ class MemberPanelNoteTests(Base):
         self.sign_in_as(self.tom)
         self.assertEqual(self.note(self.linda, "x").status_code, 403, "a member not yet welcomed can't keep notes")
         self.assertFalse(Met.objects.filter(person=self.linda).exists())
+
+
+class TestAccountTests(Base):
+    """Records made on the test site are sorted, so test accounts don't move to production."""
+
+    def run_cmd(self, *args):
+        out = io.StringIO()
+        call_command("test_accounts", *args, stdout=out)
+        return out.getvalue()
+
+    def test_join_on_the_test_site_is_a_test_account(self):
+        cid = self.post("/api/join", {"addresses": HOME, "name": "Margaret Ellison", "email": "peggy@example.org"}).json()["checkout"]
+        self.post(f"/api/pay/pretend/{cid}")
+        self.assertIs(Person.objects.get(email="peggy@example.org").test_account, True)
+
+    @override_settings(POC=False)
+    def test_join_in_production_is_not_marked(self):
+        p = Person.objects.create(name="Real Joiner", email="real@example.org")
+        self.assertIsNone(p.test_account)
+
+    def test_lists_and_sorts(self):
+        self.bob.sheet_row = {"name": self.bob.name}
+        self.bob.save()
+        spouse = Person.objects.create(name="Spouse Hennessey", email="spouse@example.org", household_of=self.bob)
+        tester = Person.objects.create(name="Test Joiner", email="tj@example.org", test_account=True)
+        kid = Person.objects.create(name="Kid Joiner", email="kid@example.org", household_of=tester)
+        fake = Person.objects.create(name="Test Spouse", email="bob+spouse@example.org", household_of=self.bob)
+        # Sample addresses are all example.org, so let that domain pass here to see the default.
+        from unittest import mock
+        with mock.patch("club.management.commands.test_accounts.FAKE_DOMAINS", set()):
+            out = self.run_cmd()
+        to_check = out.split("Test accounts")[0]
+        real = out.split("Real people")[1]
+        self.assertIn("Spouse Hennessey", real, "a real member's household member counts as real")
+        self.assertIn("Test Spouse", to_check, "one that looks made up is flagged")
+        self.assertIn("Looks made up: a +tag address", to_check)
+        fake.delete()
+        out = self.run_cmd()
+        self.assertIn("Kid Joiner", out.split("Test accounts")[1].split("Real people")[0], "follows a test leader")
+        self.assertNotIn("@", out, "never prints email addresses")
+        self.assertIn("Spouse Hennessey: real.", self.run_cmd("--keep", "SPOUSE@example.org"))
+        self.assertIs(Person.objects.get(pk=spouse.pk).test_account, False)
+        self.assertIn("test 2, real 1,", self.run_cmd("--count"))  # the spouse, marked
+        with self.assertRaises(CommandError):
+            self.run_cmd("--test", self.bob.email)  # from the spreadsheet: always moves
+        with self.assertRaises(CommandError):
+            self.run_cmd("--test", "nobody@example.org")
+        self.run_cmd("--unsort", "kid@example.org")
+        self.assertIsNone(Person.objects.get(pk=kid.pk).test_account)
+
+
+class HouseholdAddressTests(Base):
+    """A household lives at its leader's addresses (D25, owner 2026-12-16)."""
+
+    def test_household_member_follows_leader(self):
+        self.bob.addresses = HOME
+        self.bob.home_lat, self.bob.home_lon = 33.6, -112.3
+        self.bob.save()
+        carol = Person.objects.create(name="Carol Hennessey", email="carol.h@example.com", household_of=self.bob)
+        self.assertEqual(carol.addresses, HOME)
+        self.assertEqual(carol.home_lat, 33.6)
+        # Her own edit doesn't take: the household shares the leader's addresses.
+        self.sign_in_as(carol)
+        other = [{**HOME[0], "line1": "1 Elsewhere Rd"}]
+        self.assertEqual(self.post("/api/profile", {"addresses": other, "phone": "602-555-0101"}).status_code, 200)
+        carol.refresh_from_db()
+        self.assertEqual(carol.addresses, HOME)
+        self.assertEqual(carol.phone, "602-555-0101", "the rest of her profile still saves")
+        # The leader's change reaches her, map point included.
+        self.sign_in_as(self.bob)
+        self.post("/api/profile", {"addresses": other})
+        self.bob.refresh_from_db()
+        self.bob.home_lat, self.bob.home_lon = 33.7, -112.1
+        self.bob.save(update_fields=["home_lat", "home_lon"])  # as a map lookup saves it
+        carol.refresh_from_db()
+        self.assertEqual(carol.addresses[0]["line1"], "1 Elsewhere Rd")
+        self.assertEqual((carol.home_lat, carol.home_lon), (33.7, -112.1))
+
+    def test_other_saves_leave_household_alone(self):
+        carol = Person.objects.create(name="Carol Hennessey", email="carol.h@example.com", household_of=self.bob)
+        carol.nickname = "Cee"
+        carol.save(update_fields=["nickname"])
+        self.bob.term_end = rules.today()
+        self.bob.save(update_fields=["term_end"])
+        carol.refresh_from_db()
+        self.assertEqual(carol.nickname, "Cee")
