@@ -1,17 +1,34 @@
 # D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided, and **implemented in the proof of concept** (Dec 2026, `server/club/auth_views.py` and the `#signin` screen of `members/index.html`). Codes are single use, expire with their link (30 minutes self-requested, 7 days officer-issued), allow 5 wrong tries, and are stored only as an HMAC. The sign-in screen mentions the spam folder. A code that arrived without asking (the welcome email, an officer's email) is typed in through **I already have a code**, which doesn't send a new code and so doesn't cancel the one in hand. One email's code and link are a single pass: using either uses both. Allowing up to three uses, for members signing in on a laptop, tablet and phone, was considered and turned down (dsnyder, 2026-12-08): people with several devices can ask for a new code on each, and a single use means a forwarded or screenshotted email can't be reused. Still to do before launch: sessions last 90 days (`SESSION_COOKIE_AGE`), not the one year decided below, and the emails don't yet carry the club's help phone number.
-- **Decision (dsnyder, 2026-12-05):** sign-in stays passwordless. Every sign-in email contains both:
-  1. a **6-digit code** that the member types into the app they're already using. This is the main path.
-  2. a **link** as a shortcut, tap-to-confirm as described in `CLAUDE.md` ("Sign-in design").
-- **Why the code is required, not optional (iOS):** a web app added to the iPhone Home Screen keeps its cookies and storage separate from Safari. Tapping a sign-in link in Mail opens **Safari**, so the member ends up signed in to Safari while the Home Screen app they actually use stays signed out. This confuses members and they give up. Typing a code into the Home Screen app avoids the problem completely.
-- **The code also fixes:**
-  - reading email on one device (a desktop, say) and signing in on another (a phone);
-  - email security scanners that open one-time links before the member does. The tap-to-confirm page covers this for links, and the code doesn't have the problem at all.
-- **Code rules (proposed, adjust when building):** single use; expires on the same schedule as the matching link (30 minutes self-requested, 7 days officer-issued, per `CLAUDE.md`); tied to the email address and sign-in request that issued it; a small number of wrong tries before it's invalidated; rate-limited along with the "email me a link" endpoint in Nginx.
-- **Related decisions (dsnyder, 2026-12-05):**
-  - **Long sessions:** stay signed in for one year on each device, renewed each time the member uses the app. Most members should rarely see the sign-in screen.
-  - **Fingerprint or face (passkeys) is offered after the first sign-in but never required for members.** On Android, passkeys sync through the member's Google account, and some members won't want that. Email codes must always work as a complete sign-in path. Officers sign in the same ways as members, with no special requirement; fingerprint or face is simply the most convenient for them (owner, 2026-12-15).
-  - **The sign-in screen tells members to check their spam folder.** Each sign-in email includes the club's help phone number.
-- **Success measure for testing (March to April 2027):** the testing group includes typical members, not only the builders. Track the share of people who sign in **without help**. If a noticeable share needs a phone call, revisit this design before cutover.
-- **Rejected alternative:** reusable passwords. Members who forget them reset through email anyway, so email remains the real key. Passwords would add reuse risk, hashed-password storage and lockout support calls, and no security gain.
+- **Status:** decided (dsnyder, 2026-12-05) and built. Two items are still open before launch (below).
+
+## What holds
+
+- **No passwords.** Every sign-in email carries a **6-digit code**, typed into the app the member is already using (the main way in), and a **link** as a shortcut, tap-to-confirm (CLAUDE.md, "Sign-in").
+- **Code rules:** single use, and one email's code and link are a single pass: using either uses both. A code expires with its link (30 minutes self-requested, 7 days when an officer sends it), allows 5 wrong tries, is tied to the address and request that issued it, and is stored only as an HMAC. Requests are rate-limited (D4).
+- **I already have a code:** a code that arrived without asking (the welcome email, an officer's email) is typed in there, which doesn't send a new code and so doesn't cancel the one in hand.
+- **The sign-in screen mentions the spam or junk folder.**
+- **Fingerprint or face** is offered after the first sign-in, only where the device has a reader or face unlock, and never required: email codes always work as a complete way in. Officers sign in the same ways as members; fingerprint or face is simply the most convenient (owner, 2026-12-15).
+- **Long sessions:** a member stays signed in on each device, renewed each time they use the app, so most rarely see the sign-in screen.
+
+## Why
+
+- **The code is required, not optional (iPhone):** a web app on the iPhone Home Screen keeps its storage separate from Safari. A link tapped in Mail opens Safari, so the member is signed in there while the Home Screen app stays signed out, and they give up. A typed code avoids it.
+- **The code also handles** reading email on one device and signing in on another, and email scanners that open links before the member does.
+- **Single use** (dsnyder, 2026-12-08): a forwarded or screenshotted email can't be reused. Members with several devices ask for a code on each.
+- **Fingerprint or face is optional:** on Android, passkeys sync through the member's Google account, and some members won't want that.
+
+## Not chosen
+
+- **Passwords:** members who forget them reset by email anyway, so email stays the real key. Passwords would add reuse risk, password storage and lockout calls, with no security gain.
+- **Codes usable three times** (for a laptop, tablet and phone): turned down for the reason above.
+
+## Open
+
+- **Session length:** decided as one year, built as 90 days (`SESSION_COOKIE_AGE`).
+- **The club's help phone number** in each sign-in email, not added yet.
+- **Testing measure (March to April 2027):** the testers include typical members, not only builders. Track the share who sign in without help; if a noticeable share needs a phone call, revisit this design before cutover.
+
+## Where it applies
+
+`server/club/auth_views.py`; the sign-in screen in `members/js/signin.js`; `SESSION_COOKIE_AGE` in `server/azav/settings.py`; `SignInTests`, `PasskeyListTests` and `WelcomeCodeTests` in `server/club/tests/test_signin.py`, and `AbuseLimitTests` in `test_security.py`.
