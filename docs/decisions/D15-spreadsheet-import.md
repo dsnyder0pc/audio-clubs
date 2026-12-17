@@ -1,22 +1,35 @@
 # D15. Loading the membership spreadsheet
 
-- **Status:** decided (dsnyder, 2026-12-09) and implemented; the first real load waits for production.
-- **Decision:** `manage.py import_roster SHEET` loads the club's membership workbook. It only shows what it would do until run with `--apply`, and it can be run again with each newer copy of the sheet:
-  - The roster is everyone on the year tabs from 2026 on. Earlier tabs give the first year someone appears ("member since") and, for anyone unpaid this year, the last year they paid.
-  - Dues for 2026 or earlier are calendar-year dues: the term ends December 31. Dues on a 2027 tab or later run twelve months from the day received (the transition clause in the SC proposal).
-  - **The first renewal of an imported calendar-year term starts the day the member pays**, early or in the grace period, and that day becomes their anniversary (`rules.calendar_term`). Renew and Profile say so. Every renewal after that keeps the date, as for anyone else.
-  - **Everyone on the sheet counts as already welcomed (owner, 2026-12-09):** the welcome call (A6) is only for people who join in the app. The import records each of them as approved, dated their first dues on the roster tabs or January 1 of their first year on any tab, whichever is earlier. Someone who joined in the app and is still waiting for their call is left waiting.
-  - "Perpetual" or "Lifetime" in the tab's SC column makes a lifetime member. The SC column never assigns roles: officers do that in the SC app (D7).
-  - People are matched by email, the "Update Email" column, or the name imported last time. Nobody is deleted, a term is only extended and lifetime is never removed.
-  - Name, email, phone and Arizona address follow the sheet until the member changes them in the app. `Person.sheet_row` keeps what the sheet said last time; a field that differs from it was changed in the app and is kept, and the report says so.
+- **Status:** decided (dsnyder, 2026-12-09) and built; real members are loaded on the test site, and the first production load waits for cutover.
+
+## What holds
+
+- **`manage.py import_roster SHEET`** loads the club's membership workbook. It only shows what it would do until run with `--apply`, and can be run again with each newer copy of the sheet.
+  - The roster is everyone on the year tabs from 2026 on. Earlier tabs give "member since" and, for anyone unpaid this year, the last year they paid.
+  - Dues on a 2026 or earlier tab are calendar-year dues, ending December 31. Dues on a 2027 tab or later run twelve months from the day received (the transition clause).
+  - **The first renewal of an imported calendar-year term starts the day the member pays**, early or in grace, and that day becomes their anniversary (`rules.calendar_term`). Renew and Profile say so (`membership.calendar`). Later renewals keep the date.
+  - **Everyone on the sheet counts as already welcomed** (owner, 2026-12-09): welcome calls are for people who join in the app. The import records each as welcomed, dated their first dues or January 1 of their first year, whichever is earlier. Someone who joined in the app and is still waiting stays waiting.
+  - "Perpetual" or "Lifetime" in a tab's SC column makes a Lifetime member. The SC column never assigns roles; officers do that in the SC app (D7).
+  - People are matched by email, the "Update Email" column, or the name imported last time. Nobody is deleted, a term is only extended, and Lifetime is never removed.
+  - Name, email, phone and Arizona address follow the sheet until the member changes them in the app: `Person.sheet_row` keeps what the sheet said last time, and a field that differs from it was changed in the app, so it's kept and reported.
   - One payment per person and tab (`Payment.source`, such as `sheet:2026`), corrected if the sheet changes. A payment with no date isn't recorded.
-  - Anything unclear goes in the report to check with the officers, not guessed: no email, no payment on any tab, no payment date, odd payment methods or amounts, and 2026 rows paid before the fourth quarter of 2025 (some match the 2025 tab exactly and may be carried over, unpaid).
-- **Why:** the SC proposal promises that current members are loaded for them, with no signup form, and that anniversaries come from the date each member paid. the club's membership sheet changes between now and launch, so loading it must be repeatable without undoing what members have since done in the app.
-- **Privacy (revised 2026-12-09):** real members are loaded into the test site early, under the same protections as the live app, so the SC finds problems before members are invited. The owner's reasoning: the data is no more at risk there than it will be in production, and testing with it now finds problems sooner. The SC proposal says so. The safeguards:
-  - The test site runs the same code: sign-in, who-sees-what rules and the audit log.
-  - Made-up test accounts are removed before loading, and roles go only to the people who will hold them in production.
+  - Anything unclear goes in the report for the officers, never guessed: no email, no payment on any tab, no payment date, odd methods or amounts, and 2026 rows paid before the fourth quarter of 2025 (some may be carried over from 2025, unpaid).
+- **Real members on the test site, under the live app's protections:**
+  - The same code: sign-in, who-sees-what rules and the audit log.
+  - Made-up accounts are removed before loading, and roles go only to the people who'll hold them in production.
   - `MAIL_ONLY_TO` lists the testers; mail to anyone else is held, never sent, and SC sign-in links to non-testers are refused (`mail.allowed`). `name+tag@` counts as `name@`, so testers can make extra accounts.
-  - `import_roster` refuses the test site unless `MAIL_ONLY_TO` is set and `--allow-test-site` is given. Spreadsheets are git-ignored, and each `--apply` adds a "roster-import" entry to the audit log.
-  - New features are still built and checked with made-up members on the developer's computer. QA on the test site reads counts and statuses, never members' details.
-- **Moving to production (owner, 2026-12-09):** names, contact details, interests and sharing choices from the test site are kept; everything about dues is not. Production gets each real member's name, nickname, email, phone, addresses, interests and sharing choices from the test site, then its terms and payments only from the club's latest membership spreadsheet. Check-ins, payments, renewals, roles and test accounts made during testing are left behind, so testers may try the door, cash and checks, and renewing freely. The owner picks interests by hand for a few members to make the demo realistic; before cutover they ask each of them, and clear any picks a member doesn't want carried over. The copy tool isn't built yet (`ops/README.md`, production step). **Which records are test accounts (owner, 2026-12-16):** a tester may join with any address, not only a `+tag` one, so each record made on the test site carries a mark (`Person.test_account`), listed and set with `manage.py test_accounts`. Spreadsheet members always move. Joining through the app on the test site marks a test automatically, since no real money moves there. A household member a spreadsheet member added counts as real unless it looks made up (a `+tag` address, a domain like example.com, a name like "Test"), which flags it for the owner to check. Anything else waits for the owner's `--test` or `--keep`, and the copy tool refuses while any record waits.
-- **Where it applies:** `server/club/roster.py`, `server/club/management/commands/import_roster.py`, `rules.calendar_term` and `renewal_term`, `membership.calendar` in `members/index.html`, `RosterImportTests`.
+  - `import_roster` refuses the test site unless `MAIL_ONLY_TO` is set and `--allow-test-site` is given. Spreadsheets are git-ignored, and each `--apply` adds a `roster-import` audit entry.
+  - New features are built and checked with made-up members on the developer's computer. QA on the test site reads counts and statuses, never members' details.
+- **Moving to production** (owner, 2026-12-09): production gets each real member's name, nickname, email, phone, addresses, interests and sharing choices from the test site, then terms and payments only from the latest spreadsheet. Check-ins, payments, renewals, roles and test accounts from testing are left behind, so testers can try the door, cash, checks and renewing freely. The owner picked interests by hand for a few members for the demo; before cutover they ask each one and clear any picks the member doesn't want. The copy tool isn't built yet (`ops/README.md`).
+- **Which records are test accounts** (owner, 2026-12-16): each record made on the test site carries a mark (`Person.test_account`), listed and set with `manage.py test_accounts`. Spreadsheet members always move. Joining through the app on the test site marks a test, since no real money moves there. A household member added by a spreadsheet member counts as real unless it looks made up (a `+tag` address, a domain like example.com, a name like "Test"), which flags it for the owner. Anything else waits for the owner's `--test` or `--keep`, and the copy tool refuses while any record waits.
+
+## Why
+
+- **Loaded, not signed up:** the SC proposal promises current members are loaded for them, with no signup form, and that anniversaries come from the date each paid.
+- **Repeatable:** the sheet keeps changing until launch, so loading it again must never undo what members have since done in the app.
+- **Real members on the test site early** (owner, revised 2026-12-09): the data is no more at risk there than in production, and testing with it finds problems sooner. The SC proposal says so.
+- **Testers may join with any address,** not only a `+tag` one, so a mark on each record is the only reliable way to tell test accounts apart.
+
+## Where it applies
+
+`server/club/roster.py`; `server/club/management/commands/import_roster.py` and `test_accounts.py`; `rules.calendar_term` and `renewal_term`; `mail.allowed`; `membership.calendar` in `members/js/status.js`; `RosterImportTests` in `server/club/tests/test_roster_import.py` and `TestAccountTests` in `test_membership.py`.

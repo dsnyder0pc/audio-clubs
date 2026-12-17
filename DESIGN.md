@@ -1,6 +1,6 @@
 # Design decisions
 
-One line or two per decision: what holds today. The full record of each one (why, who decided and when, the details, and where it lives in the code) is in its own file in `docs/decisions/`. Read that file before changing anything a decision covers, and update it, and this line, when the decision changes. A new decision gets the next number, a file and a line here. `CLAUDE.md` has the rules every change follows. Where a decision file places code "in `members/index.html`" or "`sc/index.html`", it's now in that app's folder (`app.css`, `js/`): search for the name.
+One line or two per decision: what holds today. The full record of each one (why, who decided and when, the details, and where it lives in the code) is in its own file in `docs/decisions/`. Read that file before changing anything a decision covers, and update it, and this line, when the decision changes. A new decision gets the next number, a file and a line here. Each file says what holds today, in sections: **What holds**, **Why** (the reasons that stop someone undoing it), then as needed **Not chosen**, **Open** or **Later**, and **Where it applies**. When a decision changes, rewrite it to the new state rather than adding a dated revision below; the old wording stays in git (`git log -p docs/decisions/D13-*.md`). D11, D13, D15, D16, D25 and D27 have been rewritten this way so far. `CLAUDE.md` has the rules every change follows. Where a decision file places code "in `members/index.html`" or "`sc/index.html`", it's now in that app's folder (`app.css`, `js/`): search for the name.
 
 | # | Decision | Today |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D12](docs/decisions/D12-address-typos.md) | Catch typos in home addresses | Partly built inside D13. No postal mail, so an address is for records and drive times. |
 | [D13](docs/decisions/D13-members-near-you.md) | Members near you: more at each step, never less | Built. Never a name joined to a city; drive times rounded up to 5 minutes; map points stay on the server. |
 | [D14](docs/decisions/D14-changes-take-effect.md) | Changes take effect when made | Built. No page Save button; confirm only risky changes, in the app's own panel. |
-| [D15](docs/decisions/D15-spreadsheet-import.md) | Loading the membership spreadsheet | Built (`import_roster`, dry run until `--apply`). First real load at production. |
+| [D15](docs/decisions/D15-spreadsheet-import.md) | Loading the membership spreadsheet | Built (`import_roster`, dry run until `--apply`). Real members are on the test site; production loads them at cutover. |
 | [D16](docs/decisions/D16-newsletter.md) | The monthly newsletter | Built. The editor uploads a PDF on the SC Newsletter tab; every paid member gets a link on the 14th. |
 | [D17](docs/decisions/D17-welcome-calls.md) | Welcome calls (A6) | Built; superseded in part by D19. Calls now unlock names; they no longer start the year. |
 | [D18](docs/decisions/D18-screens-lead-with-the-task.md) | Each screen leads with its person's task | Rule for every screen. No made-up people, counts or events. |
