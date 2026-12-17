@@ -2,7 +2,9 @@
 import json
 import re
 from datetime import timedelta
+from unittest import mock
 
+from django.contrib.sessions.models import Session
 from django.test import Client
 from django.utils import timezone
 
@@ -11,6 +13,20 @@ from club.tests.base import HOME, Base, last_mail
 
 
 class SignInTests(Base):
+    def test_staying_signed_in_counts_from_the_last_use(self):
+        """244 days without using the app sign a member out; every use starts the count again (D1)."""
+        start = timezone.now()
+        self.sign_in_as(self.bob)
+        key = self.client.cookies["azav_session"].value
+        expires = lambda: (Session.objects.get(session_key=key).expire_date - start).days
+        self.assertEqual(expires(), 244)
+        for day in (200, 400, 600):  # opening the app now and then, well past 244 days in all
+            with mock.patch("django.utils.timezone.now", return_value=start + timedelta(days=day)):
+                self.assertTrue(self.client.get("/api/me").json()["signed_in"], f"day {day}")
+            self.assertEqual(expires(), day + 244)
+        with mock.patch("django.utils.timezone.now", return_value=start + timedelta(days=600 + 245)):
+            self.assertFalse(self.client.get("/api/me").json()["signed_in"], "245 days away signs them out")
+
     def test_code_signs_in_once(self):
         r = self.post("/api/auth/email", {"email": " Robert.Hennessey@example.com "})
         self.assertEqual(r.status_code, 200)

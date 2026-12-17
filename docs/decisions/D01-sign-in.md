@@ -1,6 +1,6 @@
 # D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided (dsnyder, 2026-12-05) and built. One item is still open before launch (below).
+- **Status:** decided (dsnyder, 2026-12-05) and built.
 
 ## What holds
 
@@ -9,7 +9,7 @@
 - **I already have a code:** a code that arrived without asking (the welcome email, an officer's email) is typed in there, which doesn't send a new code and so doesn't cancel the one in hand.
 - **The sign-in screen mentions the spam or junk folder.**
 - **Fingerprint or face** is offered after the first sign-in, only where the device has a reader or face unlock, and never required: email codes always work as a complete way in. Officers sign in the same ways as members; fingerprint or face is simply the most convenient (owner, 2026-12-15).
-- **Long sessions:** a member stays signed in on each device, renewed each time they use the app, so most rarely see the sign-in screen.
+- **Long sessions** (owner, 2026-12-16): a member stays signed in on each device until 244 days (about 8 months) pass without using the app. Every use, even just opening it, starts the count again, so someone who uses the app now and then is never signed out, and a snowbird away all summer comes back still signed in.
 
 ## Why
 
@@ -26,9 +26,8 @@
 
 ## Open
 
-- **Session length:** decided as one year, built as 90 days (`SESSION_COOKIE_AGE`).
 - **Testing measure (March to April 2027):** the testers include typical members, not only builders. Track the share who sign in without help; if a noticeable share needs a phone call, revisit this design before cutover.
 
 ## Where it applies
 
-`server/club/auth_views.py`; the sign-in screen in `members/js/signin.js`; `SESSION_COOKIE_AGE` in `server/azav/settings.py`; `SignInTests`, `PasskeyListTests` and `WelcomeCodeTests` in `server/club/tests/test_signin.py`, and `AbuseLimitTests` in `test_security.py`.
+`server/club/auth_views.py`; the sign-in screen in `members/js/signin.js`; `SESSION_COOKIE_AGE` and `SESSION_SAVE_EVERY_REQUEST` in `server/azav/settings.py`; `SignInTests` (including `test_staying_signed_in_counts_from_the_last_use`), `PasskeyListTests` and `WelcomeCodeTests` in `server/club/tests/test_signin.py`, and `AbuseLimitTests` in `test_security.py`.

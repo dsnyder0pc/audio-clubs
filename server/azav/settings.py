@@ -71,7 +71,9 @@ LANGUAGE_CODE = "en-us"
 
 # Sessions: members stay signed in on their own phone for a long time.
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 90
+# A member stays signed in on a device until 244 days (about 8 months) pass without using the app; every use
+# starts the count again (SESSION_SAVE_EVERY_REQUEST), so a snowbird's summer away doesn't sign them out (D1).
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 244
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
