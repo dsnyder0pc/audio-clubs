@@ -14,6 +14,7 @@ cancelled, the PDFs themselves must be downloaded and rehosted.
 
 Edit the content here, not in the generated pages.
 """
+import hashlib
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -133,6 +134,8 @@ def page(path, title, body, description=""):
     doc_title = "Arizona Audio/Video Club" if path == "/" else f"{title}, Arizona Audio/Video Club"
     forward = FORWARD if path == "/" else ""
     THEME, DISPLAY = THEME_JS, DISPLAY_JS
+    # The logo's panel, stamped with its hash so browsers fetch a changed copy (as tools/stamp.py does for the apps).
+    SWITCH_V = hashlib.sha256((Path(__file__).resolve().parent.parent / "switch.js").read_bytes()).hexdigest()[:10]
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -191,7 +194,7 @@ def page(path, title, body, description=""):
     </div>
   </div>
 </footer>
-{DISPLAY}<script src="/switch.js?v=1" defer></script>
+{DISPLAY}<script src="/switch.js?v={SWITCH_V}" defer></script>
 </body>
 </html>
 """

@@ -1,6 +1,6 @@
 # Design decisions
 
-One line or two per decision: what holds today. The full record of each one (why, who decided and when, the details, and where it lives in the code) is in its own file in `docs/decisions/`. Read that file before changing anything a decision covers, and update it, and this line, when the decision changes. A new decision gets the next number, a file and a line here. `CLAUDE.md` has the rules every change follows.
+One line or two per decision: what holds today. The full record of each one (why, who decided and when, the details, and where it lives in the code) is in its own file in `docs/decisions/`. Read that file before changing anything a decision covers, and update it, and this line, when the decision changes. A new decision gets the next number, a file and a line here. `CLAUDE.md` has the rules every change follows. Where a decision file places code "in `members/index.html`" or "`sc/index.html`", it's now in that app's folder (`app.css`, `js/`): search for the name.
 
 | # | Decision | Today |
 | --- | --- | --- |

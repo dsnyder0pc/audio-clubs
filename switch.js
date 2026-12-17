@@ -4,8 +4,8 @@
    data-switch="site", "members" or "sc", for where it is. The Steering Committee choice shows
    only on a device where someone with an SC role has signed in (localStorage azav-sc, set by the
    apps); the SC app's own server still checks roles. Uses the page's own colour tokens.
-   Without this script the logo is a plain link to the website. Pages load it as switch.js?v=N:
-   raise N in all three (members/, sc/, tools/mock_site.py) when this file changes. */
+   Without this script the logo is a plain link to the website. Pages load it stamped with its
+   hash (tools/stamp.py for the apps, tools/mock_site.py for the website): run both after changing it. */
 (function () {
   var brand = document.querySelector('[data-switch]');
   if (!brand || typeof HTMLDialogElement !== 'function') return;
