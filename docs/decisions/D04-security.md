@@ -10,5 +10,5 @@
   - **Abuse limits:** Nginx rate limits on sign-in, payment and API calls, plus per-address, per-IP and site-wide daily caps on sign-in emails and wrong codes (`server/azav/settings.py`). The emailed link keeps working when codes pause, so a member is never locked out.
   - **Errors** never echo internal details to the browser; details go to the server log.
   - **The service** runs sandboxed under systemd (`ops/templates/app.service`) and can't write its own code.
-- **Where it applies:** any new endpoint must follow these rules and add a case to `HostileInputTests` in `server/club/tests.py` (odd bodies, odd field values, CSRF, role checks). Rerun a dependency check (`pip-audit -r server/requirements.txt`) before each deploy to production.
+- **Where it applies:** any new endpoint must follow these rules and add a case to `HostileInputTests` in `server/club/tests/test_security.py` (odd bodies, odd field values, CSRF, role checks). Rerun a dependency check (`pip-audit -r server/requirements.txt`) before each deploy to production.
 - **Still open before real member data:** the database login has full rights. In production it must get only INSERT and SELECT on the audit table (see `CLAUDE.md`, "Audit log").

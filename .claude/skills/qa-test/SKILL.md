@@ -132,7 +132,7 @@ For each bug: the steps to reproduce from a fresh seed, expected versus actual, 
 something you suspected turned out to be correct behavior, and why. That's often a UX
 finding instead.
 
-When fixing, first write a test in `server/club/tests.py` that fails for the reason
+When fixing, first write a test in the matching subject file in `server/club/tests/` (for example `test_door.py`; shared setup in `base.py`) that fails for the reason
 the bug happened, then fix it, then run the full suite:
 
 ```sh
