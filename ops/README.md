@@ -53,7 +53,7 @@ An interim droplet in the owner's account was considered and dropped: a rehearsa
 
 1. **The owner creates the club's DigitalOcean account** (see "The club's droplet" below). This gates everything else; aim for about Dec 20 so production is ready by Dec 31.
 2. **One droplet in the club's account holds two sites:**
-   - **staging**: the proof of concept moved from the blog server with its data (fictional members, testers, the PayPal sandbox, `POC=1`), on its new azavclub.com subdomain. This is where development and SC trials happen from now on.
+   - **staging**: the proof of concept moved from the blog server with its data (real members loaded from the spreadsheet, testers, the PayPal sandbox, `POC=1`), on its new azavclub.com subdomain. This is where development and SC trials happen from now on.
    - **prod**: built fresh and empty. Real members join and renew there. It never receives the proof of concept's data.
 3. **The blog server's copy** forwards to staging for two weeks, then is retired.
 4. **April 2027:** the apps move from the subdomain to azavclub.com itself (`DESIGN.md` D5). That is a Nginx and DNS change on the same droplet, not a server move.
