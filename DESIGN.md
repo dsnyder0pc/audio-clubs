@@ -42,3 +42,4 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D36](docs/decisions/D36-member-count-and-industry.md) | Member count, and Industry members | Built. The SC Membership tab opens with the total; Industry members have no vote. |
 | [D37](docs/decisions/D37-meetings-and-zoom.md) | Club meetings and the Zoom call | Built. On the Meetings tab; the link only for welcomed members in good standing. |
 | [D38](docs/decisions/D38-tabs-and-logo.md) | Tab names, one Welcome tab, the logo's panel | Built. Meetings, Membership, Welcome; the logo goes to the website or an app. |
+| [D39](docs/decisions/D39-editing-the-website.md) | Editing the website | Decided, not built. Our own screens at `/edit/` with Trix, not Wagtail; the Webmaster and a live music editor by role. |
