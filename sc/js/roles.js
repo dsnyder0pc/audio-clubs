@@ -69,11 +69,16 @@
     }
     $('#roles-card').hidden = !ME.can.roles;
     $('#audit-card').hidden = !ME.can.audit;
+    $('#takeout-members').hidden = !ME.can.takeout_members;
+    $('#takeout-site').hidden = !ME.can.takeout_site;
+    $('#takeout-card').hidden = !(ME.can.takeout_members || ME.can.takeout_site);
     loadRoles();
     const admin = ME.roles.includes('admin');
     $('#role-card').hidden = !admin;
     $('#poc-card').hidden = !(ME.poc && admin);
-    if (ME.real_members) $('#poc-text').textContent = "These are the club's real members. The test site emails only its testers, and nothing here carries over to the live app. These tools are for demos.";
+    if (ME.real_members) $('#poc-text').textContent = ME.mail_scope === 'members'
+      ? "These are the club's real members. The test site emails the members already here and household members you add, but the newsletter and renewal reminders go only to testers. Nothing here carries over to the live app. These tools are for demos."
+      : "These are the club's real members. The test site emails only its testers, and nothing here carries over to the live app. These tools are for demos.";
     $('#pretend-row').hidden = ME.paypal_configured !== 'sandbox';
     renderPretend();
     applyRoles();

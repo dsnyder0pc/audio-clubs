@@ -56,14 +56,21 @@ nav.wide { display: none; padding-bottom: 12px; border-bottom: 1px solid var(--l
 .head a { font-weight: 700; padding: 8px 0; }
 section > h2 { margin-bottom: 20px; }
 .event .when { font-size: 20px; }
-.event ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
-.event-img { display: block; width: 100%; height: auto; aspect-ratio: 559 / 420; object-fit: cover; border-radius: 14px; }
+.event ul, .event ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+/* An event's announcement, as its editor formatted it (DESIGN.md D39). */
+.event .body { display: grid; gap: 14px; }
+.event .body > * { margin: 0; }
+.event .body blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--text-2); }
+.event .body img { display: block; max-width: 100%; height: auto; border-radius: 10px; }
+.event-img { display: block; width: 100%; height: auto; border-radius: 14px; }
 .num { font-variant-numeric: tabular-nums; }
 /* Covers of newsletters and reviews. Two across on phones; each opens the PDF. */
 .covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
 @media (min-width: 640px) { .covers { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
 .cover { display: grid; gap: 6px; align-content: start; color: var(--text); text-decoration: none; }
 .cover img { width: 100%; height: auto; aspect-ratio: 480 / 621; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+/* An issue or review whose cover couldn't be made: a plain panel the same shape. */
+.cover.no-cover::before { content: ""; display: block; aspect-ratio: 480 / 621; border-radius: 10px; border: 1px solid var(--line); background: var(--walnut); }
 .cover .t { font-weight: 700; }
 .cover .s { color: var(--text-2); font-size: 16px; }
 .cover:hover .t, .cover:focus-visible .t { color: var(--accent); }

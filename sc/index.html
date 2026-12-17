@@ -242,7 +242,7 @@
           <h1 id="newsletter-title">Newsletter</h1>
           <p style="color:var(--text-2)" id="nl-intro">Upload each month's newsletter as a PDF. Every paid-up member gets an email with a link to it.</p>
         </div>
-        <div class="notice" id="nl-test-site" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>This is the test site. Only the testers get the email; every other member's copy is held and never sent.</span></div>
+        <div class="notice" id="nl-test-site" hidden><svg aria-hidden="true"><use href="#i-info"/></svg><span>This is the test site. Only the testers get the newsletter; every other member's copy is held and never sent.</span></div>
         <div class="stack-lg" id="nl-open"></div>
         <div class="card stack" id="nl-past-card" hidden>
           <h2 style="font-size:24px">Sent</h2>
@@ -285,6 +285,19 @@
         <div class="card stack" id="audit-card" hidden>
           <div class="section-title"><h3>Audit log</h3><p class="muted">Every look at member information, every change to a record and every role given or ended is recorded here. No one can change or remove an entry.</p></div>
           <button class="btn btn-secondary" type="button" data-audit><svg aria-hidden="true"><use href="#i-shield"/></svg>Open the audit log</button>
+        </div>
+
+        <!-- Take-out (DESIGN.md D40): the club can always take its records to another service. -->
+        <div class="card stack" id="takeout-card" hidden>
+          <div class="section-title"><h3>Take the club's records with you</h3><p class="muted">Everything the club keeps, in files any computer can open, in case the club ever moves to another service.</p></div>
+          <div class="stack" id="takeout-members" hidden style="gap:8px">
+            <a class="btn btn-secondary" href="/api/sc/takeout/members.xlsx" download style="text-decoration:none">Download the membership spreadsheet</a>
+            <p class="muted">An Excel file of members, payments, roles, check-ins and welcome calls. It holds members' addresses, email addresses and phone numbers, so keep it safe. Each download is noted in the audit log.</p>
+          </div>
+          <div class="stack" id="takeout-site" hidden style="gap:8px">
+            <a class="btn btn-secondary" href="/api/sc/takeout/website.zip" download style="text-decoration:none" data-takeout-site>Download the website</a>
+            <p class="muted">A ZIP file of every page, picture, review and newsletter on the club's website, ready for any web host, with the events written out for building a new site.</p>
+          </div>
         </div>
 
         <div class="card stack" id="role-card" hidden>
@@ -336,12 +349,6 @@
           </div>
         </div>
 
-        <!-- Last on the page, where the Members app's Profile has the way to this app (owner, 2026-12-13). -->
-        <!-- Testers only: the logo's panel (switch.js) replaces this card. Remove it before production (owner, 2026-12-16). -->
-        <div class="card stack">
-          <div class="section-title"><h3>Your own membership</h3><p class="muted">Your club card, renewal and profile are in the Members app.</p></div>
-          <a class="btn btn-secondary" href="/members/" style="text-decoration:none">Open the Members app</a>
-        </div>
 
       </div>
     </section>
@@ -553,9 +560,9 @@
 <script src="js/membership.js?v=925ba4d390"></script>
 <script src="js/welcome-calls.js?v=573b3c27fc"></script>
 <script src="js/payments.js?v=0b08f3858c"></script>
-<script src="js/settings.js?v=b4626748c3"></script>
+<script src="js/settings.js?v=e3d83c2057"></script>
 <script src="js/newsletter.js?v=ef5193f69a"></script>
-<script src="js/roles.js?v=78cbdfee0b"></script>
+<script src="js/roles.js?v=bd05e8ab17"></script>
 <script src="../common/boot.js?v=fbb8bf120d"></script>
 <script src="/switch.js?v=a4aa60333c" defer></script>
 </body>

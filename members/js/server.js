@@ -66,11 +66,6 @@
       : `Other members always see your name${p.portrait ? ' and portrait' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
     $('#profile-title').textContent = `Hello, ${p.first}`;
     CARD_CODE = p.card_url;
-    const sc = (p.roles || []).length > 0;
-    $('#sc-card').hidden = !sc;
-    // From inside the installed Members app, /sc/ opens in the app's own window, which can't install
-    // another app. Tell the SC app, so its Install card can say how to get to Chrome (owner, 2026-12-11).
-    $('#sc-open').href = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? '/sc/?from=members-app' : '/sc/';
     renderPills('profile'); renderPills('days', DAYS); renderPills('times', TIMES);
     dirty = false; $('#p-note-save').hidden = true;
     renderContact(); renderAddresses(); renderHousehold(); renderPicture(); countNote(); renderSharePreview(); renderStatus(); renderSecurity();

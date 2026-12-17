@@ -1,0 +1,11 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub public site build each morning, site "@SITE@"
+
+[Timer]
+# Just after midnight, so an event moves from upcoming to past the day after it. Writes only pages that change.
+OnCalendar=*-*-* 00:05:00 America/Phoenix
+Persistent=true
+
+[Install]
+WantedBy=timers.target

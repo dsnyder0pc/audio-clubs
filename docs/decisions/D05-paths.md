@@ -26,4 +26,4 @@
 
 ## Where it applies
 
-`members/manifest.webmanifest` and `sc/manifest.webmanifest` (scopes); `settings.MEMBERS_URL` and `MEMBERS_PATH`; the forwarding script in `tools/mock_site.py`; `deploy.sh`; `ops/templates/nginx-https.conf`; `MembersPathTests` in `server/club/tests/test_membership.py`.
+`members/manifest.webmanifest` and `sc/manifest.webmanifest` (scopes); `settings.MEMBERS_URL` and `MEMBERS_PATH`; the forwarding script in `server/club/website.py`; `deploy.sh`; `ops/templates/nginx-https.conf`; `MembersPathTests` in `server/club/tests/test_membership.py`.

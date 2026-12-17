@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Copy the static pages (the public-site mock-up at /, the Members app at /members/,
-# the SC app at /sc/) to a web server. The mock-up's pages come from tools/mock_site.py.
+# Copy the static pages (the Members app at /members/, the SC app at /sc/, and the public site's
+# site.css, switch.js and pictures) to a web server. The public site's pages themselves are built on
+# the server from the club's records (server/club/website.py, DESIGN.md D39): run server/deploy.sh
+# after this when site.css or switch.js change, so the pages link to the new copies.
 #
 #   DEPLOY_TARGET=myhost:/path/to/webroot ./deploy.sh          # copy
 #   DEPLOY_TARGET=myhost:/path/to/webroot ./deploy.sh --dry-run # show what would change
@@ -12,14 +14,14 @@ set -euo pipefail
 : "${DEPLOY_TARGET:?Set DEPLOY_TARGET=host:/path/to/webroot}"
 cd "$(dirname "$0")"
 
-pages=(index.html members/index.html sc/index.html members/app.css sc/app.css members/js/*.js sc/js/*.js common/*.js common/*.css privacy.html switch.js members/manifest.webmanifest sc/manifest.webmanifest
-       site.css calendar/index.html join/index.html upcoming-events/index.html past-events/index.html
-       2026-event-reviews/index.html 2026-newsletters/index.html steering-committee/index.html)
+pages=(members/index.html sc/index.html members/app.css sc/app.css members/js/*.js sc/js/*.js common/*.js common/*.css privacy.html switch.js members/manifest.webmanifest sc/manifest.webmanifest
+       site.css)
+# The server builds the public pages from this file, so the pictures it names are sent too.
+builder=server/club/website.py
 never=(assets/home-cinema-placeholder.webp)
 
 # Each app page links its own CSS and JS with a hash of the file (D30 needs the page to change).
 python3 tools/stamp.py --check || exit 1
-grep -q "switch.js?v=$(sha256sum switch.js | cut -c1-10)\"" index.html || { echo "Stale switch.js stamp on the public site. Run: python3 tools/mock_site.py" >&2; exit 1; }
 
 list=$(mktemp); trap 'rm -f "$list"' EXIT
 for p in "${pages[@]}"; do [[ -f $p ]] && echo "$p"; done >>"$list"
@@ -32,7 +34,7 @@ for page in members/index.html sc/index.html; do
     grep -qxF "$f" "$list" || { echo "$page loads $f, which deploy.sh doesn't send. Add it to pages." >&2; exit 1; }
   done
 done
-grep -ohE "assets/[^\"' )]+" "${pages[@]}" 2>/dev/null | sort -u >>"$list" || true
+grep -ohE "assets/[^\"' )]+" "${pages[@]}" "$builder" 2>/dev/null | sort -u >>"$list" || true
 
 for n in "${never[@]}"; do
   if grep -qxF "$n" "$list"; then

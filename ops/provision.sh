@@ -88,6 +88,8 @@ configs() {
   render reminders.timer /etc/systemd/system/azavclub-reminders-$SITE.timer 644 root:root >/dev/null
   render handoffs.service /etc/systemd/system/azavclub-handoffs-$SITE.service 644 root:root >/dev/null
   render handoffs.timer /etc/systemd/system/azavclub-handoffs-$SITE.timer 644 root:root >/dev/null
+  render site.service /etc/systemd/system/azavclub-site-$SITE.service 644 root:root >/dev/null
+  render site.timer /etc/systemd/system/azavclub-site-$SITE.timer 644 root:root >/dev/null
   ln -sfn "$site" /etc/nginx/sites-enabled/azavclub-$SITE
   install -m 755 "$HERE/backup.sh" /usr/local/sbin/azavclub-backup
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
@@ -96,6 +98,7 @@ configs() {
   systemctl enable --now -q azavclub-newsletter-$SITE.timer
   systemctl enable --now -q azavclub-reminders-$SITE.timer
   systemctl enable --now -q azavclub-handoffs-$SITE.timer
+  systemctl enable --now -q azavclub-site-$SITE.timer
   # Drive times: one routing engine per server, once the map has been copied in (DESIGN.md D13).
   local map=${MAP_DIR:-/srv/azavclub-map}
   local image=ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e  # as ops/build-map.sh
@@ -127,7 +130,8 @@ say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q nginx mariadb-server uwsgi uwsgi-plugin-python3 python3-venv python3-dev \
-  libmariadb-dev pkg-config build-essential certbot ufw unattended-upgrades rsync gnupg curl podman
+  libmariadb-dev pkg-config build-essential certbot ufw unattended-upgrades rsync gnupg curl podman \
+  poppler-utils
 
 say "Automatic security updates"
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
@@ -167,6 +171,10 @@ DB_USER=$DB
 DB_PASSWORD=$dbpass
 SITE_URL=https://$DOMAIN
 MEDIA_ROOT=$MEDIA
+# The public site (DESIGN.md D39): where deploy.sh puts site.css and switch.js. SITE_LIVE=1 only once
+# this site is azavclub.com itself (no test-site banner, and search engines may list it).
+WWW_ROOT=$WWW
+# SITE_LIVE=1
 RP_ID=$DOMAIN
 MAIL_BACKEND=outbox
 MAIL_FROM="AZAVClub <noreply@$DOMAIN>"
@@ -200,9 +208,11 @@ echo "Database $DB ready."
 say "Folders"
 install -d -m 755 -o root -g azavclub /srv/azavclub "$BASE" "$APP"
 install -d -m 755 -o "${DEPLOY_USER:-root}" -g "${DEPLOY_USER:-root}" "$WWW"
-# Nginx (www-data) passes through media/ and reads only the newsletter PDFs, by their group.
+# Nginx (www-data) passes through media/ and reads only what's public, by its group: the newsletter
+# PDFs, the public site's built pages (site/) and its uploaded files (files/, DESIGN.md D39), and the
+# website's take-out ZIP (takeout/, D40), which only the app can send someone to.
 install -d -m 751 -o azavclub -g azavclub "$MEDIA"
-install -d -m 2750 -o azavclub -g www-data "$MEDIA/newsletters"
+install -d -m 2750 -o azavclub -g www-data "$MEDIA/newsletters" "$MEDIA/site" "$MEDIA/files" "$MEDIA/takeout"
 install -d -m 755 /var/www/letsencrypt /var/lib/azavclub
 install -d -m 700 -o root -g root /var/backups/azavclub
 

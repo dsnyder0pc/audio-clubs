@@ -341,7 +341,8 @@ When the Communications app takes over azavclub.com from GoDaddy (roadmap in `CL
 
 - Today's newsletter and writeup PDFs are hosted on GoDaddy's file server (`img1.wsimg.com`) and die with the account. Download and rehost them all before cancelling.
 - Keep the current page paths (`/join`, `/calendar`, `/upcoming-events`, `/past-events`, `/steering-committee`, `/2026-newsletters`, `/2026-event-reviews` and so on) or 301 them, so search results and bookmarks keep working.
-- Remove the "This is a mock-up" banner from `tools/mock_site.py` when the site is served at azavclub.com, not before: it stays as long as the site lives on a test address (owner, 2026-12-15).
+- Set `SITE_LIVE=1` in the production settings file when the site is served at azavclub.com, not before, then restart and run `build_site`: it removes the test-copy banner and `noindex`, and stops Past events pointing to the old site. Both stay as long as the site lives on a test address (owner, 2026-12-15).
+- Load the old site's events, reviews and newsletters with `load_site_content` (`APPS.md`), from the owner's archive, so nothing links to GoDaddy's file server.
 - Pages still to decide: `/gallery`, `/music`, `/for-sale`, `/community-1`, `/archives-2020-2021`.
 - **Cancel the website plan, never the domain** (decided by the owner, 2026-12-15). azavclub.com stays registered at GoDaddy (paid through June 2028), with its DNS there too (`ns65`/`ns66.domaincontrol.com`). Letting either go takes down the site, the apps and every member's fingerprint or face sign-in (`RP_ID=azavclub.com`). So "shutting down GoDaddy" on the cutover day means cancelling the Websites + Marketing plan and any other paid add-ons, and keeping the GoDaddy account with only the domain in it.
   - At cutover, change the `@` and `www` A records at GoDaddy to the droplet's Reserved IP. Leave the `google-site-verification` TXT record alone.

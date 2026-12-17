@@ -88,6 +88,9 @@ CAN = {
     "audit": {"admin"} | OFFICERS,
     "edit": {"admin"} | OFFICERS,  # officers correct member records: details, status, roles  # officers review the audit log, role changes included
     "poc": {"admin"},
+    # Take-out (D40): the member spreadsheet for officers only; the website for them and the Webmaster.
+    "takeout_members": {"admin"} | OFFICERS,
+    "takeout_site": {"admin", "webmaster"} | OFFICERS,
     "newsletter": {"editor"},  # only the newsletter editor sees the Newsletter tab (owner, 2026-12-09)
 }
 

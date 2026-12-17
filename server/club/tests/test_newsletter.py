@@ -94,7 +94,7 @@ class NewsletterTests(Base):
                 mock.patch("club.rules.today", return_value=date(2027, 1, 14)):
             self.assertEqual(newsletter.tick(), [], "not before 9")
         real_send, calls = mail.send, []
-        def flaky(to, subj, body):  # Gmail stops answering part-way through
+        def flaky(to, subj, body, bulk=False):  # Gmail stops answering part-way through
             calls.append(to)
             if len(calls) == 3:
                 raise KeyboardInterrupt
@@ -199,7 +199,7 @@ class NewsletterTests(Base):
         n.send_at, n.sent_at = self.at(2027, 1, 14, 9), None
         n.save()
         real = mail.send
-        def bounce(to, subj, body):
+        def bounce(to, subj, body, bulk=False):
             if to == self.bob.email:
                 raise mail.MailError("refused")
             return real(to, subj, body)

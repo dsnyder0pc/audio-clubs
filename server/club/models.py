@@ -340,6 +340,7 @@ class Newsletter(models.Model):
     send_at = models.DateTimeField()
     sent_at = models.DateTimeField(null=True, blank=True)  # when the last email went out
     problem = models.CharField(max_length=200, blank=True)  # why a due send is waiting, such as the club's email being down
+    cover = models.CharField(max_length=80, blank=True)  # the public site's picture of page 1, under MEDIA_ROOT/files/covers/
 
 
 class NewsletterSend(models.Model):
@@ -396,3 +397,38 @@ class RenewalReminder(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["person", "term_end", "stage"], name="one_reminder_per_stage")]
+
+
+class SiteEvent(models.Model):
+    """An event on the public site (DESIGN.md D39). The fields are the editor's draft, saved as it's
+    typed; `live` is the copy on the website, set only by "Put it on the website" (None: not on it)."""
+    KINDS = [("event", "Club event"), ("music", "Live music")]
+    kind = models.CharField(max_length=10, choices=KINDS, default="event")
+    day = models.DateField()
+    time = models.CharField(max_length=40, blank=True)  # as words: "7 to 9 PM"
+    title = models.CharField(max_length=120)
+    place = models.CharField(max_length=200, blank=True)
+    summary = models.TextField(blank=True)  # plain text: the first paragraph, shown on the home page
+    body = models.TextField(blank=True)  # cleaned HTML (club/website.py, clean_html)
+    picture = models.CharField(max_length=80, blank=True)  # under MEDIA_ROOT/files/pictures/
+    picture_alt = models.CharField(max_length=300, blank=True)
+    picture_w = models.PositiveIntegerField(default=0)
+    picture_h = models.PositiveIntegerField(default=0)
+    live = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+    updated_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class SiteDocument(models.Model):
+    """A PDF on the public site: an event review, or a newsletter issue from before the app sent
+    them (issues the app sends are Newsletter rows). Public as soon as it's saved."""
+    KINDS = [("review", "Event review"), ("newsletter", "Newsletter")]
+    kind = models.CharField(max_length=12, choices=KINDS)
+    title = models.CharField(max_length=160)
+    day = models.DateField()  # a review's event date; an issue's month, as its first day
+    caption = models.CharField(max_length=120, blank=True)  # in place of the date, such as "A buying guide"
+    file = models.CharField(max_length=120)  # under MEDIA_ROOT/files/docs/
+    cover = models.CharField(max_length=80, blank=True)  # under MEDIA_ROOT/files/covers/
+    event = models.ForeignKey(SiteEvent, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviews")
+    added_at = models.DateTimeField(default=timezone.now)

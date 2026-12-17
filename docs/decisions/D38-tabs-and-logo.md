@@ -12,7 +12,7 @@
   - The apps set `azav-sc` in localStorage when a signed-in person has an SC role, and clear it otherwise. It only decides whether to show a link; the SC app's server checks roles as always.
   - From inside the installed Members app, the SC link carries `?from=members-app`.
 - **An installed app opened as a page doesn't ask to be installed:** each app notes on the device (`azav-installed-members`, `azav-installed-sc`) whenever it runs in its own window or is installed, and shows no install directions while the note is there. Chrome offering to install it again means it was uninstalled, so the offer clears the note.
-- **The cards to switch apps** at the bottom of Profile ("Your Steering Committee work") and SC Settings ("Your own membership") stay while testers get used to the logo. **Remove both before production** (owner, 2026-12-16).
+- **No cards to switch apps:** the cards at the bottom of Profile ("Your Steering Committee work") and SC Settings ("Your own membership") were removed on 2026-12-17, once the President took to the logo (owner). The logo's panel is the only way between them.
 
 ## Why
 
@@ -26,4 +26,4 @@
 
 ## Where it applies
 
-`switch.js` (shared; the apps load it stamped with its hash by `tools/stamp.py`, the website by `tools/mock_site.py`) and `data-switch` on each logo; `showTab` in `members/js/core.js` and `sc/js/core.js`; `TABS`, `seesCalls` and `#calls-section` in the SC app; `installedHere` in `common/app.js`; `newsletter.letter` and the newsletter warning in `server/club/newsletter.py`. Browser check: tabs for each role, `#card`, and the panel for a visitor, a member and an SC member, on an Android phone.
+`switch.js` (shared; the apps load it stamped with its hash by `tools/stamp.py`, the website by `server/club/website.py`) and `data-switch` on each logo; `showTab` in `members/js/core.js` and `sc/js/core.js`; `TABS`, `seesCalls` and `#calls-section` in the SC app; `installedHere` in `common/app.js`; `newsletter.letter` and the newsletter warning in `server/club/newsletter.py`. Browser check: tabs for each role, `#card`, and the panel for a visitor, a member and an SC member, on an Android phone.

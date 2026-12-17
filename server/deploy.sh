@@ -23,10 +23,12 @@ rm -rf "$stage"
 [[ -x $venv/bin/python ]] || sudo python3 -m venv "$venv"
 sudo "$venv/bin/pip" install -q --upgrade pip
 sudo "$venv/bin/pip" install -q -r "$app/server/requirements.txt"
-run() { sudo -u azavclub bash -c "set -a; . '$env_file'; set +a; cd '$app/server' && '$venv/bin/python' manage.py $*"; }
+run() { sudo -u azavclub bash -c "umask 027; set -a; . '$env_file'; set +a; cd '$app/server' && '$venv/bin/python' manage.py $*"; }
 run check --deploy --fail-level ERROR >/dev/null
 run migrate --noinput
 sudo systemctl restart "$service"
 sleep 2
 systemctl is-active "$service"
+# The public site's pages (DESIGN.md D39): rebuilt, so they follow new code and new site.css or switch.js.
+run build_site
 REMOTE

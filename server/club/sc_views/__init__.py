@@ -9,4 +9,5 @@ from .membership import PORTRAIT_ROLE_ONLY, REASONS, _addr_line, _household, _ma
 from .audit import AUDIT_CHECKINS, AUDIT_FILTERS, AUDIT_VIEWS, _audit_text, audit_log  # noqa: F401
 from .roles import ASSIGNABLE, SELF_CHANGE, _active_roles, role_end, role_grant, roles  # noqa: F401
 from .poc import _poc, outbox, set_pretend_pay  # noqa: F401
+from .takeout import takeout_members, takeout_website  # noqa: F401
 from .newsletter import _issue_json, _month_or_none, _open_month, _waiting, _when, newsletter_remove, newsletter_send_now, newsletter_state, newsletter_test, newsletter_upload  # noqa: F401

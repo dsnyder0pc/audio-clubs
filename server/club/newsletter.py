@@ -179,12 +179,12 @@ def send_issue(n):
     for p in recipients():
         if p.pk in done:
             continue
-        if not mail.allowed(p.email):
+        if not mail.allowed(p.email, bulk=True):
             result = "held"
-            mail.send(p.email, subject(n), letter(n, p))  # recorded as held, never sent
+            mail.send(p.email, subject(n), letter(n, p), bulk=True)  # recorded as held, never sent
         else:
             try:
-                mail.send(p.email, subject(n), letter(n, p))
+                mail.send(p.email, subject(n), letter(n, p), bulk=True)
                 result = "sent"
             except mail.MailError as e:
                 log.warning("newsletter to person %s failed: %s", p.pk, e)

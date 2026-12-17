@@ -68,6 +68,8 @@
     $('#audit-filter').hidden = !open;
     auditFilterLabel();
   });
+  // The website's ZIP takes a few seconds to put together before the download starts.
+  $('[data-takeout-site]').addEventListener('click', () => toast('Putting the website together. The download starts in a few seconds.'));
   $('[data-audit]').addEventListener('click', async () => {
     auditShow = 'changes';
     $('#audit-filter-btn').setAttribute('aria-expanded', 'false'); $('#audit-filter').hidden = true;

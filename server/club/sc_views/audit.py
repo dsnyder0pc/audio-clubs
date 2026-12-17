@@ -56,6 +56,8 @@ def _audit_text(e):
         "member-remove": f"{who} took {whom} off the roster",
         "member-restore": f"{who} put {whom} back on the roster",
         "door-checkin-removed": f"{who} looked for {whom} at the door, who is off the roster",
+        "takeout-members": f"{who} downloaded the membership spreadsheet",
+        "takeout-website": f"{who} downloaded the website",
     }.get(e.action)
     if said and (whom or "{whom}" not in said):
         detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": "", "door-checkin-undo": ""}.get(e.action, e.detail)
@@ -65,7 +67,7 @@ def _audit_text(e):
 
 # Looking at member information, as opposed to changing anything or sending anything.
 AUDIT_VIEWS = {"member-view", "members-list", "search", "welcome-list", "payments-list", "map-checks",
-               "audit-view", "finder", "door-scan-unknown", "met-scan", "met-list", "met-scan-unknown", "handoff-list"}
+               "audit-view", "finder", "door-scan-unknown", "takeout-members", "met-scan", "met-list", "met-scan-unknown", "handoff-list"}
 
 
 AUDIT_CHECKINS = {"door-checkin", "door-checkin-self", "door-checkin-undo"}

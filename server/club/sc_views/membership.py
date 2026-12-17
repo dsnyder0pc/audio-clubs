@@ -379,7 +379,8 @@ def send_link(request):
         return err(OFF_ROSTER, 409)
     purpose = "renew" if data.get("purpose") == "renew" else ""
     if not mail.allowed(p.inbox):
-        return err(f"Not sent. This test site emails only its testers, and {p.name} isn't one.", 409)
+        who = "its testers and the members who were here when it was set up" if mail.mail_scope() == "members" else "its testers"
+        return err(f"Not sent. This test site emails only {who}, and {p.name} isn't one.", 409)
     token, code = issue(p, p.inbox, "officer", purpose, issued_by=request.person)
     try:
         signin_email(p, token, code, "officer", request.person, purpose)

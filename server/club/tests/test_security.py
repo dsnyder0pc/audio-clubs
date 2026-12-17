@@ -58,6 +58,13 @@ class HostileInputTests(Base):
         self.assertEqual(self.client.get("/api/finder").status_code, 401)
         self.assertEqual(self.post("/api/finder", {}).status_code, 405)
 
+    def test_take_out_downloads_need_sign_in_and_are_read_only(self):
+        # D40; the full checks are in test_takeout.py.
+        for url in ["/api/sc/takeout/members.xlsx", "/api/sc/takeout/website.zip"]:
+            self.client.post("/api/auth/signout")
+            self.assertEqual(self.client.get(url + "?x=<script>").status_code, 401)
+            self.assertEqual(self.post(url, {"file": "../../etc/passwd"}).status_code, 405)
+
     def test_nearby_is_read_only_and_ignores_odd_queries(self):
         self.assertEqual(self.post("/api/nearby", {"city": "x"}).status_code, 405)
         self.client.post("/api/auth/signout")

@@ -121,9 +121,9 @@ def send_due(today=None, only=None):
         stage = due_stage(p, today)
         if stage is None:
             continue
-        result = "sent" if mail.allowed(p.email) else "held"
+        result = "sent" if mail.allowed(p.email, bulk=True) else "held"
         try:
-            mail.send(p.email, subject(p, today), letter(p, today))  # held on the test site, never sent
+            mail.send(p.email, subject(p, today), letter(p, today), bulk=True)  # held on the test site, never sent
         except mail.MailError as e:
             log.warning("renewal reminder to person %s failed: %s", p.pk, e)
             counts["failed"] += 1

@@ -75,6 +75,8 @@ urlpatterns = [
     path("sc/role/grant", s.role_grant),
     path("sc/role/end", s.role_end),
     path("sc/audit", s.audit_log),
+    path("sc/takeout/members.xlsx", s.takeout_members),
+    path("sc/takeout/website.zip", s.takeout_website),
     path("sc/poc/outbox", s.outbox),
     path("sc/poc/pretend-pay", s.set_pretend_pay),
 ]

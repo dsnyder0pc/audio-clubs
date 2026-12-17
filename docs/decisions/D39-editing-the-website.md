@@ -1,6 +1,6 @@
 # D39. Editing the website: our own screens, not a CMS
 
-- **Status:** decided (owner, 2026-12-17); not built. Needed for the Webmaster's February event, which goes on the site after the Jan 27 meeting.
+- **Status:** decided (owner, 2026-12-17). The site builder is built; the editing screens are not. Needed for the Webmaster's February event, which goes on the site after the Jan 27 meeting.
 
 ## What holds
 
@@ -12,7 +12,7 @@
 - **The editor is Trix** (Basecamp, MIT), kept in `vendor/` like jsQR, with no build step, and its toolbar restyled to large buttons with words.
 - **What's saved is cleaned on the server** with `nh3`, keeping only what the toolbar can make. Pictures are checked, re-encoded and resized as portraits are (D27).
 - **Reviews are uploads, not pages:** the Webmaster uploads the PDF and picks its event; the server makes the cover from page 1 (`pdftoppm`, with a size limit and a timeout), files it under its year, and Past events shows "Read the review" on that event, as the newsletter does (D16).
-- **The public pages stay static.** The builder in `tools/mock_site.py` moves into the server and reads from the database, and it runs whenever something is published, and each morning, so an event moves from upcoming to past the day after it. The morning run writes nothing unless a page would change.
+- **The public pages stay static.** The server builds them from the database (`server/club/website.py`, built 2026-12-17) whenever something is published, after a newsletter goes out, and just after midnight each day, so an event moves from upcoming to past the day after it. A build writes only pages that change.
 - **At `/edit/`** (owner, 2026-12-17): a fourth path beside `/members/` and `/sc/` (D5).
 - **Going public is a deliberate step** (owner, 2026-12-17): a draft saves as it's typed, so nothing is lost (D14), and only **Put it on the website** makes it public; after later changes, **Update the website**. A half-typed sentence never reaches the public site.
 - **Fallback:** until the screens are ready, the Webmaster sends a Word document and the owner and an agent post it by hand.
@@ -25,4 +25,4 @@
 
 ## Where it applies
 
-Not built yet. Will cover the Communications app's editing screens, the site builder, the Webmaster and live music editor roles, and their tests (including `HostileInputTests` cases for every new endpoint, D4).
+The builder: `server/club/website.py`; `SiteEvent` and `SiteDocument` in `server/club/models.py`; `build_site` and `load_site_content`; `ops/templates/site.service` and `site.timer`; the `/` and `/files/` locations in `ops/templates/nginx-https.conf`; `WebsiteTests` in `server/club/tests/test_website.py`. Still to build: the editing screens at `/edit/`, the live music editor role, and their tests (including `HostileInputTests` cases for every new endpoint, D4).

@@ -7,8 +7,8 @@ from datetime import timedelta
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from club import geo
-from club.models import CheckIn, Person, WelcomeCall
+from club import geo, website
+from club.models import CheckIn, Person, SiteEvent, WelcomeCall
 
 D = lambda n: timezone.localdate() + timedelta(days=n)
 SAMPLE = [
@@ -90,8 +90,27 @@ def email_for(name):
     return f"{words[0]}.{words[-1]}@example.com"
 
 
+# Fictional events for the public site, by days from today. Titles start "Sample" so they're never
+# mistaken for real ones, and seed_demo touches no other events.
+SAMPLE_EVENTS = [
+    (20, "7 to 9 PM", "Sample: turntable setup night",
+     "Bring a record you know well. We'll set up two turntables side by side and hear what alignment does.",
+     "<p>We'll cover:</p><ul><li>Tracking force and anti-skate</li><li>Azimuth, by ear and by test record</li></ul>"),
+    (48, "2 to 5 PM", "Sample: headphone afternoon",
+     "A relaxed afternoon of headphones and amplifiers from members' own collections.", ""),
+    (-25, "7 to 9 PM", "Sample: room treatment before and after",
+     "We measured a member's room, added panels, and measured again.", ""),
+    (-60, "7 PM", "Sample: streaming services compared",
+     "Three streaming services, the same tracks, and a show of hands.", ""),
+]
+
+
 class Command(BaseCommand):
-    help = "Add (or refresh) fictional sample members. Touches only @example.com records."
+    help = ("Add (or refresh) fictional sample members and public-site events, then build the site. "
+            "Touches only @example.com records and events marked as samples.")
+
+    def add_arguments(self, parser):
+        parser.add_argument("--no-site", dest="site", action="store_false", help="don't build the public site")
 
     def handle(self, *args, **opts):
         today = timezone.localdate()
@@ -125,4 +144,13 @@ class Command(BaseCommand):
         if not CheckIn.objects.filter(kind="guest", guest_name="Ken Albright").exists():
             CheckIn.objects.create(kind="guest", guest_name="Ken Albright", guest_email="ken.albright@example.com",
                                    day=today - timedelta(days=36), at=timezone.now() - timedelta(days=36))
+        for days, time, title, summary, body in SAMPLE_EVENTS:
+            e = SiteEvent.objects.filter(title=title).first() or SiteEvent(title=title)
+            e.day, e.time, e.place = today + timedelta(days=days), time, "Sample Community Hall, 100 Example St, Phoenix"
+            e.summary, e.body = summary, website.clean_html(body)
+            e.save()
+            e.live = website.live_copy(e)
+            e.save(update_fields=["live"])
+        if opts.get("site", True):
+            website.build()
         self.stdout.write(self.style.SUCCESS(f"Sample data ready: {Person.objects.filter(email__endswith='@example.com').count()} fictional people."))

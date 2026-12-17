@@ -26,7 +26,7 @@ def last_mail():
 @override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="pretend", POC=True, GEOCODER="off", OSRM_URL="http://127.0.0.1:9")
 class Base(TestCase):
     def setUp(self):
-        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        call_command("seed_demo", site=False, stdout=open("/dev/null", "w"))
         self.bob = Person.objects.get(email="robert.hennessey@example.com")
 
     def post(self, url, data=None, **kw):

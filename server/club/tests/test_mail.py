@@ -89,6 +89,30 @@ class TestSiteMailTests(Base):
         self.assertFalse(SignIn.objects.filter(person=gary, kind="officer").exists())
         self.assertEqual(self.post("/api/sc/send-link", {"person_id": self.bob.pk}).status_code, 200)
 
+    @override_settings(MAIL_ONLY_TO=["tester@example.org"], MAIL_ALSO_HOUSEHOLDS=True)
+    def test_testers_can_add_household_members_who_get_their_email(self):
+        from club import mail
+        Person.objects.create(name="Carol Hennessey", email="carol.h@example.com", household_of=self.bob)
+        self.assertTrue(mail.allowed("carol.h@example.com"))
+        self.assertTrue(mail.allowed("Carol.H@Example.com "))
+        self.assertFalse(mail.allowed("carol.h@example.com", bulk=True), "never the newsletter or reminders")
+        self.assertFalse(mail.allowed(self.bob.email), "a leader isn't let through by having a household")
+        self.assertEqual(mail.mail_scope(), "members")
+
+    def test_the_members_already_here_get_one_persons_mail_but_not_the_newsletter(self):
+        from club import mail
+        last = Person.objects.order_by("-pk").first().pk
+        with override_settings(MAIL_ONLY_TO=["tester@example.org"], MAIL_ALSO_RECORDS_UP_TO=last):
+            newcomer = Person.objects.create(name="New Joiner", email="new.joiner@example.net")
+            self.assertTrue(mail.allowed(self.bob.email))
+            self.assertFalse(mail.allowed(self.bob.email, bulk=True))
+            self.assertFalse(mail.allowed(newcomer.email), "a record made after the setting is held")
+            self.assertFalse(mail.allowed("stranger@example.net"))
+            mail.send(self.bob.email, "Hi", "body")
+            mail.send(self.bob.email, "Newsletter", "body", bulk=True)
+            self.assertEqual(list(OutboxEmail.objects.order_by("id").values_list("status", flat=True))[-2:], ["kept", "held"])
+        self.assertEqual(mail.mail_scope(), "everyone")
+
     def test_production_sends_to_anyone(self):
         from club import mail
         self.assertTrue(mail.allowed("anyone@example.net"))

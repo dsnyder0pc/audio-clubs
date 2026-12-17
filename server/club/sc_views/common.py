@@ -39,7 +39,7 @@ def sc_me(request):
                "can": {area: can(p, area) for area in CAN},
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
                "renew_window": settings.RENEW_WINDOW_DAYS,
-               "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
+               "real_members": settings.POC and bool(settings.MAIL_ONLY_TO), "mail_scope": mail.mail_scope(),
                "paypal": paypal.mode(), "paypal_configured": paypal.configured_mode(),
                "mail": mail.health() if can(p, "links") else None, "checked_in_at": _my_checkin(p)})
 

@@ -114,6 +114,13 @@ PORTRAIT_ROLE = env("PORTRAIT_ROLE", "secretary")
 # Uploaded files (newsletter PDFs). On a server: /srv/azavclub/SITE/media, which Nginx serves at
 # /newsletters/ (ops/templates/nginx-https.conf).
 MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
+# The public site (DESIGN.md D39): club/website.py builds its pages into MEDIA_ROOT/site/, which Nginx
+# serves at /, and its uploaded files (review PDFs, covers, pictures) live in MEDIA_ROOT/files/,
+# served at /files/. WWW_ROOT is where deploy.sh puts site.css and switch.js, so links to them carry
+# their hashes. SITE_LIVE=1 only where the site is azavclub.com itself: no test-site banner, and
+# search engines may list it.
+WWW_ROOT = Path(env("WWW_ROOT", str(BASE_DIR.parent)))
+SITE_LIVE = env("SITE_LIVE") == "1"
 # The newsletter (DESIGN.md D16): sent on this day of the month at this hour, Arizona time. The
 # editor is reminded on the REMIND days if nothing is uploaded yet; officers on the last of them.
 NEWSLETTER_DAY = int(env("NEWSLETTER_DAY", "14"))
@@ -145,6 +152,12 @@ CLUB_EMAIL = env("CLUB_EMAIL", "" if "noreply" in _from_addr or "no-reply" in _f
 # The test site emails only these people (comma-separated), so a real member loaded there never
 # gets a message from it. "name+anything@" matches "name@". Empty (production) sends to anyone.
 MAIL_ONLY_TO = [a.strip().lower() for a in env("MAIL_ONLY_TO", "").split(",") if a.strip()]
+# The test site may also email (owner, 2026-12-17, so testers can add their households): everyone whose
+# record existed when this was set (records numbered up to MAIL_ALSO_RECORDS_UP_TO), and any household
+# member a leader adds (MAIL_ALSO_HOUSEHOLDS=1). Never the newsletter or renewal reminders: those still
+# reach only MAIL_ONLY_TO. Both are ignored where MAIL_ONLY_TO is empty, since that site emails everyone.
+MAIL_ALSO_RECORDS_UP_TO = int(env("MAIL_ALSO_RECORDS_UP_TO", "0"))
+MAIL_ALSO_HOUSEHOLDS = env("MAIL_ALSO_HOUSEHOLDS") == "1"
 # One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
 # general meeting on Wednesday, January 27." Empty shows nothing. The Communications app will own this.
 NEXT_MEETING = env("NEXT_MEETING", "")

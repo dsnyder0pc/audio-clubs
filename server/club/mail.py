@@ -145,18 +145,39 @@ def _base(addr):
     return f"{user.split('+', 1)[0]}@{domain}"
 
 
-def allowed(to):
-    """Whether this site may email that address (MAIL_ONLY_TO, the test site's testers)."""
-    return not settings.MAIL_ONLY_TO or _base(to) in {_base(a) for a in settings.MAIL_ONLY_TO}
+def allowed(to, bulk=False):
+    """Whether this site may email that address: anyone where MAIL_ONLY_TO is empty; on the test site
+    its testers, and for one person's mail (not bulk: the newsletter, renewal reminders) also the
+    records that were there when MAIL_ALSO_RECORDS_UP_TO was set and household members leaders add."""
+    if not settings.MAIL_ONLY_TO or _base(to) in {_base(a) for a in settings.MAIL_ONLY_TO}:
+        return True
+    if bulk or not (settings.MAIL_ALSO_RECORDS_UP_TO or settings.MAIL_ALSO_HOUSEHOLDS):
+        return False
+    from django.db.models import Q
+    from .models import Person
+    addr = str(to).strip().lower()
+    q = Q()
+    if settings.MAIL_ALSO_RECORDS_UP_TO:
+        q |= Q(pk__lte=settings.MAIL_ALSO_RECORDS_UP_TO)
+    if settings.MAIL_ALSO_HOUSEHOLDS:
+        q |= Q(household_of__isnull=False)
+    return Person.objects.filter(q, email=addr).exists()
 
 
-def send(to, subject, body):
+def mail_scope():
+    """Who the test site emails, for its screens: everyone, testers only, or testers and members."""
+    if not settings.MAIL_ONLY_TO:
+        return "everyone"
+    return "members" if settings.MAIL_ALSO_RECORDS_UP_TO or settings.MAIL_ALSO_HOUSEHOLDS else "testers"
+
+
+def send(to, subject, body, bulk=False):
     """Send an email. body is a Letter (text and HTML) or plain text.
     Raises MailError if the provider refuses it. On the test site, mail to anyone but its
     testers is held: recorded as "held" and never sent (DESIGN.md D15)."""
     letter = body if isinstance(body, Letter) else None
     text = letter.text() if letter else body
-    if not allowed(to):
+    if not allowed(to, bulk):
         OutboxEmail.objects.create(to=to, subject=subject, backend=settings.MAIL_BACKEND, status="held")
         log.info("held mail to %s: not a tester on this site", to)
         return
