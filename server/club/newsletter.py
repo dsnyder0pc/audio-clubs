@@ -158,7 +158,7 @@ def letter(n, person):
     if settings.NEXT_MEETING:
         l.p(settings.NEXT_MEETING)
     if settings.ZOOM_CHAT:  # never the link: emails get forwarded (D37)
-        l.p(f"The club's Zoom chat: {settings.ZOOM_CHAT}. The link is on the My Card tab of the club app.")
+        l.p(f"The club's Zoom call: {settings.ZOOM_CHAT}. The link is on the Meetings tab of the club app.")
     return l.small("It opens as a PDF on your phone or computer.")
 
 
@@ -223,7 +223,7 @@ def _report_failures(n):
     _tell(_people_with(sorted(OFFICERS)), f"The {MONTHS[n.month.month - 1]} newsletter didn't reach {len(failed)} "
           f"{'member' if len(failed) == 1 else 'members'}",
           [f"The club's email didn't accept the {month_name(n.month)} newsletter for: {names}.",
-           "Check their email addresses on the Members tab of the Steering Committee app, and send them the "
+           "Check their email addresses on the Membership tab of the Steering Committee app, and send them the "
            "newsletter's link yourself:",
            url(n)],
           ("Open the Steering Committee app", sc_link("members")))

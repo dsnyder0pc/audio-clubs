@@ -13,8 +13,15 @@
   // works even when Chrome decides not to show its own pop-up (owner, 2026-12-11). Caught here,
   // in the head, because Chrome can say so before the page's main script runs.
   window.azavInstall = null;
+  // Chrome can't tell an ordinary page that its app is already installed, so remember it on this
+  // device whenever the app runs in its own window. An offer to install means it was uninstalled.
+  // (Owner, 2026-12-16: the logo's panel opened an installed app as a page, which asked to install it.)
+  window.azavInstalledKey = 'azav-installed-members';
+  try { if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) localStorage.setItem('azav-installed-members', '1'); } catch (e) {}
+  addEventListener('appinstalled', function () { try { localStorage.setItem('azav-installed-members', '1'); } catch (e) {} });
   addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
+    try { localStorage.removeItem('azav-installed-members'); } catch (err) {}
     window.azavInstall = e;
     document.dispatchEvent(new Event('azav-installable'));
   });
@@ -152,7 +159,8 @@ h1[tabindex="-1"]:focus { outline: none; }
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.brand:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
 .brand-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; display: block; }
 [data-room="light"] .brand-logo { box-shadow: 0 0 0 1px var(--line-strong); }
 .hero-logo { display: block; width: 112px; height: 112px; border-radius: 50%; margin: 0 0 4px; box-shadow: 0 0 0 1px var(--accent-line), 0 0 0 4px var(--surface), 0 0 0 5px var(--red-line), 0 10px 30px rgba(0,0,0,.35); }
@@ -289,7 +297,7 @@ button.face:focus-visible { outline: 3px solid var(--accent); outline-offset: 3p
   border-radius: 16px; display: block; background: #1a1816; }
 .face-me { width: 128px; height: 128px; }
 .picture-row { display: flex; gap: 18px; align-items: center; }
-/* My Card: the face sits beside the name, so the name and status stay in view on a phone
+/* Meetings tab: the face sits beside the name, so the name and status stay in view on a phone
    (ux-review 2026-12-15: stacked above, they slid under the tab bar). */
 .card-who { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .face-card { width: 80px; height: 80px; }
@@ -624,20 +632,6 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 .scanner .aim { position: absolute; inset: 15%; border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
 .met-msg { font-weight: 600; }
 .met-msg.bad { color: var(--danger); }
-.met-head { margin: 8px 0 0; font-size: 19px; }
-.met-list { list-style: none; margin: 0; padding: 0; }
-.met-list li + li { border-top: 1px solid var(--line); }
-.met-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 8px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.met-li { display: flex; align-items: center; gap: 14px; }
-/* The row's button takes the space left beside the face and no more, so a long line in it is cut
-   off with "..." instead of widening the page, which makes a phone zoom out (qa-test 2026-12-16). */
-.met-li > .met-row { flex: 1; min-width: 0; }
-.met-li > .face, .met-li > .avatar { width: 56px; height: 56px; }
-.met-li > .avatar { font-size: 22px; }
-.met-row b { display: block; font-size: 19px; }
-.met-row .sub { display: block; color: var(--text-2); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.met-row .met-text { min-width: 0; flex: 1; }
-.met-row .chev { flex: none; width: 22px; height: 22px; color: var(--text-2); }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
 /* A row on the Members tab (DESIGN.md D32): the face opens the picture, and a second button,
    the name and everything after it, opens the member's panel. */
@@ -802,10 +796,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
 <div class="app">
   <header class="topbar">
-    <div class="brand">
+    <!-- The logo and name open a panel to go to the website or another app (switch.js). -->
+    <a class="brand" href="/" data-switch="members" aria-label="AZAVClub, go to the website or another app">
       <img class="brand-logo" src="../assets/azav-logo-96.png" width="42" height="42" alt="">
-      <div class="brand-name">AZAVClub</div>
-    </div>
+      <span class="brand-name">AZAVClub</span>
+    </a>
   </header>
 
   <main id="main">
@@ -1043,7 +1038,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="card stack">
             <div class="section-title"><h2>Until then</h2></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
-            <div class="benefit" data-zoom-welcome hidden><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>The club's Zoom chat</b><p></p></div></div>
+            <div class="benefit" data-zoom-welcome hidden><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>The club's Zoom call</b><p></p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter comes to your email, starting with the next issue.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div><div><b>Names stay private for now</b><p>You'll see other members' names once we've welcomed you, by that call or at your first meeting. Every new member is welcomed the same way, and it protects you too.</p></div></div>
           </div>
@@ -1064,7 +1059,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <p data-install-manual hidden></p>
           </div>
           <div class="btn-row">
-            <button class="btn btn-secondary" type="button" data-goto="card">See my club card</button>
+            <button class="btn btn-secondary" type="button" data-goto="meetings">See my club card</button>
           </div>
         </div>
 
@@ -1219,7 +1214,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <div class="card stack" id="security-card"></div>
 
-        <!-- Same place as the SC app's Settings: above Display (owner, 2026-12-11). Also on My Card and after joining. -->
+        <!-- Same place as the SC app's Settings: above Display (owner, 2026-12-11). Also on Meetings and after joining. -->
         <div class="card stack" data-install-card hidden>
           <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
           <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
@@ -1237,6 +1232,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <!-- Last on the page, where the SC app's Settings has the way back here (owner, 2026-12-13).
              Only for someone with a Steering Committee role. -->
+        <!-- Testers only: the logo's panel (switch.js) replaces this card. Remove it before production (owner, 2026-12-16). -->
         <div class="card stack" id="sc-card" hidden>
           <div class="section-title"><h3>Your Steering Committee work</h3><p class="muted">The door, welcome calls and your other club jobs are in the Steering Committee app.</p></div>
           <a class="btn btn-secondary" href="/sc/" style="text-decoration:none" id="sc-open">Open the Steering Committee app</a>
@@ -1348,7 +1344,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
         <!-- The list comes first; the filters open on request (ux-review 2026-12-09). Members at any
              distance can be listed (the President, 2026-12-12); under 45 minutes is the starting filter. -->
-        <!-- Same label and place as the SC app's Members tab: a name searches everyone, whatever the
+        <!-- Same label and place as the SC app's Membership tab: a name searches everyone, whatever the
              filters say, nearest first (owner, 2026-12-13). -->
         <div class="field">
           <label for="mf-search">Find a member</label>
@@ -1381,13 +1377,13 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     </section>
 
     <!-- =========================================================
-         MY CLUB CARD (check-in at the door, and meeting members)
+         MEETINGS: my club card (check-in at the door), club meetings, the Zoom call, and meeting members
     ========================================================== -->
-    <section class="view" id="view-card" aria-labelledby="card-title" hidden>
+    <section class="view" id="view-meetings" aria-labelledby="meetings-title" hidden>
       <div class="stack-lg">
         <div class="stack">
-          <h1 id="card-title">My club card</h1>
-          <p style="color:var(--text-2)">Show this at the door when you arrive. The greeter scans it to check you in.</p>
+          <h1 id="meetings-title">Meetings</h1>
+          <p style="color:var(--text-2)">Show your club card at the door when you arrive. The greeter scans it to check you in.</p>
         </div>
 
         <div class="card walnut stack club-card center">
@@ -1407,9 +1403,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
           <div class="section-title"><h3>Club meetings</h3></div>
           <div class="stack" id="meet-next" hidden><b>Next meeting</b><p data-next-meeting></p></div>
           <div class="stack" id="meet-zoom" hidden>
-            <b>The club's Zoom chat</b>
+            <b>The club's Zoom call</b>
             <p id="meet-zoom-when"></p>
-            <a class="btn btn-secondary" id="meet-zoom-btn" target="_blank" rel="noopener" hidden><svg aria-hidden="true"><use href="#i-people"/></svg>Join the Zoom chat</a>
+            <a class="btn btn-secondary" id="meet-zoom-btn" target="_blank" rel="noopener" hidden><svg aria-hidden="true"><use href="#i-people"/></svg>Join the Zoom call</a>
             <p class="muted" id="meet-zoom-note" hidden></p>
           </div>
         </div>
@@ -1433,10 +1429,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         <div class="card stack" id="met-card" hidden>
           <div class="section-title"><h3>Met someone?</h3><p class="muted" id="met-intro"></p></div>
           <button class="btn btn-secondary" type="button" id="met-scan-btn"><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan a member's card</button>
-          <div class="stack" id="met-wrap" hidden>
-            <h4 class="met-head">Your people</h4>
-            <ul class="met-list" id="met-list"></ul>
-          </div>
         </div>
       </div>
     </section>
@@ -1448,7 +1440,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     <button class="tab" type="button" data-tab="join" aria-current="page"><svg aria-hidden="true"><use href="#i-join"/></svg>Join</button>
     <button class="tab" type="button" data-tab="renew"><svg aria-hidden="true"><use href="#i-renew"/></svg>Renew</button>
     <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
-    <button class="tab" type="button" data-tab="card"><svg aria-hidden="true"><use href="#i-card"/></svg>My Card</button>
+    <button class="tab" type="button" data-tab="meetings"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Meetings</button>
     <button class="tab" type="button" data-tab="profile"><svg aria-hidden="true"><use href="#i-profile"/></svg>Profile</button>
   </nav>
 </div>
@@ -1500,7 +1492,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
       <h2 id="met-title">Scan a member's card</h2>
       <div class="stack" id="met-camera">
         <div class="scanner"><video id="met-video" playsinline muted autoplay></video><div class="aim" aria-hidden="true"></div></div>
-        <p class="muted" id="met-hint">Ask them to open My Card in their club app. Hold their code inside the frame.</p>
+        <p class="muted" id="met-hint">Ask them to open Meetings in their club app. Hold their code inside the frame.</p>
       </div>
       <p class="met-msg" id="met-msg" role="alert" hidden></p>
       <div class="stack" id="met-result" hidden>
@@ -1635,11 +1627,12 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   applyRoom();
   /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const installedHere = () => { try { return localStorage.getItem(window.azavInstalledKey) === '1'; } catch (e) { return false; } };
   const showInstall = () => {
     const can = !!window.azavInstall && !standalone();
     // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
     // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
-    const manual = !can && installWaited && !installAsked && !standalone() && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    const manual = !can && installWaited && !installAsked && !standalone() && !installedHere() && !/iPhone|iPad|iPod/.test(navigator.userAgent);
     document.querySelectorAll('[data-install-card]').forEach(c => {
       c.hidden = !can && !manual;
       c.querySelector('[data-install]').hidden = !can;
@@ -1688,16 +1681,18 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   let toastAt = 0;
 
   /* ---------- Tabs ---------- */
-  const views = ['join', 'renew', 'members', 'card', 'profile', 'link', 'passkey', 'signin'];
-  const needsSignIn = ['renew', 'members', 'card', 'profile'];
+  const views = ['join', 'renew', 'members', 'meetings', 'profile', 'link', 'passkey', 'signin'];
+  const needsSignIn = ['renew', 'members', 'meetings', 'profile'];
   const tabOf = { link: null, passkey: null };
   const auth = { signedIn: true, hasPasskey: false, after: 'renew' };
   // afterJoin: the Join tab's own "Welcome aboard" and "on its way" screens, shown just after paying.
   const showTab = (name, focus, afterJoin) => {
+    // My Card became Meetings (owner, 2026-12-16). Old links and scanned card codes (/c/TOKEN) still say #card.
+    if (name === 'card') name = 'meetings';
     if (!views.includes(name)) name = 'join';
     if (name === 'join' && auth.signedIn && !afterJoin) {
       // Signed in already (an old link, a bookmark): show their card, not a form to join again.
-      name = 'card';
+      name = 'meetings';
       toast(`You're signed in as ${ME.first}, so you're already in. Here's your club card.`);
     }
     if (needsSignIn.includes(name) && !auth.signedIn) { auth.after = name; name = 'signin'; }
@@ -1705,7 +1700,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     if (name === 'signin') {
       // Say what signing in is for, so each tab doesn't look like the same screen (owner, 2026-12-11).
       const why = { renew: 'Sign in to renew your membership.', members: 'Sign in to see members near you.',
-                    card: 'Sign in to show your club card.', profile: 'Sign in to see and change your profile.' }[auth.after];
+                    meetings: 'Sign in to show your club card and see club meetings.', profile: 'Sign in to see and change your profile.' }[auth.after];
       $('#signin-sub').textContent = (why || 'Welcome back.') + " There's no password to remember.";
       $('#signin-join').hidden = !why;
       orderSignIn();
@@ -2554,9 +2549,9 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
 
   /* ---------- Scanning another member's card (DESIGN.md D28) ----------
-     The camera reads the code on their My Card, and the server shows what the Members tab would
+     The camera reads the code on their club card (the Meetings tab), and the server shows what the Members tab would
      show this member, never more. Notes are this member's own and save as they type (D14). */
-  const MET = { list: [], open: null, stream: null, raf: 0, busy: false, last: 0, detector: null, canvas: null, saveTimer: 0, saving: null };
+  const MET = { open: null, stream: null, raf: 0, busy: false, last: 0, detector: null, canvas: null, saveTimer: 0, saving: null };
   let jsqrLoading = null;
   const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
     const el = document.createElement('script');
@@ -2565,33 +2560,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     document.head.appendChild(el);
   }));
   const metMsg = (text, bad) => { const m = $('#met-msg'); m.textContent = text || ''; m.hidden = !text; m.classList.toggle('bad', !!bad); };
-  const metRowHTML = m => {
-    const initials = m.name.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
-    // A small face always opens the big picture; the rest of the row opens the panel (owner, 2026-12-16).
-    const face = m.portrait
-      ? `<button type="button" class="face" data-face="${esc(m.portrait)}" data-face-name="${esc(m.name)}" aria-label="Show ${esc(m.first)}'s portrait larger">${faceImg(m.portrait)}</button>`
-      : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
-    const gives = [m.give_email && 'email address', m.give_phone && 'phone number'].filter(Boolean);
-    const sub = m.note ? m.note.split('\n')[0] : m.scanned !== false ? `Met ${fmtLong(isoDate(m.first_met))}`
-      : gives.length ? `Sharing your ${listJoin(gives)}` : '';
-    return `<li class="met-li">${face}<button type="button" class="met-row" data-met="${m.id}"><span class="met-text"><b>${esc(m.name)}</b><span class="sub">${esc(sub)}</span></span><svg class="chev" aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`;
-  };
-  const renderMetList = () => {
-    $('#met-wrap').hidden = !MET.list.length;
-    $('#met-list').innerHTML = MET.list.map(metRowHTML).join('');
-  };
-  const loadMet = async () => {
-    try { MET.list = (await api('met')).met; } catch (e) { MET.list = []; }
-    renderMetList();
-  };
-  // A phone or tablet can scan; a computer only keeps the list and the notes.
+  // A phone or tablet can scan; a computer can't (D28).
   const metCanScan = () => matchMedia('(pointer: coarse)').matches;
   const paintMetIntro = () => {
     const scan = metCanScan();
     $('#met-scan-btn').hidden = !scan;
     $('#met-intro').textContent = scan
-      ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan, keep a note on or share your email address or phone number with joins your people below."
-      : "At a gathering, open My Card on your phone or tablet and scan another member's card. Everyone you scan, keep a note on or share your email address or phone number with joins your people below.";
+      ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan gets a star on the Members tab."
+      : "At a gathering, open Meetings on your phone or tablet and scan another member's card. Everyone you scan gets a star on the Members tab.";
   };
 
   const metDecode = async video => {
@@ -2679,16 +2655,11 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     $('#met-forget').textContent = `Take ${m.first} off your list`;
     $('#met-forget-box').hidden = !m.id;
   };
-  // Keep the Members tab and Your people in step after a note is saved or taken off.
+  // Keep the Members tab in step after a scan, a note or a share, or taking someone off.
   const metSync = (pid, met) => {
-    const i = MET.list.findIndex(x => x.pid === pid);
-    if (met && i >= 0) Object.assign(MET.list[i], met);
-    else if (met) MET.list.unshift({ ...met });
-    else if (i >= 0) MET.list.splice(i, 1);
     const f = NEARBY_MEMBERS.find(x => x.pid === pid);
     if (f && met) Object.assign(f, met);
     else if (f) metUnlist(f);
-    renderMetList();
     // The row's star and "Your note" line change too, so redraw the list whatever the filters
     // (owner, 2026-12-16: a star appeared only after leaving the tab and coming back).
     if (f) renderFinder();
@@ -2736,10 +2707,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     try {
       const r = await api('met/scan', { code });
       if (r.met) {
-        const i = MET.list.findIndex(x => x.id === r.met.id);
-        if (i >= 0) MET.list.splice(i, 1);
-        MET.list.unshift(r.met);
-        renderMetList();
+        metSync(r.met.pid, r.met);  // their star on the Members tab, at once
         return metShow(r.met, r.again);
       }
       $('#met-camera').hidden = true;
@@ -2784,11 +2752,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   $('#met-scrim').addEventListener('click', e => { if (e.target.id === 'met-scrim') metClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#met-scrim').hidden && $('#face-scrim').hidden) metClose(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !$('#met-scrim').hidden) { metSave(); metStop(); } });
-  $('#met-list').addEventListener('click', e => {
-    const b = e.target.closest('[data-met]');
-    const m = b && MET.list.find(x => String(x.id) === b.dataset.met);
-    if (m) metOpen(m);
-  });
   $('#met-forget').addEventListener('click', () => {
     const m = MET.open, sh = (ME && ME.sharing) || {};
     // Only what they see because of this row: what's shared with everyone stays shared (D33).
@@ -3010,7 +2973,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     card.hidden = !c;
     if (!c) return;
     card.innerHTML = `<div class="section-title"><h3>Would you like a drawn portrait?</h3><p class="muted">A portrait beside your name helps members put a face to it. Portraits are appreciated, but entirely optional. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
-      <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. Hold your phone at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
+      <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. ${deviceKind() === 'computer' ? "A computer's camera is too low and too wide for this, so use a phone or tablet. Hold it" : `Hold your ${deviceKind()}`} at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
       <a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${esc(c.first)}</a>
       <p>Or write to ${esc(c.first)} at <span class="num">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
   };
@@ -3140,7 +3103,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 
 
   document.addEventListener('view', e => {
-    onCard = e.detail === 'card';
+    onCard = e.detail === 'meetings';
     if (onCard) { renderQR(); lockScreen(); } else unlockScreen();
     if (e.detail === 'members') renderMembersTab();
     if (e.detail === 'profile') renderSharePreview();
@@ -3167,14 +3130,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   };
   const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   let ME = null, SITE = {};
-  /* Club meetings on My Card, and the Zoom chat (DESIGN.md D37). The server sends the Zoom link only
+  /* Club meetings on the Meetings tab, and the Zoom call (DESIGN.md D37). The server sends the Zoom link only
      to welcomed members in good standing: someone lets people in by sight, so a newcomer the club
      hasn't met yet would be left in the waiting room. */
   const paintMeetings = () => {
     const when = SITE.zoom_chat || '', url = SITE.zoom_chat_url || '';
     $$('[data-zoom-chat]').forEach(el => { el.textContent = when ? `Members also meet on Zoom. ${when}.` : ''; el.hidden = !when; });
     const w = $('[data-zoom-welcome]');
-    if (w) { w.hidden = !when; w.querySelector('p').textContent = `${when}. Once the club has welcomed you, you'll find the link on the My Card tab.`; }
+    if (w) { w.hidden = !when; w.querySelector('p').textContent = `${when}. Once the club has welcomed you, you'll find the link on the Meetings tab.`; }
     $('#meet-next').hidden = !SITE.next_meeting;
     $('#meet-zoom').hidden = !when;
     $('#meet-zoom-when').textContent = when ? when + '.' : '';
@@ -3184,7 +3147,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     const st = ME && ME.membership ? ME.membership.status : '';
     note.hidden = !!url || !when;
     note.innerHTML = !ME ? 'Members find the link here once they sign in.'
-      : !['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? '<a href="#renew">Renew your membership</a> to join the Zoom chat.'
+      : !['current', 'soon', 'grace', 'lifetime', 'industry'].includes(st) ? '<a href="#renew">Renew your membership</a> to join the Zoom call.'
       : 'Once the club has welcomed you, the link appears here. A club member lets people in, and by then they will know you.';
     $('#meet-card').hidden = !SITE.next_meeting && !when;
   };
@@ -3193,6 +3156,8 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   const applyMe = () => {
     const p = ME;
     auth.signedIn = !!p;
+    // The logo's panel (switch.js) offers the Steering Committee app only to someone with a role.
+    try { p && (p.roles || []).length ? localStorage.setItem('azav-sc', '1') : localStorage.removeItem('azav-sc'); } catch (e) {}
     $('.tab[data-tab="join"]').hidden = !!p;  // a signed-in member has nothing to join
     // The next meeting is a server setting (NEXT_MEETING), never made up in the page.
     $$('[data-next-meeting]').forEach(el => { el.textContent = SITE.next_meeting || (el.tagName === 'P' ? '' : 'Every monthly gathering is open to you.'); if (el.tagName === 'P') el.hidden = !SITE.next_meeting; });
@@ -3223,7 +3188,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     // Names, and the card scanner that shows them, are for welcomed members only (CLAUDE.md privacy rules, D19).
     const approved = ['current', 'soon', 'grace', 'lifetime', 'industry'].includes(m.status) && m.welcomed !== false;
     $('#met-card').hidden = !approved;
-    if (approved) { paintMetIntro(); loadMet(); } else { MET.list = []; renderMetList(); }
+    if (approved) paintMetIntro();
     $('[data-share-who]').textContent = m.status === 'lapsed'
       ? `While your membership has lapsed, other members don't see you. Once you renew, they see your name${p.portrait ? ' and portrait' : ''}, the interests you picked above, and a rounded drive time such as \"under 25 minutes.\" Your address is never shown to anyone outside the Steering Committee.`
       : `Other members always see your name${p.portrait ? ' and portrait' : ''}, the interests you picked above, and a rounded drive time such as "under 25 minutes." Your address is never shown to anyone outside the Steering Committee.`;
@@ -3823,7 +3788,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
         : 'Thank you, your renewal went through. Sign in to see your new renewal date.';
       $('#si-paid').hidden = false;
       history.replaceState(null, '', '#signin');
-      auth.after = h === 'join-done' ? 'card' : 'renew';
+      auth.after = h === 'join-done' ? 'meetings' : 'renew';
       return showTab('signin', true);
     }
     if (h === 'join-done') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join', false, true); return showJoinDone(); }
@@ -3840,7 +3805,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
     }
     if (h === 'join-pending') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join', false, true); return goStep(5); }
     if (h === 'renew-pending') { history.replaceState(null, '', '#renew'); return showTab(auth.signedIn ? 'renew' : 'signin'); }
-    showTab(h || (auth.signedIn ? 'card' : 'join'));
+    showTab(h || (auth.signedIn ? 'meetings' : 'join'));
   };
   const boot = async () => {
     try { await refreshMe(); }
@@ -3867,7 +3832,7 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   // Members app: never on the way in (joining, signing in), mid-payment or with an editor open.
   const APP_BUSY = () => {
     const v = ($$('.view').find(el => !el.hidden) || {}).id || '';
-    if (!['view-members', 'view-card', 'view-renew', 'view-profile'].includes(v)) return true;
+    if (!['view-members', 'view-meetings', 'view-renew', 'view-profile'].includes(v)) return true;
     if ($$('.pp-panel').some(el => !el.hidden)) return true;
     return editing.contact || editing.addr.some(Boolean);
   };
@@ -3921,5 +3886,6 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
   boot();
 })();
 </script>
+<script src="/switch.js?v=1" defer></script>
 </body>
 </html>

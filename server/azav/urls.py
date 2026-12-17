@@ -13,5 +13,6 @@ if settings.DEBUG:
     urlpatterns += [
         re_path(r"^(?P<path>((sc|members)/)?)$", lambda r, path: serve(r, path + "index.html", document_root=ROOT)),
         re_path(r"^(?P<path>(assets|vendor)/.+)$", serve, {"document_root": ROOT}),
+        re_path(r"^(?P<path>switch\.js|site\.css)$", serve, {"document_root": ROOT}),  # the logo's panel
         re_path(r"^newsletters/(?P<path>[\w-]+\.pdf)$", serve, {"document_root": settings.MEDIA_ROOT / "newsletters"}),
     ]

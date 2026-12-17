@@ -151,7 +151,7 @@ def me(request):
         # The test site holds real members and emails only its testers (DESIGN.md D15).
         "real_members": settings.POC and bool(settings.MAIL_ONLY_TO),
         "club_email": settings.CLUB_EMAIL, "next_meeting": settings.NEXT_MEETING,
-        # The weekly Zoom chat (D37). Its link only for welcomed members in good standing: someone
+        # The weekly Zoom call (D37). Its link only for welcomed members in good standing: someone
         # admits people by sight, so a newcomer the club hasn't met would wait in the waiting room.
         "zoom_chat": settings.ZOOM_CHAT,
         "zoom_chat_url": settings.ZOOM_CHAT_URL if settings.ZOOM_CHAT and p and rules.named(p) else "",

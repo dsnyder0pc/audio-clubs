@@ -24,7 +24,7 @@
   (function () {
     function forward() {
       var h = location.hash;
-      if (/^#(link:|passkey|signin|join|renew|members|card|profile|pay-)/.test(h) || /[?&]next=/.test(location.search)) {
+      if (/^#(link:|passkey|signin|join|renew|members|meetings|card|profile|pay-)/.test(h) || /[?&]next=/.test(location.search)) {
         location.replace('/members/' + location.search + h);
       }
     }
@@ -44,7 +44,7 @@
 
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
+    <a class="brand" href="/" data-switch="site" aria-label="AZAVClub, go to the website or an app"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
     <a class="btn btn-primary members" href="/members/">Members app</a>
   </div>
   <details class="menu">
@@ -163,5 +163,6 @@
     apply();
   })();
 </script>
+<script src="/switch.js?v=1" defer></script>
 </body>
 </html>

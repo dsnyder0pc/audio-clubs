@@ -51,11 +51,11 @@ with sync_playwright() as p:
     check("lands on the welcome screen", pg.is_visible("[data-join-first]"), h)
     check("Join tab hidden once a member", pg.is_hidden(".tab[data-tab='join']"))
     pg.goto(f"{BASE}/members/#card"); pg.reload(); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(400)
-    card = pg.inner_text("#view-card")
+    card = pg.inner_text("#view-meetings")
     check("card shows the name intact", "Zoë D'Angelo" in card)
     print("   card status line:", [l for l in card.splitlines() if "Dues" in l or "member" in l.lower()][:3])
     pg.goto(f"{BASE}/members/#join"); pg.wait_for_timeout(600)
-    check("a signed-in visit to #join shows the card", pg.evaluate("location.hash") == "#card", pg.evaluate("location.hash"))
+    check("a signed-in visit to #join shows the card", pg.evaluate("location.hash") == "#meetings", pg.evaluate("location.hash"))
     check("no script errors", not errs, str(errs[:2]))
 
     # 3. Known gap, not checked as a failure: a plain reload mid-form loses what was typed.

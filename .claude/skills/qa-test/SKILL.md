@@ -11,7 +11,7 @@ everywhere it should appear. Pair with `ux-review`: a correct result that the me
 see or understand is a UX finding; a wrong result is yours.
 
 Read `CLAUDE.md` (membership rules, sign-in, payments, privacy, security) and the
-`DESIGN.md` section for the feature under test.
+decision file (`DESIGN.md` lists them; each is in `docs/decisions/`) for the feature under test.
 
 ## Setup
 
@@ -122,7 +122,7 @@ page.evaluate("""(() => { const e = new Event('beforeinstallprompt', {cancelable
 cdp.send("Page.getInstallabilityErrors"); cdp.send("Page.getAppManifest")
 ```
 
-A hash change (`#profile` to `#card`) doesn't reload the page, so timers and state carry
+A hash change (`#profile` to `#meetings`) doesn't reload the page, so timers and state carry
 over. Call `page.reload()` when a test needs a fresh page.
 
 ## Report and fix

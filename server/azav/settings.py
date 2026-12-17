@@ -146,7 +146,7 @@ MAIL_ONLY_TO = [a.strip().lower() for a in env("MAIL_ONLY_TO", "").split(",") if
 # One plain sentence about the next meeting for the Join page, such as "Our next meeting is the
 # general meeting on Wednesday, January 27." Empty shows nothing. The Communications app will own this.
 NEXT_MEETING = env("NEXT_MEETING", "")
-# The club's weekly Zoom chat (DESIGN.md D37), until the Communications app owns it. ZOOM_CHAT is
+# The club's weekly Zoom call (DESIGN.md D37), until the Communications app owns it. ZOOM_CHAT is
 # when, as words for anyone, such as "Every Friday, 7:00 to 8:30 PM Arizona time". ZOOM_CHAT_URL is
 # the meeting link with its password: private, so it lives only in the server's settings, and the
 # app gives it only to welcomed members in good standing. Never put it in an email.

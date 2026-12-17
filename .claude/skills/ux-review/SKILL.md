@@ -167,4 +167,4 @@ each finding give:
 Then ask the owner which to fix, unless they already asked you to fix what you find.
 When you fix something, re-shoot the same persona and state to show it's fixed, and
 look again: fixes often leave a new empty card or a stray style. If a finding reverses an
-earlier design decision, record the change and its reason in `DESIGN.md` and `CLAUDE.md`.
+earlier design decision, record the change and its reason in the decision's file in `docs/decisions/`, its line in `DESIGN.md`, and `CLAUDE.md` if a rule changed.

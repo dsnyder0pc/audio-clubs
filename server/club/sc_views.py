@@ -117,7 +117,7 @@ def checkin(request):
 @signed_in
 def checkin_me(request):
     """Any SC member can check themselves in, whatever their role: the greeter
-    is busy checking in everyone else, and welcome callers have no Door tab."""
+    is busy checking in everyone else."""
     p = request.person
     if not set(p.roles_now()) & SC_ROLES:
         return err("Your role doesn't include this.", 403)

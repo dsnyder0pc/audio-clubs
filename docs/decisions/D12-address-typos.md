@@ -1,0 +1,6 @@
+# D12. Catch typos in home addresses (partly superseded by D13)
+
+- **Status:** idea (dsnyder, 2026-12-08). Revised 2026-12-09: the club sends nothing by postal mail, so an address is for the club's records and drive times only. The lookup half of this is built as part of D13 (Nominatim, with unit numbers stripped and a second, free-form try; an address the map can't place is kept and flagged for an officer). The Census geocoder refused requests from the test server. Offering a corrected spelling is not built.
+- **Idea:** when a member types a home address on Join or My Profile, check it and offer a correction ("Did you mean 8742 W Calle Lejos, Peoria AZ 85383?"), never silently change it. The member's own text wins if they say so.
+- **Free options to check:** the USPS's address API (free with a USPS developer account; check its limits and terms) and the US Census Bureau's geocoder (free, no account; matches an address to a known street and returns coordinates). The Census one could also give the coordinates the nearby-member finder needs for drive times (A7), so one lookup would serve both.
+- **Rules:** an address goes only to that service, over HTTPS, and nothing is kept there. Note it on the privacy page. A lookup that fails or is slow never blocks joining.

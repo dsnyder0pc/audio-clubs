@@ -154,7 +154,7 @@ def page(path, title, body, description=""):
 
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
+    <a class="brand" href="/" data-switch="site" aria-label="AZAVClub, go to the website or an app"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
     <a class="btn btn-primary members" href="/members/">Members app</a>
   </div>
   <details class="menu">
@@ -191,7 +191,8 @@ def page(path, title, body, description=""):
     </div>
   </div>
 </footer>
-{DISPLAY}</body>
+{DISPLAY}<script src="/switch.js?v=1" defer></script>
+</body>
 </html>
 """
 
@@ -242,7 +243,7 @@ FORWARD = """<script>
   (function () {
     function forward() {
       var h = location.hash;
-      if (/^#(link:|passkey|signin|join|renew|members|card|profile|pay-)/.test(h) || /[?&]next=/.test(location.search)) {
+      if (/^#(link:|passkey|signin|join|renew|members|meetings|card|profile|pay-)/.test(h) || /[?&]next=/.test(location.search)) {
         location.replace('/members/' + location.search + h);
       }
     }
@@ -277,9 +278,9 @@ def event_card(e, with_review=True):
 
 ZOOM = """<article class="card event meeting">
       <p class="when">Every Friday, 7 PM Arizona time</p>
-      <h3>Friday night audiophile chat on Zoom</h3>
+      <h3>Friday night Zoom call</h3>
       <p>Open to everyone. Non-members are welcome too.</p>
-      <p class="muted">Members, the Zoom link is in your calendar invitation.</p>
+      <p class="muted">Members find the Zoom link on the Meetings tab of the Members app.</p>
     </article>"""
 
 
@@ -352,7 +353,7 @@ def build():
   <section><h2>Every week</h2><div class="grid">{ZOOM}</div></section>
   <section><h2>Coming up</h2><div class="grid">{"".join(event_card(e) for e in upcoming)}</div></section>
   <section><div class="head"><h2>Earlier this year</h2><a href="/past-events">All past events</a></div><div class="grid two">{"".join(event_card(e) for e in past[:4])}</div></section>""",
-        "Club meetings, demos and the weekly Friday Zoom chat.")
+        "Club meetings, demos and the weekly Friday Zoom call.")
 
     pages["/join"] = ("Join", """  <h1 class="title">Join the club</h1>
   <p class="lede">Anyone who loves music and good sound is welcome, whatever system you have, or don't have yet.</p>

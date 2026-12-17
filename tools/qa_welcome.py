@@ -89,10 +89,10 @@ with sync_playwright() as p:
     check("Members tab: counts, not names, before the welcome", pg.is_visible("#mf-candidate") and pg.is_hidden("#mf-finder"))
     check("Members tab: says how the welcome comes", "first meeting" in pg.inner_text("#mf-candidate"), pg.inner_text("#mf-candidate")[:160])
     go(pg, "members", "card")
-    card = pg.inner_text("#view-card")
-    check("My Card: a current member", "Current" in card or "Member through" in card, card[:200])
-    check("My Card: no scanner before the welcome", pg.is_hidden("#met-card"))
-    check("My Card: 'A member since', not 'Joined'", "A member since" in card)
+    card = pg.inner_text("#view-meetings")
+    check("Meetings: a current member", "Current" in card or "Member through" in card, card[:200])
+    check("Meetings: no scanner before the welcome", pg.is_hidden("#met-card"))
+    check("Meetings: 'A member since', not 'Joined'", "A member since" in card)
     go(pg, "members", "renew")
     renew = pg.inner_text("#view-renew")
     check("Renew: an ordinary renewal date, no 'set at your welcome call'", re.search(r"\w+ \d+, 20\d\d", renew) and not OLD.search(renew), renew[:200])
@@ -106,7 +106,7 @@ with sync_playwright() as p:
     q = sc.inner_text("#queue")
     check("Welcome tab: the new member is waiting", "Nora O'Brien" in q)
     check("Welcome tab: no A6 notice", sc.locator("#a6-on, #a6-off").count() == 0)
-    intro = sc.inner_text("#view-welcome")
+    intro = sc.inner_text("#calls-section")
     check("Welcome tab: no old A6 words", not OLD.search(intro), OLD.search(intro) and OLD.search(intro).group(0))
     card_btn = sc.locator("#queue article", has_text="Nora O'Brien").locator("[data-q='call']")
     card_btn.click(); sc.wait_for_timeout(300)
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     # Nora's sample address has no map point (GEOCODER=off), so the list waits on her address.
     check("Members tab after the welcome: the finder, not counts", pg.is_hidden("#mf-candidate") and (pg.is_visible("#mf-finder") or pg.is_visible("#mf-missing")))
     go(pg, "members", "card")
-    check("My Card after the welcome: the scanner appears", pg.is_visible("#met-card"))
+    check("Meetings after the welcome: the scanner appears", pg.is_visible("#met-card"))
 
     # 3. The door: a greeter's check-in welcomes Tom; Undo takes it back.
     tom = "tom.reyes@example.com"

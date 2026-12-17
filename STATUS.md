@@ -1,8 +1,8 @@
 # Status: open work, open questions and the test site's state
 
-This file is the project's working memory, for any person or AI agent picking up the work. `CLAUDE.md` gives the rules and the layout, and `DESIGN.md` records each decision. This file holds what's in progress, what's waiting on someone, and how the test site is set right now. Keep it current with every change that opens or closes an item, and delete finished items: git keeps the history.
+This file is the project's working memory, for any person or AI agent picking up the work. `CLAUDE.md` gives the rules and the layout, and `DESIGN.md` lists each decision (full text in `docs/decisions/`). This file holds what's in progress, what's waiting on someone, and how the test site is set right now. Keep it current with every change that opens or closes an item, and delete finished items: git keeps the history.
 
-Last updated: 2026-12-16: the feature hold.
+Last updated: 2026-12-16: the docs restructure (decisions in `docs/decisions/`).
 
 ## Feature hold until the Steering Committee weighs in (owner, 2026-12-16)
 
@@ -23,7 +23,6 @@ The proof of concept runs on the owner's personal server, with real members load
 - **Only testers get email.** `MAIL_ONLY_TO` in the server's settings file lists nineteen testers. Add one by name with `ops/testers.sh "First Last"`, or someone with no club record yet with `ops/testers.sh --email ADDRESS` (it backs up the file and restarts the service); `ops/testers.sh --list` shows who they are. Everyone else's mail stays in the outbox.
 - **The hand-off reminder timer (D29) is installed** (2026-12-15, by hand from `ops/templates/handoffs.*`), each morning at 7:00 Arizona time. It emails only SC members, and on the test site only testers.
 - **The renewal reminder timer is not installed** (`ops/templates/reminders.*`; the test server wasn't built with `provision.sh`, so it's installed by hand). Nothing goes out automatically. Three testers got their 30-day reminder by hand on 2026-12-11. Their 7-day reminders come due on 2026-12-24, but only if the timer is installed or someone runs the command. Ask the owner before installing it or running `renewal_reminders` without `--only`, because it emails real members.
-- **D19 is live** (2026-12-15, `436408a`): new members are members from payment, and see names after a welcome call or a greeter's check-in. The A6 switch is gone; migration 0020 found nobody waiting.
 - **The public site's mock-up** leads with the Budget Hi-Fi Showcase on Jan 27, 2027, copied from azavclub.com on 2026-12-15 (its "today" is Dec 15).
 
 Rules for working on the test site: read only counts and statuses, never members' details. Never run `seed_demo` there. Never change the older `azavclub` database on that server.
@@ -44,18 +43,23 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 
 **Decisions for the SC:**
 
-- [ ] The dues amount (`DUES`).
+- [ ] The dues amount (`DUES`): $35 today; $40 or $45 discussed.
 - [ ] Whether the app becomes the only way to renew from Jan 1.
 - [ ] Whether a grace-period member gets in at the door more than once.
-- [ ] Whether officers may erase a real member's details on request (D26).
+- [ ] Whether officers may erase a real member's details on request (D26), and whether the removal reasons' wording suits them.
+- [ ] Splitting the bylaw ballot, and whether to open the newsletter to non-members.
+- [ ] Zeffy instead of PayPal for the next year (no fees), raised by testers.
 
 **To build or fix before launch:**
 
 - [ ] **Sharing with one member, Your people, texting and "Usually free" (D33, D34):** on the test site since 2026-12-16 (migration `0024` cleared one member's days and times picked with the old switch off, and one "Usually busy" entry). Waiting on the owner to try it on the Pixel, the tablet and the computer, then to turn on "can get texts" for members they already text with (SC app, the member's Contact card, Site admin only). The owner may drop Your people from My Card later, since the Members tab filter covers it; testers' views first. Browser check: `tools/qa_share.py`.
 - [ ] **Phone numbers one way, and lists in My system (D35, D31):** on the test site since 2026-12-16. Migration `0025` turned all 42 numbers there into 602-555-0123 (none were international). Waiting on the owner to look at a few members' numbers and at a tester's system list.
 - [ ] **How many members, and Industry members (D36):** on the test site since 2026-12-16. The SC app's Members tab opens with the total and its breakdown; Industry and Household filters; an Industry switch on each record. No one is marked Industry on the test site yet. Waiting on the owner and the SC to try it, and to mark the club's Industry members.
-- [ ] **Club meetings on My Card and the Zoom chat (D37):** on the test site since 2026-12-16. The owner opened Zoom with it on an Android phone, an Android tablet and a Windows laptop (2026-12-16); a neighbor may try it this weekend. The star's lowered chevron in short rows is on the test site too; the owner is still thinking about it.
+- [ ] **Club meetings and the Zoom call (D37, now on the Meetings tab):** on the test site since 2026-12-16. The owner opened Zoom with it on an Android phone, an Android tablet and a Windows laptop (2026-12-16); a neighbor may try it this weekend. The star's lowered chevron in short rows is on the test site too; the owner is still thinking about it.
 
+- [ ] **Tab names, one Welcome tab, and the logo's panel (D38):** on the test site since 2026-12-16 (no migration). My Card is Meetings, Zoom chat is Zoom call, the SC app's Members is Membership, Door and Welcome calls are one Welcome tab, and the logo opens a panel to go to the website or an app. Waiting on the owner to try it on the Pixel, the tablet and the computer. The tester guide's button names need updating to match (My Card, Door, Members in the SC app, Zoom chat).
+- [ ] **On the test site since 2026-12-16, for the owner to try:** Your people left the Meetings tab (the star and filter on the Members tab cover it), and an installed app opened as a page no longer asks to be installed (D38). Each installed app has to open once in its own window after the update before the note takes hold.
+- [ ] **Remove the cards to switch apps before production** (D38): "Your Steering Committee work" on Profile and "Your own membership" in SC Settings, once testers use the logo.
 - [ ] **The tool that copies members from staging to production:** names, contact details, addresses, interests and sharing choices only, never test accounts, payments or terms (`ops/README.md`, step 6). Not built. Test accounts are tracked now: `manage.py test_accounts` lists what stays and what to check.
 - [ ] **Least-privilege database logins:** the app's login gets INSERT and SELECT only on the audit table; a separate login runs migrations (D21).
 - [ ] **Off-site copies of the nightly backups** (the club's Google Drive), and a restore test before the first real payment.
@@ -87,22 +91,15 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 
 ## Next, in order
 
-1. **Whatever the SC decides at the 12-12 demo:** the dues amount, whether the app becomes the only way to renew from Jan 1, and anything the testers ran into.
-2. **Install the renewal reminder timer** when the owner says.
-3. **Auto-renew** (D11): no longer due Dec 31 (owner, 2026-12-15). There's a year to build, test and deploy it; nothing built so far stands in the way (checked, D11). A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial, then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones.
-4. **The SC member record lists the renewal reminders sent** (stage and date, from `RenewalReminder`), so whoever follows up knows before calling.
-6. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
-7. **Member portraits** (DESIGN.md D27): on the test site since 2026-12-15 (Pillow, migration `0017`, the pages, and a 16 MB upload rule for `/api/sc/person/<id>/portrait` added by hand to the test site's Nginx, old config kept as `/etc/nginx/azavclub.bak-20261215`). Next the owner, as Secretary, adds the three approved portraits from each member's record in the SC app. Selfies go to whoever holds the role in `PORTRAIT_ROLE` (Secretary for now), read from the database. Members without a portrait keep the initials circle they had before.
-8. **Before launch:** a fresh Yahoo and Cox delivery check from production (see "Watching").
+1. **Install the renewal reminder timer** when the owner says.
+2. **Auto-renew** (D11): no longer due Dec 31 (owner, 2026-12-15). There's a year to build, test and deploy it; nothing built so far stands in the way (checked, D11). A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial, then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones.
+3. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
 
 Later, already recorded: app health monitoring (D9), refunds (D8), the Communications app (roadmap in `CLAUDE.md`).
 
 ## Open questions
 
-- **For the SC:** the dues amount ($35 today; $40 or $45 discussed); whether the app becomes the only renewal path from Jan 1; splitting the bylaw ballot; whether a grace-period member gets in at the door more than once. And whether to open the newsletter to non-members.
-- **Raised by testers:** Zeffy instead of PayPal for the next year (no fees). Not built; it's an SC question.
 - **Undecided in D11:** a last reminder at 60 days; whether reminder emails carry their own sign-in code; what auto-renew members get instead of reminders.
-- **Taking people off the roster** (DESIGN.md D26): built, for the owner to try. Open: whether officers may also erase the details of a real member who asks to be forgotten (today only a test or duplicate record is erased), and whether the reasons' wording suits the SC.
 - **Households:** built (DESIGN.md D25) and on the test site for the owner to try. Household members can share the leader's email address. No bylaw change is needed (D25). A tester is trying it as a new member; expect a batch of tweaks from her feedback.
 
 ## Watching
@@ -112,11 +109,10 @@ Later, already recorded: app health monitoring (D9), refunds (D8), the Communica
 
 ## Deferred on purpose
 
-- **A tester's ideas for the Communications app (2026-12-16):** upcoming US audio shows on the Events page, and a reading list of links to good articles, so visitors see a serious club. Both editor-curated, links only, and public. The weekly Zoom chat on the public site is already in the mock-up (`tools/mock_site.py`), without the link.
+- **A tester's ideas for the Communications app (2026-12-16):** upcoming US audio shows on the Events page, and a reading list of links to good articles, so visitors see a serious club. Both editor-curated, links only, and public. The weekly Zoom call on the public site is already in the mock-up (`tools/mock_site.py`), without the link.
 - **Gear for sale and members' deal tips: not pursued (owner, 2026-12-16)** unless the SC decides they're essential. Both bring upkeep and liability for the club. The bylaws already put members' classified ads in the newsletter.
 
 - **Wider tablet layouts** (D20). The owner hopes for wider layouts on landscape tablets and computers later (2026-12-16); one reason is that a full 500-character "My system" fills a phone's member panel and pushes Email, Call and the member's note far down. Tabled until then.
 - **The video walkthrough script.** The owner records a tour of both apps and drafts a script only when they ask, from fresh local screenshots, never real members' data.
-- **Google Wallet** (D22): built with the live site at azavclub.com, when the owner makes the club's Google Cloud project for the Gmail API.
-- **Apple Wallet** (`CLAUDE.md`, wallet passes).
+- **Google Wallet** (D22; Apple Wallet is on hold): built with the live site at azavclub.com, when the owner makes the club's Google Cloud project for the Gmail API.
 - **Club chat, Q1 or Q2 2027 (owner, 2026-12-15), not for the Dec 31 launch.** Discord is the lead option; alternatives to weigh first: a Discourse forum with DiscourseConnect, which signs members in with their club account so there is no new password; Groups.io, which works by email; a Facebook group, which many members may already use but has no API for adding members; WhatsApp or Signal groups, ruled out because they show members' phone numbers. Ask the SC and testers what they already use before building. The Discord design (a tester's wish, 2026-12-15: "a chat feature along the lines of a Facebook group"). The club already has a Discord server; its invite link goes in the server settings, never the repo. Proposed, not decided: first a Members app card that opens the invite, for welcomed members only (Discord shows names, D19). Later, a member links their club account to Discord from Profile (Discord's own sign-in, scopes `identify` and `guilds.join`). A club bot then adds them to the server, gives a Member role while their membership is current (removed when it lapses, kept for lifetime members), and, if they switch it on, sets their club name as their server nickname. A bot can't set another person's avatar, so the card would offer the club portrait to save and set by hand. The owner created and runs the Discord server, so they can make the Discord application and bot. As of 2026-12-15 it has 12 people, mostly current members including SC members, plus a few past members, joined through several invite links. The newest invite link is the lasting one (owner, 2026-12-15); set it never to expire, and keep it in the server settings, never in the repo. So it isn't members-only: a past member would keep seeing whatever is open to everyone there, which is why a club-name nickname stays opt-in and a Member role (removed on lapse) should gate the members' channels.

@@ -12,7 +12,7 @@ set -euo pipefail
 : "${DEPLOY_TARGET:?Set DEPLOY_TARGET=host:/path/to/webroot}"
 cd "$(dirname "$0")"
 
-pages=(index.html members/index.html sc/index.html privacy.html members/manifest.webmanifest sc/manifest.webmanifest
+pages=(index.html members/index.html sc/index.html privacy.html switch.js members/manifest.webmanifest sc/manifest.webmanifest
        site.css calendar/index.html join/index.html upcoming-events/index.html past-events/index.html
        2026-event-reviews/index.html 2026-newsletters/index.html steering-committee/index.html)
 never=(assets/home-cinema-placeholder.webp)

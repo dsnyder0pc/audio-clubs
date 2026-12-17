@@ -36,12 +36,12 @@ with sync_playwright() as p:
     sec = pg.inner_text("#security-card")
     check("no reader: Profile has no Set up button", pg.locator("[data-sec=on]").count() == 0)
     check("no reader: Profile says to use an emailed code here", "doesn't have a fingerprint reader" in sec and "this computer" in sec, sec[:200])
-    pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
+    pg.goto(f"{B}/members/#meetings"); pg.wait_for_timeout(600)
     check("computer: no wallet card", pg.locator("#wallet-card").count() == 0)
-    # Scanning a card needs a camera, so on a computer My Card points to a phone or tablet on purpose (D28).
+    # Scanning a card needs a camera, so on a computer Meetings points to a phone or tablet on purpose (D28).
     # "Phone number" isn't a device word: Your people can say what's shared with them (D33).
-    txt = pg.inner_text("#view-card").replace("open My Card on your phone or tablet", "open My Card").replace("phone number", "number")
-    check("computer: My Card doesn't say phone or tap", not re.search(r"\bphone\b|\btap\b", txt, re.I), re.findall(r"[^.]*\b(?:phone|tap)\b[^.]*", txt, re.I))
+    txt = pg.inner_text("#view-meetings").replace("open Meetings on your phone or tablet", "open Meetings").replace("phone number", "number")
+    check("computer: Meetings doesn't say phone or tap", not re.search(r"\bphone\b|\btap\b", txt, re.I), re.findall(r"[^.]*\b(?:phone|tap)\b[^.]*", txt, re.I))
     pg.goto(f"{B}/members/#renew"); pg.wait_for_timeout(600)
     rt = pg.inner_text("#view-renew")
     m = re.search(r"reminder in (\w+ \d{4})", rt)
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     ot = pg.inner_text("#view-passkey") if pg.is_visible("#view-passkey") else ""
     check("Android: offer screen says phone", "your phone" in ot or "this phone" in ot, ot[:150])
     pg.click("#passkey-no"); pg.wait_for_timeout(500)
-    pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
+    pg.goto(f"{B}/members/#meetings"); pg.wait_for_timeout(600)
     # Google Wallet is hidden until the issuer account and real passes exist (owner, 2026-12-15).
     check("Android: no wallet card until Google Wallet is ready", pg.locator("#wallet-card").count() == 0)
     check("no script errors (Android)", not e3, e3)
@@ -70,12 +70,12 @@ with sync_playwright() as p:
     c = b.new_context(viewport={"width": 390, "height": 844}, user_agent=IPHONE, is_mobile=True, has_touch=True); pg = c.new_page()
     signin(pg, "robert.hennessey@example.com")
     if pg.is_visible("#view-passkey"): pg.click("#passkey-no")
-    pg.goto(f"{B}/members/#card"); pg.wait_for_timeout(600)
+    pg.goto(f"{B}/members/#meetings"); pg.wait_for_timeout(600)
     check("iPhone: no Google Wallet button", pg.locator("[data-wallet=google]").count() == 0)
     # E. Lifetime member: no renewal or reminder words
     c = b.new_context(viewport={"width": 390, "height": 844}, user_agent=ANDROID, is_mobile=True, has_touch=True); pg = c.new_page()
     signin(pg, "walt.brenner@example.com")
-    for r in ["renew", "card", "profile"]:
+    for r in ["renew", "meetings", "profile"]:
         pg.goto(f"{B}/members/#{r}"); pg.wait_for_timeout(600)
         t = pg.inner_text(f"#view-{r}")
         bad = re.findall(r"[^.\n]*\b(?:remind\w*|renew\w*|due)\b[^.\n]*", t, re.I)

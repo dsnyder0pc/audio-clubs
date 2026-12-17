@@ -58,7 +58,7 @@ Antigravity can run both skills end-to-end with no rewrites:
 
 This repo already follows good multi-agent habits. Keep these in place:
 
-1. **Repo is the shared memory.** Continue recording decisions in `DESIGN.md`, open work and test-site state in `STATUS.md`, and runbooks in `ops/README.md`. Neither agent can see the other's private memory or chat history.
+1. **Repo is the shared memory.** Continue recording decisions in `docs/decisions/` (one file each, with a line in `DESIGN.md`), open work and test-site state in `STATUS.md`, and runbooks in `ops/README.md`. Neither agent can see the other's private memory or chat history.
 2. **Keep tool-specific configs separate.**
    - Claude Code local settings live in `.claude/settings.local.json` (git-ignored).
    - Antigravity global settings live in `~/.gemini/config/`.

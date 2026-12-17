@@ -14,8 +14,15 @@
   // works even when Chrome decides not to show its own pop-up (owner, 2026-12-11). Caught here,
   // in the head, because Chrome can say so before the page's main script runs.
   window.azavInstall = null;
+  // Chrome can't tell an ordinary page that its app is already installed, so remember it on this
+  // device whenever the app runs in its own window. An offer to install means it was uninstalled.
+  // (Owner, 2026-12-16: the logo's panel opened an installed app as a page, which asked to install it.)
+  window.azavInstalledKey = 'azav-installed-sc';
+  try { if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) localStorage.setItem('azav-installed-sc', '1'); } catch (e) {}
+  addEventListener('appinstalled', function () { try { localStorage.setItem('azav-installed-sc', '1'); } catch (e) {} });
   addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
+    try { localStorage.removeItem('azav-installed-sc'); } catch (err) {}
     window.azavInstall = e;
     document.dispatchEvent(new Event('azav-installable'));
   });
@@ -153,7 +160,8 @@ button { font: inherit; color: inherit; }
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.brand:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 12px; }
 .brand-logo { flex: none; width: 42px; height: 42px; border-radius: 50%; display: block; }
 [data-room="light"] .brand-logo { box-shadow: 0 0 0 1px var(--line-strong); }
 .hero-logo { display: block; width: 112px; height: 112px; border-radius: 50%; margin: 0 0 4px; box-shadow: 0 0 0 1px var(--accent-line), 0 0 0 4px var(--surface), 0 0 0 5px var(--red-line), 0 10px 30px rgba(0,0,0,.35); }
@@ -804,10 +812,11 @@ body.signed-out .tabbar { display: none; }
 
 <div class="app">
   <header class="topbar">
-    <div class="brand">
+    <!-- The logo and name open a panel to go to the website or another app (switch.js). -->
+    <a class="brand" href="/" data-switch="sc" aria-label="AZAVClub, go to the website or another app">
       <img class="brand-logo" src="../assets/azav-logo-96.png" width="42" height="42" alt="">
-      <div class="brand-name">AZAVClub</div>
-    </div>
+      <span class="brand-name">AZAVClub</span>
+    </a>
     <div class="topbar-app">Steering<br>Committee</div>
   </header>
 
@@ -831,11 +840,13 @@ body.signed-out .tabbar { display: none; }
       </div>
     </section>
 
-    <!-- ===================== DOOR CHECK-IN ===================== -->
+    <!-- ===================== WELCOME: door check-in, and welcome calls below it =====================
+         One tab for welcoming people, to a meeting or to the club (owner, 2026-12-16). Its id stays
+         "door"; #welcome opens it too. -->
     <section class="view" id="view-door" aria-labelledby="door-title" hidden>
       <div class="stack-lg">
         <div class="stack">
-          <h1 id="door-title">Door check-in</h1>
+          <h1 id="door-title">Welcome</h1>
           <!-- Admins only, while the demo fallback is on, so it's never left on by accident. -->
           <div class="notice on stack" id="pretend-on" hidden style="flex-direction:column;gap:10px"><span><b>Pretend payments are on.</b> Joining and renewing skip PayPal and record a pretend payment. Turn this off before real testers pay.</span><button class="btn btn-secondary" type="button" id="pretend-off">Turn off pretend payments</button></div>
           <p class="status-line" id="door-count" aria-live="polite"></p>
@@ -851,7 +862,7 @@ body.signed-out .tabbar { display: none; }
             <video id="video" playsinline muted autoplay></video>
             <div class="aim" aria-hidden="true"></div>
           </div>
-          <p class="muted" id="scan-hint">The member shows the code on their My Card screen. Hold it inside the frame.</p>
+          <p class="muted" id="scan-hint">The member shows the code on the Meetings tab of their Members app. Hold it inside the frame.</p>
           <p class="scan-error" id="scan-error" role="alert" hidden></p>
           <div class="btn-row">
             <button class="btn btn-primary" type="button" id="scan-start"><svg aria-hidden="true"><use href="#i-scan"/></svg>Start the camera</button>
@@ -873,6 +884,21 @@ body.signed-out .tabbar { display: none; }
           <button class="btn btn-secondary" type="button" id="guest-open"><svg aria-hidden="true"><use href="#i-join"/></svg>Check in someone new</button>
         </div>
 
+        <!-- Welcome calls (D19), for welcome callers and officers. Above the night's check-ins,
+             which can run long at a meeting. -->
+        <section class="stack" id="calls-section" aria-labelledby="welcome-title" hidden>
+          <div class="stack" style="gap:6px">
+            <h2 id="welcome-title" style="font-size:24px">Welcome calls</h2>
+            <p style="color:var(--text-2)">New members waiting for a friendly call. They're full members from the day they paid. Once you've talked with them, or a greeter has checked them in at a meeting, they can see other members' names.</p>
+          </div>
+          <div class="stack" id="queue"></div>
+          <div class="card stack" id="approved-card" hidden>
+            <h3>Welcomed today</h3>
+            <ul class="rows" id="approved-list"></ul>
+          </div>
+          <p class="muted">Showing this list is recorded in the audit log, like every view of member information.</p>
+        </section>
+
         <div class="card stack" id="checkin-card" hidden>
           <h3>Checked in <span id="checkin-when">today</span></h3>
           <ul class="rows" id="checkin-list"></ul>
@@ -889,27 +915,11 @@ body.signed-out .tabbar { display: none; }
       </div>
     </section>
 
-    <!-- ===================== WELCOME CALLS ===================== -->
-    <section class="view" id="view-welcome" aria-labelledby="welcome-title" hidden>
-      <div class="stack-lg">
-        <div class="stack">
-          <h1 id="welcome-title">Welcome calls</h1>
-          <p style="color:var(--text-2)">New members waiting for a friendly call. They're full members from the day they paid. Once you've talked with them, or a greeter has checked them in at a meeting, they can see other members' names.</p>
-        </div>
-        <div class="stack" id="queue"></div>
-        <div class="card stack" id="approved-card" hidden>
-          <h3>Welcomed today</h3>
-          <ul class="rows" id="approved-list"></ul>
-        </div>
-        <p class="muted">Opening this list is recorded in the audit log, like every view of member information.</p>
-      </div>
-    </section>
-
-    <!-- ===================== MEMBERS ===================== -->
+    <!-- ===================== MEMBERSHIP (the Members app has its own Members tab; owner, 2026-12-16) ===================== -->
     <section class="view" id="view-members" aria-labelledby="members-title" hidden>
       <div class="stack-lg">
         <div class="stack">
-          <h1 id="members-title">Members</h1>
+          <h1 id="members-title">Membership</h1>
           <!-- How many members the club has (DESIGN.md D36), in one sentence so Find a member stays near the top. -->
           <p class="num" id="mt-total" style="color:var(--text-2)">Who is current, who is due, and who has lapsed.</p>
         </div>
@@ -950,7 +960,7 @@ body.signed-out .tabbar { display: none; }
           <div class="field">
             <label for="pay-search">Record a payment</label>
             <input class="input" id="pay-search" type="search" autocomplete="off" placeholder="Who is paying?">
-            <span class="help">Someone new pays when they join, from <button class="text-btn" type="button" data-goto-door>Door check-in</button>.</span>
+            <span class="help">Someone new pays when they join, from the <button class="text-btn" type="button" data-goto-door>Welcome</button> tab.</span>
           </div>
           <ul class="rows" id="pay-results"></ul>
         </div>
@@ -1025,8 +1035,8 @@ body.signed-out .tabbar { display: none; }
           <div class="section-title"><h3 id="role-title">Preview a role</h3><p class="muted">Each role sees only what it needs. This changes only what this <span data-device>device</span> shows you; the server still checks your real roles.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="role-title" id="role-choice">
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="greeter"><span class="dot"></span><span><b>Greeter</b><span class="sub">Door check-in: names and status only</span></span></button>
-            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="caller"><span class="dot"></span><span><b>Welcome caller</b><span class="sub">Welcome calls only</span></span></button>
-            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="treasurer"><span class="dot"></span><span><b>Treasurer</b><span class="sub">Door, members, cash and checks</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="caller"><span class="dot"></span><span><b>Welcome caller</b><span class="sub">Door check-in and welcome calls</span></span></button>
+            <button type="button" class="seg-option" role="radio" aria-checked="false" data-role="treasurer"><span class="dot"></span><span><b>Treasurer</b><span class="sub">Door check-in, membership, cash and checks</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="true" data-role="all"><span class="dot"></span><span><b>Every screen</b><span class="sub">For trying out the prototype</span></span></button>
           </div>
         </div>
@@ -1071,6 +1081,7 @@ body.signed-out .tabbar { display: none; }
         </div>
 
         <!-- Last on the page, where the Members app's Profile has the way to this app (owner, 2026-12-13). -->
+        <!-- Testers only: the logo's panel (switch.js) replaces this card. Remove it before production (owner, 2026-12-16). -->
         <div class="card stack">
           <div class="section-title"><h3>Your own membership</h3><p class="muted">Your club card, renewal and profile are in the Members app.</p></div>
           <a class="btn btn-secondary" href="/members/" style="text-decoration:none">Open the Members app</a>
@@ -1082,9 +1093,8 @@ body.signed-out .tabbar { display: none; }
   </main>
 
   <nav class="tabbar" aria-label="Main">
-    <button class="tab" type="button" data-tab="door" aria-current="page"><svg aria-hidden="true"><use href="#i-scan"/></svg>Door</button>
-    <button class="tab" type="button" data-tab="welcome"><svg aria-hidden="true"><use href="#i-join"/></svg>Welcome</button>
-    <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Members</button>
+    <button class="tab" type="button" data-tab="door" aria-current="page"><svg aria-hidden="true"><use href="#i-join"/></svg>Welcome</button>
+    <button class="tab" type="button" data-tab="members"><svg aria-hidden="true"><use href="#i-people"/></svg>Membership</button>
     <button class="tab" type="button" data-tab="payments"><svg aria-hidden="true"><use href="#i-wallet"/></svg>Payments</button>
     <button class="tab" type="button" data-tab="newsletter"><svg aria-hidden="true"><use href="#i-mail"/></svg>Newsletter</button>
     <button class="tab" type="button" data-tab="more" hidden><svg aria-hidden="true"><use href="#i-more"/></svg>More</button>
@@ -1356,12 +1366,13 @@ body.signed-out .tabbar { display: none; }
   let toastTimer;
   /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const installedHere = () => { try { return localStorage.getItem(window.azavInstalledKey) === '1'; } catch (e) { return false; } };
   const showInstall = () => {
     const can = !!window.azavInstall && !standalone();
     // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
     // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
-    const inMembersApp = fromMembersApp && !can;
-    const manual = inMembersApp || (!can && installWaited && !installAsked && !standalone()) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    const inMembersApp = fromMembersApp && !can && !installedHere();
+    const manual = inMembersApp || (!can && installWaited && !installAsked && !standalone() && !installedHere()) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
     document.querySelectorAll('[data-install-card]').forEach(c => {
       c.hidden = !can && !manual;
       c.querySelector('[data-install]').hidden = !can;
@@ -1508,12 +1519,14 @@ body.signed-out .tabbar { display: none; }
   };
 
   /* ---------- Tabs and roles ---------- */
-  const TABS = ['door', 'welcome', 'members', 'payments', 'newsletter', 'settings'];
+  const TABS = ['door', 'members', 'payments', 'newsletter', 'settings'];
   const ROLE_PREVIEW = {
-    greeter: ['door', 'settings'], caller: ['welcome', 'settings'],
+    greeter: ['door', 'settings'], caller: ['door', 'settings'],
     treasurer: ['door', 'members', 'payments', 'settings'], all: TABS
   };
   let preview = 'all', current = 'door';
+  // Welcome calls sit on the Welcome tab, below the door, for welcome callers and officers.
+  const seesCalls = () => !!(ME && ME.can.welcome && (preview === 'all' || preview === 'caller'));
   const allowedTabs = () => {
     if (!ME) return [];
     const mine = TABS.filter(t => t === 'settings' || ME.can[t]);
@@ -1521,10 +1534,11 @@ body.signed-out .tabbar { display: none; }
   };
   // At most five tabs fit at 360px with readable labels. Past five, the first four stay and a More
   // tab lists the rest. Needing it usually means one person holds too many roles.
-  const TAB_NAMES = { door: 'Door', welcome: 'Welcome', members: 'Members', payments: 'Payments', newsletter: 'Newsletter', settings: 'Settings' };
+  const TAB_NAMES = { door: 'Welcome', members: 'Membership', payments: 'Payments', newsletter: 'Newsletter', settings: 'Settings' };
   const barTabs = () => { const a = allowedTabs(); return a.length > 5 ? { bar: [...a.slice(0, 4), 'more'], extra: a.slice(4) } : { bar: a, extra: [] }; };
   const showTab = (name, focus) => {
     if (!ME) return showSignIn();
+    if (name === 'welcome') name = 'door';  // the Welcome calls tab joined the door (owner, 2026-12-16)
     const allowed = allowedTabs(), { extra } = barTabs();
     if (!allowed.includes(name) && !(name === 'more' && extra.length)) name = allowed[0];
     if (name !== 'door') stopScan();
@@ -1544,6 +1558,7 @@ body.signed-out .tabbar { display: none; }
     $('.tabbar').style.setProperty('--tabs', bar.length);
     $('#more-list').innerHTML = extra.map(t => `<li><button class="row-btn" type="button" data-goto="${t}"><div class="who"><b>${TAB_NAMES[t]}</b></div><svg aria-hidden="true"><use href="#i-arrow-r"/></svg></button></li>`).join('');
     $$('#role-choice [data-role]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.role === preview)));
+    $('#calls-section').hidden = !seesCalls();
   };
   $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab, true)));
   $('#more-list').addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) showTab(b.dataset.goto, true); });
@@ -1557,6 +1572,7 @@ body.signed-out .tabbar { display: none; }
 
   function showSignIn(noRole) {
     ME = null;
+    try { localStorage.removeItem('azav-sc'); } catch (e) {}  // the logo's panel (switch.js)
     stopScan();
     document.body.classList.add('signed-out');
     $$('.view').forEach(v => v.hidden = v.id !== 'view-signin');
@@ -1670,7 +1686,7 @@ body.signed-out .tabbar { display: none; }
       if (v.renew && payable) acts += `<button class="btn ${renewFirst ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="renew">Renew now: ${money(DUES)}</button>`;
     } else if (r.kind === 'unknown') {
       tone = 'stop'; name = 'Card not recognized'; verdict = 'Find them by name';
-      line = 'This may be an old card that was replaced. Search for their name below. They can show the new card from My Card in the Members app.';
+      line = 'This may be an old card that was replaced. Search for their name below. They can show the new card from the Meetings tab in the Members app.';
     } else if (r.kind === 'guest') {
       tone = 'ok'; top = '<span class="badge wait"><span class="led"></span>Guest</span>'; name = r.name;
       verdict = 'Welcome in, first visit is free';
@@ -1779,7 +1795,7 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Door: reading the card's code ----------
      The code holds only an opaque token (".../c/K7QD-2M9X"), never a name. The server looks it up. */
-  const SCAN_HINT = 'The member shows the code on their My Card screen. Hold it inside the frame.';
+  const SCAN_HINT = 'The member shows the code on the Meetings tab of their Members app. Hold it inside the frame.';
   const SAME_CARD = 'That card was just scanned. Show the next card.';
   const onCode = text => {
     scan.lastCode = text;
@@ -2833,8 +2849,7 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Render the current tab ---------- */
   function render() {
-    if (current === 'door') { renderResult(); loadCheckins(); loadHandoffs(); }
-    if (current === 'welcome') renderQueue();
+    if (current === 'door') { renderResult(); loadCheckins(); loadHandoffs(); if (seesCalls()) renderQueue(); }
     if (current === 'members') { renderMembers(); renderMapChecks(); }
     if (current === 'payments') { renderPayments(); loadHandoffs(); }
     if (current === 'newsletter') renderNewsletter();
@@ -2842,7 +2857,7 @@ body.signed-out .tabbar { display: none; }
 
   /* ---------- Newsletter: the editor uploads the month's PDF (DESIGN.md D16) ---------- */
   let NL = null, nlMonth = '', nlAsk = '';
-  // "57 members, 1 of them a test account": the Members tab's count leaves test accounts out (D36).
+  // "57 members, 1 of them a test account": the Membership tab's count leaves test accounts out (D36).
   const nlWho = () => `${NL.recipients} members` + (NL.test_recipients ? `, ${NL.test_recipients} of them ${NL.test_recipients === 1 ? 'a test account' : 'test accounts'}` : '');
   const nlIssueCard = o => {
     const i = o.issue;
@@ -2944,10 +2959,10 @@ body.signed-out .tabbar { display: none; }
     vice_president: 'Every screen. Gives and ends roles.',
     sc_member: 'Door check-in. More as the club adds screens for SC jobs.',
     webmaster: 'Door check-in. Website tools as they are added.',
-    treasurer: 'Door, members, payments and sign-in links. Gives and ends roles.',
-    secretary: 'Door, welcome calls, members and sign-in links. Gives and ends roles.',
+    treasurer: 'Door check-in, membership, payments and sign-in links. Gives and ends roles.',
+    secretary: 'Door check-in, welcome calls, membership and sign-in links. Gives and ends roles.',
     greeter: 'Door check-in: names and status only',
-    welcome_caller: 'Welcome calls only',
+    welcome_caller: 'Door check-in and welcome calls',
     editor: 'Door check-in, and uploads the monthly newsletter, which the app emails to members.',
   };
   let roleFor = null, rolePick = '';
@@ -2995,6 +3010,7 @@ body.signed-out .tabbar { display: none; }
     try { ME = await api('sc/me'); }
     catch (e) { if (e.status !== 401) toast(e.message); return showSignIn(); }
     if (!ME.roles.length) return showSignIn(true);
+    try { localStorage.setItem('azav-sc', '1'); } catch (e) {}
     DUES = ME.dues;
     document.body.classList.remove('signed-out');
     $('#me-name').textContent = ME.name;
@@ -3071,5 +3087,6 @@ body.signed-out .tabbar { display: none; }
   boot();
 })();
 </script>
+<script src="/switch.js?v=1" defer></script>
 </body>
 </html>

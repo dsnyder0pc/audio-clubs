@@ -102,7 +102,7 @@ with sync_playwright() as p:
     # I. Leaving with an incomplete address keeps the card open and says so.
     pg.click('#address-card [data-act="edit-addr"][data-i="0"]')
     pg.fill("#pa0-l1", "")
-    pg.click('.tab[data-tab="card"]'); pg.wait_for_timeout(600)
+    pg.click('.tab[data-tab="meetings"]'); pg.wait_for_timeout(600)
     check("an incomplete address isn't saved", me()["addresses"][0]["line1"] == "100 N Leaving Tab Rd")
     check("and the member is told", "isn't saved yet" in toast(), toast())
 

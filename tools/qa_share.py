@@ -1,4 +1,4 @@
-"""QA for sharing with one member, Your people, texting and calling by device (DESIGN.md D33, D34).
+"""QA for sharing with one member, Your people (the star and filter), texting and calling by device (DESIGN.md D33, D34).
 Browser checks the Django tests can't make. Run against the local server from a fresh seed_demo, as
 in the qa-test skill (it changes data, so reseed before running it again):
 
@@ -67,17 +67,15 @@ with sync_playwright() as p:
     starred = [bob.locator("#mf-list .finder-card").nth(i).locator(".fc-name").inner_text()
                for i in range(rows.count()) if rows.nth(i).locator(".fc-star").count()]
     check("star shows on the Members tab at once", starred == ["Linda Park"], str(starred))
-    go(bob, "card")
-    check("Your people on My Card at once", "Linda Park" in bob.inner_text("#met-list"))
-    # Change from My Card's copy, then see it on the Members tab without a reload.
-    bob.locator("#met-list [data-met]").first.click(); bob.wait_for_timeout(400)
-    bob.locator("#met-give-email-row").click(); bob.wait_for_timeout(600)
-    bob.click("#met-close"); bob.wait_for_timeout(300)
+    # Your people left Meetings (owner, 2026-12-16): the star and the Only your people filter cover it.
+    go(bob, "meetings")
+    check("no Your people list on Meetings", bob.locator("#met-list").count() == 0 and "Your people" not in bob.inner_text("#view-meetings"))
     w = bob.evaluate("[document.documentElement.scrollWidth, innerWidth]")
-    check("My Card with a long Your people line fits the screen (no zoom out)", w == [390, 390], str(w))
+    check("Meetings fits the screen (no zoom out)", w == [390, 390], str(w))
     bob.click('.tab[data-tab="members"]'); bob.wait_for_timeout(500)
     panel(bob, "Linda")
-    check("Members tab panel reflects a change made from My Card",
+    bob.locator("#met-give-email-row").click(); bob.wait_for_timeout(600)
+    check("Members tab panel keeps both shares",
           bob.get_attribute("#met-give-email", "aria-checked") == "true" and bob.get_attribute("#met-give-phone", "aria-checked") == "true")
     # Clearing the note on a share-only row keeps it.
     bob.fill("#met-note", "Rega P8"); bob.wait_for_timeout(1200)
@@ -177,7 +175,7 @@ with sync_playwright() as p:
             for tab in ("members", "card", "profile"):
                 go(pg, tab)
                 # "Phone number" and "phone can get texts" mean the member's own phone, not this device (D34).
-                vis = re.sub(r"phone number|phone can get texts", "number", pg.inner_text("main"), flags=re.I).replace("open My Card on your phone or tablet", "")
+                vis = re.sub(r"phone number|phone can get texts", "number", pg.inner_text("main"), flags=re.I).replace("open Meetings on your phone or tablet", "").replace("so use a phone or tablet", "")
                 words += [(tab, m) for m in re.findall(r"[^.\n]*\b(?:phone|tap)\b[^.\n]*", vis, re.I)]
             check("computer: no device words", not words, str(words[:4]))
         check(f"{dev}: no page errors", not pg.errs, str(pg.errs))
