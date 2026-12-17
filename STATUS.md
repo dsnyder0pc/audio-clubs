@@ -96,6 +96,13 @@ The owner's own actions from this list are also in `TODO.md`, their short daily 
 2. **Auto-renew** (D11): no longer due Dec 31 (owner, 2026-12-15). There's a year to build, test and deploy it; nothing built so far stands in the way (checked, D11). A sandbox plan exists (`manage.py paypal_plan`, `PAYPAL_PLAN_ID`). Still to build: the subscribe button, verified webhooks, cancelling from Profile, the 2-week notice email, tests and a sandbox trial, then set `AUTO_RENEW_READY` to true in `members/index.html`. Ask PayPal whether subscription payments cost the same as one-time ones.
 3. **A maintenance guide for the next maintainers:** plain, agent-neutral steps for the jobs that go wrong (club Gmail disconnected, an email never arrived, site down, certificate renewal, a payment stuck pending, restoring a backup). Rule throughout: read and report freely, ask before changing production.
 
+
+**Where the apps stand (owner, 2026-12-16):** the Members app is feature-complete, unless tester feedback brings great ideas. The SC app still needs tools for each role beyond the Newsletter editor's: each officer and SC member probably has tasks the app can or should automate, a long tail to take in time. The most needed:
+
+- **Newsletter editor and Webmaster:** critical.
+- **Secretary:** upload SC meeting minutes for approval, then file them in the club's permanent record.
+- **Treasurer and President:** reports that cover their roles' work.
+
 Later, already recorded: app health monitoring (D9), refunds (D8), the Communications app (roadmap in `CLAUDE.md`).
 
 ## Open questions
