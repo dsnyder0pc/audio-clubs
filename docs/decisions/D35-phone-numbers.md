@@ -1,6 +1,18 @@
 # D35. Phone numbers are written one way
 
-- **Status:** built (owner, 2026-12-16).
-- **Why:** numbers showed as members typed them or as the spreadsheet import wrote them: 16025550147, (480) 555-0168 and 623-555-0135 side by side.
-- **What:** every number is stored as 602-555-0123, however it's typed: with or without a leading 1, brackets, dots or spaces, or pasted with invisible marks. Only US numbers with an area code are taken; international numbers are refused, since calling them can be expensive (owner), and so are numbers with too few or too many digits. Join and Profile say so beside the box ("Please enter a US phone number with its area code, like 602-555-0123. Leave out any extension or note."), since extensions and notes like "(cell)" are refused too; full-width digits from some keyboards are converted, and the household form and the SC app give the same message. `Person.save` tidies whatever it's given, so the spreadsheet import writes the same form; a number from the sheet that can't be tidied is kept as it was. Migration `0025` converted the numbers on file (all 42 on the test site were US numbers) and the spreadsheet's remembered copy, so a later import doesn't see a change that isn't one.
-- **Where it applies:** `server/club/phones.py`; `Person.save`; `_clean_profile`, `join`, `profile_save` and `household_add` in `member_views/`; `person_edit` in `sc_views/`; `_phone` in `roster.py`; `phoneOk` in `members/index.html`. Tests: `PhoneNumberTests`.
+- **Status:** built (owner, 2026-12-16); on the test site.
+
+## What holds
+
+- **Every number is stored as 602-555-0123,** however it's typed: with or without a leading 1, brackets, dots or spaces, full-width digits from some keyboards, or pasted with invisible marks.
+- **Only US numbers with an area code** are taken. International numbers are refused, and so are numbers with too few or too many digits, extensions and notes like "(cell)". Join, Profile, the household form and the SC app say so beside the box: "Please enter a US phone number with its area code, like 602-555-0123. Leave out any extension or note."
+- **`Person.save` tidies whatever it's given,** so the spreadsheet import writes the same form; a number from the sheet that can't be tidied is kept as it was. Migration `0025` converted the numbers on file and the spreadsheet's remembered copy, so a later import doesn't see a change that isn't one.
+
+## Why
+
+- **One form:** numbers showed as typed or as imported, 16025550147, (480) 555-0168 and 623-555-0135 side by side.
+- **US only** (owner): calling international numbers can be expensive.
+
+## Where it applies
+
+`server/club/phones.py` (`tidy`, `tidy_or_keep`); `Person.save`; `_clean_profile` and `profile_save` in `server/club/member_views/profile.py`, `join` in `payments.py`, `household_add` in `households.py`; `person_edit` in `server/club/sc_views/membership.py`; `_phone` in `roster.py`; `phoneOk` in `members/js/join.js` and `profile.js`; `PhoneNumberTests` in `server/club/tests/test_sharing.py`.

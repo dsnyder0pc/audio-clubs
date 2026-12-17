@@ -1,6 +1,16 @@
-# D2. Deliverable: three responsive web apps, not app-store apps
+# D2. Three responsive web apps, not app-store apps
 
-- **Status:** decided (dsnyder, 2026-12-05). This reflects the planned production stack in `ops/README.md`.
-- **Decision:** the Members, Steering Committee and Communications apps are web apps served from the club's domain. They're mobile-first, work on Android and iOS phones and tablets, and adapt to desktop browsers. Members can add them to their Home Screen. **Nothing is published to the Google Play Store or Apple's App Store.**
-- **Why:** no store fees (the $99/yr Apple Developer fee was already rejected for Apple Wallet), no store review delays, one codebase, and no store accounts required of members.
-- **Known limits on iOS:** there's no install prompt, so show members "Share, then Add to Home Screen" with a picture. Push notifications work only after the app is added to the Home Screen (iOS 16.4 or later), so use email for anything that must reach the member. Sign-in storage is separate from Safari (see D1).
+- **Status:** decided (dsnyder, 2026-12-05). The production stack is in `ops/README.md`.
+
+## What holds
+
+- **Web apps from the club's domain:** the Members, Steering Committee and Communications apps are mobile-first, work on Android and iOS phones and tablets, and adapt to computer browsers. Members can add them to the Home Screen. **Nothing is published to the Google Play Store or Apple's App Store.**
+- **Known limits on iPhone:** there's no install prompt, so members are shown "Share, then Add to Home Screen". Push notifications work only after the app is on the Home Screen (iOS 16.4 or later), so anything that must reach a member goes by email. Sign-in storage is separate from Safari (D1).
+
+## Why
+
+- No store fees (the $99 a year Apple Developer fee was already turned down for Apple Wallet, D22), no store review delays, one codebase, and no store accounts needed by members.
+
+## Where it applies
+
+Both apps' `manifest.webmanifest` and the Install card in `common/app.js`.
