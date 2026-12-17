@@ -1,6 +1,6 @@
 # D1. Sign-in: the email carries a 6-digit code, and the code is the main way in
 
-- **Status:** decided (dsnyder, 2026-12-05) and built. Two items are still open before launch (below).
+- **Status:** decided (dsnyder, 2026-12-05) and built. One item is still open before launch (below).
 
 ## What holds
 
@@ -22,11 +22,11 @@
 
 - **Passwords:** members who forget them reset by email anyway, so email stays the real key. Passwords would add reuse risk, password storage and lockout calls, with no security gain.
 - **Codes usable three times** (for a laptop, tablet and phone): turned down for the reason above.
+- **A help phone number in sign-in emails:** the club has never had a support number and isn't staffed to offer one (owner, 2026-12-16). Members who are stuck ask an officer.
 
 ## Open
 
 - **Session length:** decided as one year, built as 90 days (`SESSION_COOKIE_AGE`).
-- **The club's help phone number** in each sign-in email, not added yet.
 - **Testing measure (March to April 2027):** the testers include typical members, not only builders. Track the share who sign in without help; if a noticeable share needs a phone call, revisit this design before cutover.
 
 ## Where it applies

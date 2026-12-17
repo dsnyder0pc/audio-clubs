@@ -1,11 +1,21 @@
 # D19. Names unlock after a welcome call or the first meeting check-in
 
-- **Status:** decided (dsnyder, 2026-12-15) and built the same day. The bylaw set sent to the President on 2026-12-15 drops A6 and says a new member's term starts the day their dues are received; the SC proposal keeps the welcome call as club practice. To be built for the Dec 31 launch, replacing the A6 switch. Owner: "As a club member, I feel safer knowing that new members received at least some contact before being turned loose on the apps and seeing the information I'm sharing. That, and it's a much nicer experience for new folks to receive a personal communication from a club leader." Not everything the club does needs to be in the bylaws.
-- **Proposal:**
-  - Drop or defer amendment A6. A new member is a full member from the day they pay: the vote, the door, the newsletter and their 12 months all start then (`rules.apply_join_payment` with A6 off).
-  - The welcome call stays, as informal club practice rather than a bylaw. The SC app keeps the Welcome tab and "Talked with them" (D17).
-  - Other members' names (the named finder, and any email or phone they share) stay hidden until the new member has been welcomed. Until then they see what candidates see now: counts and drive times, no names (D13).
-  - "Welcomed" is set by whichever comes first: a welcome call logged as "Talked with them", or the member's first check-in at a meeting. Owner: "At that moment, we'll know that an SC member has locked eyes on them."
-  - Nothing unlocks after a set number of days (owner, 2026-12-12). A member who can't get to a meeting waits for a call, which gives the welcome caller a reason to make it.
-- **Why:** The President found A6 too complex for a club that has never needed it, and asked who would train callers and make the calls. The owner agrees the formal stage can go, but wants each new member welcomed personally, and the member directory protected, before they see other members' names. Seeing names is a privacy rule, so it belongs in the privacy rules of the SC proposal, not in the bylaws.
-- **How it's built:** `awaiting_welcome` now means only "joined in the app, not yet welcomed"; the term dates start at payment (`rules.apply_join_payment`). `rules.welcomed` and `rules.named` gate the finder, card scanning, portraits and the public examples; a household follows its leader. A logged "Talked with them" (`log_call`) or a greeter's check-in (`_checkin_json`, never a self check-in) welcomes them; "Mark as welcomed without a call" stays as the small exception link. Undoing the check-in that welcomed someone takes the welcome back, unless a welcome call has happened since. The A6 switch is gone; migration 0020 gives anyone still waiting the year their payment bought. Members from the spreadsheet count as welcomed (D15). Tests: `WelcomeTests`.
+- **Status:** decided (dsnyder, 2026-12-15) and built the same day, replacing the A6 switch. The bylaw set sent to the President on 2026-12-15 drops A6 and starts a new member's term the day their dues are received; the SC proposal keeps the welcome call as club practice.
+
+## What holds
+
+- **A new member is a full member from the day they pay:** the vote, the door, the newsletter and their 12 months all start then (`rules.apply_join_payment`).
+- **The welcome call stays,** as club practice, not a bylaw: the SC app's Welcome tab and "Talked with them" (D17).
+- **Other members' names stay hidden until the new member is welcomed:** the finder, card scanning, portraits and any email or phone shared. Until then they see counts and drive times, no names (D13).
+- **"Welcomed" comes from whichever happens first:** a welcome call logged as "Talked with them", or a greeter checking them in at a meeting (never a self check-in). "Mark as welcomed without a call" is the small exception link. Undoing the check-in that welcomed someone takes the welcome back, unless a welcome call has happened since. A household follows its leader. Members from the spreadsheet count as welcomed (D15).
+- **Nothing unlocks after a set number of days** (owner, 2026-12-12). A member who can't get to a meeting waits for a call, which gives the welcome caller a reason to make it.
+
+## Why
+
+- **No formal stage in the bylaws:** the President found A6 too complex for a club that has never needed it, and asked who would train callers and make the calls. Not everything the club does needs to be in the bylaws, and seeing names is a privacy rule, so it belongs in the SC proposal's privacy rules.
+- **But a personal welcome first** (owner): "As a club member, I feel safer knowing that new members received at least some contact before being turned loose on the apps and seeing the information I'm sharing. That, and it's a much nicer experience for new folks to receive a personal communication from a club leader."
+- **A check-in counts:** "At that moment, we'll know that an SC member has locked eyes on them" (owner).
+
+## Where it applies
+
+`awaiting_welcome` (meaning only "joined in the app, not yet welcomed"), `rules.apply_join_payment`, `rules.welcomed` and `rules.named`; `log_call` in `server/club/sc_views/welcome_calls.py` and `_checkin_json` in `door.py`; migration `0020` (gave anyone still waiting the year their payment bought); `WelcomeTests` in `server/club/tests/test_welcome.py`.

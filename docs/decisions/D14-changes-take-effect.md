@@ -1,15 +1,22 @@
 # D14. Changes take effect when the member makes them
 
-- **Status:** decided (dsnyder, 2026-12-09), for all three apps. Implemented on My Profile in the Members app.
-- **Principle:** a change applies as soon as the person makes it, with no extra step to "save" it. One action makes one change: tapping **Done** on a card saves that card, tapping a pill or a switch applies it, and leaving a text box saves what was typed in it. A change is never lost because the person went to another tab, closed the app or didn't scroll down.
-- **Why:** a member tapped **Done** after changing their address, reasonably took it as saved, and went to the Members tab. The change only took effect with a second **Save changes** button at the bottom of a long page, which they never saw on a phone, so it was silently lost. Our members expect a change to stick when they make it, and many won't scroll to look for a second button.
-- **Ask first only when it's risky:** a change that is hard to undo or affects someone else asks for confirmation first, in plain words that say what will happen, such as ending a member's role ("Their access ends straight away"), deleting a record, removing an address or refunding a payment. Everyday changes to one's own details, choices and settings never ask.
-- **Changing your own email address** is the one everyday change that waits (2026-12-09). A typo would send every later sign-in code to nowhere, so the new address takes effect only when the member types the 6-digit code sent to it, right on the contact card. Until then the old address keeps working, and once it changes the old address gets a notice. The confirming code can never sign anyone in (`SIGN_IN_KINDS`), because whoever owns a mistyped address receives it. The member's other changes on the card save straight away. Where: `profile_save`, `email_confirm` and `email_cancel` in `server/club/member_views/`, `EmailChangeTests`.
-- **Rules for screens:**
-  - No page-level **Save** button that gathers changes from several cards. Each card or field saves itself.
-  - An open form for one task (logging a welcome call, recording a payment) may end with one **Save** next to **Cancel**, because that tap is the action. Keep the button with the form, never far below it. An officer changing a member's record uses the same cards as the member's own Profile instead (D24).
-  - Say it worked, where it happened: a short "Saved." message, or the change visibly in place. If it didn't work, say why on that card, keep what the person typed, and leave the card open to fix.
-  - Leaving a screen with a form still open finishes it as if **Done** were tapped. If it can't be saved (a required field is empty), keep it open and say it isn't saved yet.
-  - Quick runs of taps may be gathered into one save after a moment, but must be saved before the person leaves the screen or the app.
-  - A save never redraws a card the person is still typing in.
-- **Where it applies:** `saveProfile`, `saveSoon`, `saveNow` and `leaveProfile` in `members/index.html`, and `openMember` and `sheetGuard` in `sc/index.html`; checked by `tools/qa_profile_autosave.py` and the `ux-review` skill. Follow it for every new screen in the Members, SC and Communications apps.
+- **Status:** decided (dsnyder, 2026-12-09) for all three apps; built in the Members app's Profile and the SC app's member record. Follow it on every new screen.
+
+## What holds
+
+- **A change applies as soon as it's made,** with no extra step to save it. One action makes one change: **Done** on a card saves that card, a pill or switch applies at once, and leaving a text box saves what was typed. A change is never lost because the person went to another tab, closed the app or didn't scroll down.
+- **No page-level Save button** gathering changes from several cards; each card or field saves itself. An open form for one task (logging a welcome call, recording a payment) may end with one **Save** beside **Cancel**, kept with the form, because that tap is the action. An officer changing a member's record uses the same cards as the member's own Profile (D24).
+- **Say it worked, where it happened:** a short "Saved." or the change visibly in place. If it failed, say why on that card, keep what was typed, and leave the card open.
+- **Leaving with a form open** finishes it as if **Done** were tapped. If it can't be saved (a required field is empty), it stays open and says it isn't saved yet.
+- Quick runs of taps may be gathered into one save after a moment, but are saved before the person leaves the screen or the app. A save never redraws a card the person is still typing in.
+- **Ask first only when it's risky:** a change that's hard to undo or affects someone else asks first, in plain words saying what will happen, in the app's own panel (never the browser's `confirm()`): ending a role ("Their access ends straight away"), deleting a record, removing an address, refunding a payment. Everyday changes to one's own details never ask.
+- **Changing your own email is the one everyday change that waits:** the new address takes effect only when the member types the 6-digit code sent to it, right on the contact card. Until then the old address keeps working, and afterwards it gets a notice. The confirming code can never sign anyone in (`SIGN_IN_KINDS`). The card's other changes save at once.
+
+## Why
+
+- **Saving at once** (2026-12-09): a member tapped **Done** after changing their address, took it as saved, and went to the Members tab. The change needed a second **Save changes** button at the bottom of a long page, which they never saw on a phone, so it was silently lost. Many members won't scroll to look for a second button.
+- **Email waits for a code:** a typo would send every later sign-in code to nowhere. The code can't sign anyone in because whoever owns a mistyped address receives it.
+
+## Where it applies
+
+`saveProfile`, `saveSoon`, `saveNow` and `leaveProfile` in `members/js/profile.js`, `profile-live.js` and `core.js`; `openMember` and `sheetGuard` in `sc/js/membership.js` and `core.js`; `profile_save`, `email_confirm` and `email_cancel` in `server/club/member_views/profile.py`; `EmailChangeTests` in `server/club/tests/test_signin.py`; `tools/qa_profile_autosave.py` and the `ux-review` skill.
