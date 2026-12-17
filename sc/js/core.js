@@ -1,98 +1,15 @@
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  // Each panel's content scrolls inside its card (DESIGN.md D23).
-  $$('.sheet').forEach(sh => { const w = document.createElement('div'); w.className = 'sheet-scroll'; while (sh.firstChild) w.appendChild(sh.firstChild); sh.appendChild(w); });
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // "My system" in the member's own words (DESIGN.md D31), with the simple formatting members type
-  // (owner, 2026-12-16): lines starting with *, - or a bullet make a list, "1." a numbered list,
-  // **two stars** bold and *one star* or _underscores_ italics. Escaped first, so it can only ever
-  // produce these few tags. The same function is in the other app.
-  const sysHTML = raw => {
-    const inline = t => t
-      .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[\s(])([*_])(?=\S)([^*_]+?)(?<=\S)\2(?=$|[\s).,!?:;])/g, '$1<em>$3</em>');
-    const out = [];
-    let list = null, para = [];
-    const endPara = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
-    const endList = () => { if (list) out.push(`<${list.kind}>${list.items.map(i => `<li>${i}</li>`).join('')}</${list.kind}>`); list = null; };
-    for (const line of esc(raw).split('\n')) {
-      const t = line.trim();
-      const ol = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
-      const ul = /^\*[^*]+\*$/.test(t) ? null : /^(?:[-\u2022\u2013]\s+|\*(?!\*)\s*)(.+)$/.exec(t);
-      const kind = ol ? 'ol' : ul ? 'ul' : null;
-      if (kind) {
-        endPara();
-        if (!list || list.kind !== kind) { endList(); list = { kind, items: [] }; }
-        list.items.push(inline((ol || ul)[1]));
-      } else if (!t) { endList(); endPara(); }
-      else { endList(); para.push(inline(t.replace(/^#{1,6}\s+(.+)$/, '**$1**'))); }
-    }
-    endList(); endPara();
-    return out.join('');
-  };
-  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- Theme: the same choice as the Members app (same key) ---------- */
-  const root = document.documentElement;
-  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-  let pref = 'auto';
-  // Say phone, tablet or computer as the Members app does (pointer type, then screen size); "device" until then.
   const listAnd = arr => arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`;
-  const DEVICE = !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
   // Email and phone as links only where they work, as in the Members app (DESIGN.md D34): a Call link
   // on a computer opens a "Pick an app" box that goes nowhere, and most tablets can't call.
   const telLink = ph => DEVICE === 'phone' ? `<a class="plain num" href="tel:${esc(ph.replace(/[^0-9+]/g, ''))}">${esc(ph)}</a>` : `<span class="num copyable">${esc(ph)}</span>`;
   const mailLink = em => DEVICE !== 'computer' ? `<a class="plain" href="mailto:${esc(em)}">${esc(em)}</a>` : `<span class="copyable">${esc(em)}</span>`;
-  document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });
-  try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
-  const deviceRoom = () => {
-    const host = root.dataset.theme;
-    if (host === 'light') return 'light';
-    if (host === 'dark') return 'dim';
-    return darkQuery.matches ? 'dim' : 'light';
-  };
-  const applyRoom = () => {
-    const room = pref === 'auto' ? deviceRoom() : pref;
-    root.dataset.room = room;
-    $('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
-    $$('#display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
-  };
-  $$('#display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
-    pref = b.dataset.pref;
-    try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
-    applyRoom();
-  }));
-  darkQuery.addEventListener('change', applyRoom);
-  new MutationObserver(applyRoom).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  applyRoom();
 
   /* ---------- Small helpers ---------- */
   const toTop = () => { const m = $('#main'), behavior = calm() ? 'auto' : 'smooth'; if (m.scrollHeight > m.clientHeight) m.scrollTo({ top: 0, behavior }); window.scrollTo({ top: 0, behavior }); };
   let toastTimer;
-  /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const installedHere = () => { try { return localStorage.getItem(window.azavInstalledKey) === '1'; } catch (e) { return false; } };
-  const showInstall = () => {
-    const can = !!window.azavInstall && !standalone();
-    // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
-    // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
-    const inMembersApp = fromMembersApp && !can && !installedHere();
-    const manual = inMembersApp || (!can && installWaited && !installAsked && !standalone() && !installedHere()) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
-    document.querySelectorAll('[data-install-card]').forEach(c => {
-      c.hidden = !can && !manual;
-      c.querySelector('[data-install]').hidden = !can;
-      const m = c.querySelector('[data-install-manual]');
-      m.hidden = !manual;
-      m.textContent = inMembersApp
-        ? `You opened this from inside the Members app, which can't install a second app. ${DEVICE === 'computer' ? 'Click' : 'Tap'} \u22EE at the top right and choose Open in Chrome. The Install button is there.`
-        : matchMedia('(pointer: coarse)').matches
-        ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
-        : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
-    });
-  };
   // Opened from the installed Members app's Profile button (it adds ?from=members-app). Remembered for this tab.
-  let fromMembersApp = false;
   try {
     if (new URLSearchParams(location.search).get('from') === 'members-app') {
       sessionStorage.setItem('azav-from-members-app', '1');
@@ -101,20 +18,7 @@
     }
     fromMembersApp = sessionStorage.getItem('azav-from-members-app') === '1';
   } catch (e) {}
-  let installWaited = false, installAsked = false;  // asked: Chrome's install was shown; wait for a new offer
-  setTimeout(() => { installWaited = true; showInstall(); }, 4000);
-  document.addEventListener('azav-installable', () => { installAsked = false; showInstall(); });
-  addEventListener('appinstalled', () => { window.azavInstall = null; showInstall(); });
-  document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async () => {
-    const offer = window.azavInstall;
-    if (!offer) return showInstall();
-    window.azavInstall = null;  // Chrome's offer can be used once
-    installAsked = true;
-    showInstall();
-    offer.prompt();
-    try { await offer.userChoice; } catch (e) {}
-  }));
-  showInstall();
+  showInstall();  // now that this app knows whether it came from the Members app
   const toast = msg => {
     $('#toast-msg').textContent = msg;
     $('#toast').hidden = false;
@@ -128,23 +32,7 @@
   $$('[data-toggle-row]').forEach(row => row.addEventListener('click', () => $('.switch', row).click()));
 
   /* ---------- The club's server ---------- */
-  const csrfToken = () => decodeURIComponent((document.cookie.match(/(?:^|; )azav_csrf=([^;]*)/) || [])[1] || '');
-  const api = async (path, data) => {
-    const opts = { credentials: 'same-origin', headers: {} };
-    if (data !== undefined) {
-      opts.method = 'POST';
-      opts.headers = { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() };
-      opts.body = JSON.stringify(data);
-    }
-    let r;
-    try { r = await fetch('/api/' + path, opts); }
-    catch (e) { throw Object.assign(new Error("We couldn't reach the club's server. Check the connection and try again."), { status: 0 }); }
-    let j = {};
-    try { j = await r.json(); } catch (e) {}
-    if (r.status === 401) { showSignIn(); }
-    if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), { status: r.status, data: j });
-    return j;
-  };
+  const onSignedOut = () => showSignIn();  // used by api() in common/app.js
   const fail = e => toast(e.message);
 
   /* ---------- Sheets ---------- */
@@ -197,7 +85,6 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#face-scrim').hidden) closeFace(); else if (askDone) askDone(false); else closeSheets(); } });
 
   /* ---------- Dates and statuses (the server decides; this only words it) ---------- */
-  const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const fmtLong = s => isoDate(s).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const fmtShort = s => isoDate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   let ME = null, DUES = '35.00';

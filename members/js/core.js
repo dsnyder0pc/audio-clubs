@@ -1,75 +1,4 @@
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  // Each panel's content scrolls inside its card (DESIGN.md D23).
-  $$('.sheet').forEach(sh => { const w = document.createElement('div'); w.className = 'sheet-scroll'; while (sh.firstChild) w.appendChild(sh.firstChild); sh.appendChild(w); });
 
-  /* ---------- Theme: "Match my device" (phone, tablet or computer) by default, or a member's own choice ---------- */
-  const root = document.documentElement;
-  const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-  let pref = 'auto';
-  try { const s = localStorage.getItem('azav-display'); if (s === 'dim' || s === 'light') pref = s; } catch (e) {}
-  const deviceRoom = () => {
-    const host = root.dataset.theme; // set by the claude.ai viewer, if any
-    if (host === 'light') return 'light';
-    if (host === 'dark') return 'dim';
-    return darkQuery.matches ? 'dim' : 'light';
-  };
-  const applyRoom = () => {
-    const room = pref === 'auto' ? deviceRoom() : pref;
-    root.dataset.room = room;
-    $('meta[name="theme-color"]').content = room === 'light' ? '#F6F2EB' : '#121417';
-    $$('.display-choice [data-pref]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pref === pref)));
-  };
-  // The Display card lives in My Profile. Visitors and signed-out members can't reach Profile,
-  // so Join and Sign in carry a copy at the bottom (owner, 2026-12-11). All copies stay in step.
-  $$('[data-display-slot]').forEach((slot, i) => {
-    const c = $('#display-card').cloneNode(true);
-    c.removeAttribute('id');
-    c.querySelector('#display-title').id = 'display-title-' + i;
-    c.querySelector('.display-choice').setAttribute('aria-labelledby', 'display-title-' + i);
-    slot.replaceWith(c);
-  });
-  $$('.display-choice [data-pref]').forEach(b => b.addEventListener('click', () => {
-    pref = b.dataset.pref;
-    try { pref === 'auto' ? localStorage.removeItem('azav-display') : localStorage.setItem('azav-display', pref); } catch (e) {}
-    applyRoom();
-  }));
-  darkQuery.addEventListener('change', applyRoom);
-  const hostWatch = new MutationObserver(applyRoom);
-  hostWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  applyRoom();
-  /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const installedHere = () => { try { return localStorage.getItem(window.azavInstalledKey) === '1'; } catch (e) { return false; } };
-  const showInstall = () => {
-    const can = !!window.azavInstall && !standalone();
-    // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
-    // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
-    const manual = !can && installWaited && !installAsked && !standalone() && !installedHere() && !/iPhone|iPad|iPod/.test(navigator.userAgent);
-    document.querySelectorAll('[data-install-card]').forEach(c => {
-      c.hidden = !can && !manual;
-      c.querySelector('[data-install]').hidden = !can;
-      const m = c.querySelector('[data-install-manual]');
-      m.hidden = !manual;
-      m.textContent = matchMedia('(pointer: coarse)').matches
-        ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
-        : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
-    });
-  };
-  let installWaited = false, installAsked = false;  // asked: Chrome's install was shown; wait for a new offer
-  setTimeout(() => { installWaited = true; showInstall(); }, 4000);
-  document.addEventListener('azav-installable', () => { installAsked = false; showInstall(); });
-  addEventListener('appinstalled', () => { window.azavInstall = null; showInstall(); });
-  document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async () => {
-    const offer = window.azavInstall;
-    if (!offer) return showInstall();
-    window.azavInstall = null;  // Chrome's offer can be used once
-    installAsked = true;
-    showInstall();
-    offer.prompt();
-    try { await offer.userChoice; } catch (e) {}
-  }));
-  showInstall();
   /* ---------- Image fallback ---------- */
   $$('.photo img').forEach(img => {
     const fail = () => img.parentElement.classList.add('noimg');
@@ -153,7 +82,6 @@
   const fmtMD = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   // With the year: "a reminder in December" read as this December when it meant next year's (2026-12-12).
   const monthName = d => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const membership = { end: null, renewed: false, kind: 'none' };  // filled from /api/me
   const statusOf = () => {
     if (!membership.end) return 'lapsed';
@@ -235,8 +163,6 @@
   };
 
   /* ---------- Season selectors ---------- */
-  const primaryTag = s => ({ 'Summer Away': 'Winter home in Arizona', 'Winter Away': 'Summer home in Arizona' })[s] || 'Home in Arizona';
-  const seasonTag = s => ({ 'Summer Away': 'Summer address', 'Winter Away': 'Winter address', 'Occasional': 'Second address' })[s] || 'Second address';
   const wireSeason = (group, onPick) => {
     $$('.seg-option', group).forEach(opt => opt.addEventListener('click', () => {
       $$('.seg-option', group).forEach(o => o.setAttribute('aria-checked', String(o === opt)));

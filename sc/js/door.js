@@ -203,13 +203,6 @@
     checkIn({ code: text }, true);
   };
   const scan = { stream: null, raf: 0, detector: null, busy: false, last: 0, canvas: null, lastCode: '', lastAt: 0 };
-  let jsqrLoading = null;
-  const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = '../vendor/jsQR-1.4.0.js';
-    s.onload = ok; s.onerror = () => { jsqrLoading = null; no(new Error('jsqr')); };
-    document.head.appendChild(s);
-  }));
   const scanError = msg => { const e = $('#scan-error'); e.textContent = msg; e.hidden = !msg; };
   const scanUI = on => { $('#scanner').hidden = !on; $('#scan-start').hidden = on; $('#scan-stop').hidden = !on; };
   const decode = async video => {

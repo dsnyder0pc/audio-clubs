@@ -1,5 +1,4 @@
   /* ---------- Payments ---------- */
-  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   $('[data-goto-door]').addEventListener('click', () => showTab('door', true));
   const renderPayments = async () => {
     let r;

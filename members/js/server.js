@@ -1,23 +1,6 @@
   /* =====================================================================
      LIVE: the club's server. Sign-in, payments and my record come from /api.
      ===================================================================== */
-  const csrfToken = () => decodeURIComponent((document.cookie.match(/(?:^|; )azav_csrf=([^;]*)/) || [])[1] || '');
-  const api = async (path, data) => {
-    const opts = { credentials: 'same-origin', headers: {} };
-    if (data !== undefined) {
-      opts.method = 'POST';
-      opts.headers = { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() };
-      opts.body = JSON.stringify(data);
-    }
-    let r;
-    try { r = await fetch('/api/' + path, opts); }
-    catch (e) { throw Object.assign(new Error("We couldn't reach the club's server. Check your connection and try again."), { status: 0 }); }
-    let j = {};
-    try { j = await r.json(); } catch (e) {}
-    if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), { status: r.status, data: j });
-    return j;
-  };
-  const isoDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   let ME = null, SITE = {};
   /* Club meetings on the Meetings tab, and the Zoom call (DESIGN.md D37). The server sends the Zoom link only
      to welcomed members in good standing: someone lets people in by sight, so a newcomer the club

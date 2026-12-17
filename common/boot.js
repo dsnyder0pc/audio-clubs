@@ -1,3 +1,5 @@
+/* Shared by both apps and loaded last: picking up a new version by itself (DESIGN.md D30), then
+   starting the app. Each app defines its own APP_BUSY and boot(). */
   /* ---------- Picking up a new version by itself (owner, 2026-12-15) ----------
      The page is served "no-cache" with an ETag, so a reload always gets the newest code. Every 20
      minutes while the app is open, and when it comes back into view, ask the server whether the

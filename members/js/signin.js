@@ -12,12 +12,6 @@
     dec: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer,
     enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   };
-  // Say "phone" on a phone, "tablet" on a tablet and "computer" on a computer, and "tap" only where people tap.
-  const TOUCH = matchMedia('(pointer: coarse)').matches;
-  const DEVICE = !TOUCH ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
-  const TAP = TOUCH ? 'Tap' : 'Click';
-  document.querySelectorAll('[data-tap]').forEach(s => { s.textContent = TAP; });  // "Click" on a computer
-  document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });  // Display card, and any other device words in the page
   const PK_KEY = 'azav-passkey';  // which of my passkeys lives on this phone
   const hasPasskeyHere = () => {
     let id = null; try { id = localStorage.getItem(PK_KEY); } catch (e) {}

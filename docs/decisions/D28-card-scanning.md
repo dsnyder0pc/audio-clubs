@@ -7,3 +7,4 @@
 - **Guessing:** a card code is 8 characters from 32, so it can't be guessed except by brute force. After 12 cards that don't show anyone in an hour, scanning stops for that member for the hour.
 - **Devices:** the scan button shows only on a touch screen. On a computer the card explains that scanning is done on a phone or tablet, and still lists the people met and the notes.
 - **Where it applies:** `Met` (migration `0018`); `met_scan`, `met_list`, `met_note`, `met_forget` and `_member_card` in `server/club/member_views.py` (`/api/met...`); `MetTests` in `server/club/tests.py`; `#met-card`, `#met-scrim` and the scanning code in `members/index.html` (copied from the SC door, as each app stays one file).
+- **On a computer** (owner, 2026-12-16): no scan button, since there's no camera to scan with, and the card says to open the Members app on a phone or tablet and go to its Meetings tab.

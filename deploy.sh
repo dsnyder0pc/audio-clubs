@@ -12,7 +12,7 @@ set -euo pipefail
 : "${DEPLOY_TARGET:?Set DEPLOY_TARGET=host:/path/to/webroot}"
 cd "$(dirname "$0")"
 
-pages=(index.html members/index.html sc/index.html members/app.css sc/app.css members/js/*.js sc/js/*.js privacy.html switch.js members/manifest.webmanifest sc/manifest.webmanifest
+pages=(index.html members/index.html sc/index.html members/app.css sc/app.css members/js/*.js sc/js/*.js common/*.js common/*.css privacy.html switch.js members/manifest.webmanifest sc/manifest.webmanifest
        site.css calendar/index.html join/index.html upcoming-events/index.html past-events/index.html
        2026-event-reviews/index.html 2026-newsletters/index.html steering-committee/index.html)
 never=(assets/home-cinema-placeholder.webp)
@@ -25,6 +25,13 @@ list=$(mktemp); trap 'rm -f "$list"' EXIT
 for p in "${pages[@]}"; do [[ -f $p ]] && echo "$p"; done >>"$list"
 [[ -d vendor ]] && find vendor -type f >>"$list"
 [[ -f robots.txt ]] && echo robots.txt >>"$list"
+# Every stamped CSS and JS file an app page loads must be on the list (a missed common/*.css once left both apps unstyled).
+for page in members/index.html sc/index.html; do
+  for f in $(grep -oE '(src|href)="[^"]+\.(js|css)\?v=' "$page" | sed -E 's/^(src|href)="//; s/\?v=$//'); do
+    if [[ $f == /* ]]; then f=${f#/}; else f=$(realpath -m --relative-to=. "$(dirname "$page")/$f"); fi
+    grep -qxF "$f" "$list" || { echo "$page loads $f, which deploy.sh doesn't send. Add it to pages." >&2; exit 1; }
+  done
+done
 grep -ohE "assets/[^\"' )]+" "${pages[@]}" 2>/dev/null | sort -u >>"$list" || true
 
 for n in "${never[@]}"; do

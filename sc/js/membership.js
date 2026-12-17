@@ -84,18 +84,8 @@
      changing a record does what the member does (DESIGN.md D24): Contact info and each address
      have Edit, then Done or Cancel; interests save as they're tapped; Lifetime asks first. Officers
      see the Edit buttons; other SC roles see the same cards to read. Each save is one audit entry. */
-  // Keep these in step with the same helpers in members/index.html.
-  const addrText = a => `${esc(a.line1)}${a.line2 ? ', ' + esc(a.line2) : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}`;
-  const primaryTag = s => ({ 'Summer Away': 'Winter home in Arizona', 'Winter Away': 'Summer home in Arizona' })[s] || 'Home in Arizona';
-  const seasonTag = s => ({ 'Summer Away': 'Summer address', 'Winter Away': 'Winter address', 'Occasional': 'Second address' })[s] || 'Second address';
-  const seasonOptions = (sel) => [
-    ['Summer Away', 'Winter AZ / Summer Away', 'Here October to April, away May to September'],
-    ['Winter Away', 'Summer AZ / Winter Away', 'Away during the cooler months'],
-    ['Occasional', 'Occasional / year-round', 'Cabin, family home or business address']
-  ].map(([v, t, s]) => `<button type="button" class="seg-option" role="radio" aria-checked="${v === sel}" data-season="${v}"><span class="dot"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('');
   const pfield = (id, label, val, attrs = '', optional = false) =>
     `<div class="field"><label for="${id}">${label}${optional ? ' <span class="optional">(optional)</span>' : ''}</label><input class="input" id="${id}" value="${esc(val ?? '')}" ${attrs}></div>`;
-  const TAP = DEVICE === 'computer' ? 'Click' : 'Tap';
 
   const openMember = async id => {
     let p;

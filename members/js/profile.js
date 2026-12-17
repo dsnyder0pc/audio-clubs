@@ -7,35 +7,7 @@
     ]
   };
   const editing = { contact: false, addr: [false, false], confirmRemove: false };
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // "My system" in the member's own words (DESIGN.md D31), with the simple formatting members type
-  // (owner, 2026-12-16): lines starting with *, - or a bullet make a list, "1." a numbered list,
-  // **two stars** bold and *one star* or _underscores_ italics. Escaped first, so it can only ever
-  // produce these few tags. The same function is in the other app.
-  const sysHTML = raw => {
-    const inline = t => t
-      .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[\s(])([*_])(?=\S)([^*_]+?)(?<=\S)\2(?=$|[\s).,!?:;])/g, '$1<em>$3</em>');
-    const out = [];
-    let list = null, para = [];
-    const endPara = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
-    const endList = () => { if (list) out.push(`<${list.kind}>${list.items.map(i => `<li>${i}</li>`).join('')}</${list.kind}>`); list = null; };
-    for (const line of esc(raw).split('\n')) {
-      const t = line.trim();
-      const ol = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
-      const ul = /^\*[^*]+\*$/.test(t) ? null : /^(?:[-\u2022\u2013]\s+|\*(?!\*)\s*)(.+)$/.exec(t);
-      const kind = ol ? 'ol' : ul ? 'ul' : null;
-      if (kind) {
-        endPara();
-        if (!list || list.kind !== kind) { endList(); list = { kind, items: [] }; }
-        list.items.push(inline((ol || ul)[1]));
-      } else if (!t) { endList(); endPara(); }
-      else { endList(); para.push(inline(t.replace(/^#{1,6}\s+(.+)$/, '**$1**'))); }
-    }
-    endList(); endPara();
-    return out.join('');
-  };
   let dirty = false;  // a change not yet saved (saving starts by itself; see saveProfile)
   const markDirty = () => saveSoon();
 
@@ -86,12 +58,6 @@
         </div>
       </div>`;
   };
-  const addrText = a => `${esc(a.line1)}${a.line2 ? ', ' + esc(a.line2) : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}`;
-  const seasonOptions = (sel) => [
-    ['Summer Away', 'Winter AZ / Summer Away', 'Here October to April, away May to September'],
-    ['Winter Away', 'Summer AZ / Winter Away', 'Away during the cooler months'],
-    ['Occasional', 'Occasional / year-round', 'Cabin, family home or business address']
-  ].map(([v, t, s]) => `<button type="button" class="seg-option" role="radio" aria-checked="${v === sel}" data-season="${v}"><span class="dot"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('');
 
   // Which address is the Arizona home the drive times start from (as on the server, server/club/geo.py).
   const azIndex = () => profile.addresses.findIndex(a => ['AZ', 'ARIZONA', ''].includes(String(a.state || '').trim().toUpperCase()) && (a.line1 || a.zip));

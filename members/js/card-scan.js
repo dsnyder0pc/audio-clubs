@@ -2,22 +2,16 @@
      The camera reads the code on their club card (the Meetings tab), and the server shows what the Members tab would
      show this member, never more. Notes are this member's own and save as they type (D14). */
   const MET = { open: null, stream: null, raf: 0, busy: false, last: 0, detector: null, canvas: null, saveTimer: 0, saving: null };
-  let jsqrLoading = null;
-  const loadJsQR = () => jsqrLoading || (jsqrLoading = new Promise((ok, no) => {
-    const el = document.createElement('script');
-    el.src = '../vendor/jsQR-1.4.0.js';
-    el.onload = ok; el.onerror = () => { jsqrLoading = null; no(new Error('jsqr')); };
-    document.head.appendChild(el);
-  }));
   const metMsg = (text, bad) => { const m = $('#met-msg'); m.textContent = text || ''; m.hidden = !text; m.classList.toggle('bad', !!bad); };
   // A phone or tablet can scan; a computer can't (D28).
   const metCanScan = () => matchMedia('(pointer: coarse)').matches;
   const paintMetIntro = () => {
     const scan = metCanScan();
     $('#met-scan-btn').hidden = !scan;
+    // A computer has no camera to scan with, so it says where to go instead (owner, 2026-12-16).
     $('#met-intro').textContent = scan
       ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan gets a star on the Members tab."
-      : "At a gathering, open Meetings on your phone or tablet and scan another member's card. Everyone you scan gets a star on the Members tab.";
+      : "To scan another member's club card at a gathering, open the Members app on your phone or tablet and go to its Meetings tab. Everyone you scan gets a star on the Members tab.";
   };
 
   const metDecode = async video => {

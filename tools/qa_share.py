@@ -175,7 +175,7 @@ with sync_playwright() as p:
             for tab in ("members", "card", "profile"):
                 go(pg, tab)
                 # "Phone number" and "phone can get texts" mean the member's own phone, not this device (D34).
-                vis = re.sub(r"phone number|phone can get texts", "number", pg.inner_text("main"), flags=re.I).replace("open Meetings on your phone or tablet", "").replace("so use a phone or tablet", "")
+                vis = re.sub(r"phone number|phone can get texts", "number", pg.inner_text("main"), flags=re.I).replace("open the Members app on your phone or tablet", "").replace("so use a phone or tablet", "")
                 words += [(tab, m) for m in re.findall(r"[^.\n]*\b(?:phone|tap)\b[^.\n]*", vis, re.I)]
             check("computer: no device words", not words, str(words[:4]))
         check(f"{dev}: no page errors", not pg.errs, str(pg.errs))
