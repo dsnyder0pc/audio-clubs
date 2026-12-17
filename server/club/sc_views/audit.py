@@ -33,7 +33,7 @@ def _audit_text(e):
         "handoff-day": f"{who} set the day to hand their collected dues to the Treasurer",
         "handoff-received": f"{who} marked the dues {whom} collected as received and deposited",
         "handoff-reminders": "The app sent the morning's reminders about dues for the Treasurer",
-        "met-list": f"{who} looked at the people they've met",
+        "met-list": f"{who} looked at the people they've met",  # no longer written (D28); kept so older entries still read
         "met-scan-unknown": f"{who} scanned a card that isn't current",
         "door-scan-unknown": f"{who} scanned a card the app didn't recognize",
         "door-checkin": f"{who} checked {whom} in at the door",

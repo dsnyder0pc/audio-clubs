@@ -33,7 +33,6 @@ urlpatterns = [
     path("interest-counts", m.interest_counts),
     path("nearby", m.nearby),
     path("finder", m.finder),
-    path("met", m.met_list),
     path("met/scan", m.met_scan),
     path("met/<int:pk>/note", m.met_note),
     path("met/<int:pk>/forget", m.met_forget),

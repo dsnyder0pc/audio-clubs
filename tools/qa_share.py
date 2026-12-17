@@ -84,7 +84,7 @@ with sync_playwright() as p:
     # Rapid double flip: the server ends where the screen does.
     bob.locator("#met-give-phone-row").click(); bob.locator("#met-give-phone-row").click(); bob.wait_for_timeout(1200)
     screen = bob.get_attribute("#met-give-phone", "aria-checked")
-    server = next(m for m in api(bob, "met")["met"] if m["name"] == "Linda Park")["give_phone"]
+    server = next(m for m in api(bob, "finder")["members"] if m["name"] == "Linda Park").get("give_phone")
     check("double tap: screen and server agree", str(server).lower() == screen, f"screen {screen}, server {server}")
     bob.click("#met-close")
 

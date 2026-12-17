@@ -13,13 +13,12 @@
 
 - **The same card as the Members tab:** scanning shows no more than the member could already see (CLAUDE.md, privacy rules).
 - **One message for every card that shows no one:** different messages would tell a scanner who has lapsed.
-- **Touch screen only:** a webcam could scan in theory, but no one brings a laptop to a gathering or holds a phone up to one (owner, 2026-12-16).
-- **No list on Meetings** (owner, 2026-12-16): the star and the Only your people filter on the Members tab cover it.
+- **No list on Meetings** (owner, 2026-12-16): the star and the Only your people filter on the Members tab cover it, so its endpoint (`/api/met`) was removed too.
 
 ## Open
 
-- `met_list` (`/api/met`) is no longer called by any page since the list left Meetings. Remove it, or keep it for a later screen.
+- **Scanning on a computer:** the Members app offers it only with a touch screen. A laptop webcam reads club cards well: the owner checked themselves in on a laptop with the SC app's door scanner (2026-12-16). So the Members app could offer scanning wherever it finds a camera. For the owner to decide.
 
 ## Where it applies
 
-`Met` (migration `0018`); `met_scan`, `met_note`, `met_forget`, `met_list` and `SCAN_MISSES_PER_HOUR` in `server/club/member_views/card_scan.py`; `_member_card` in `members.py`; `#met-card`, `#met-scrim` and the scanning code in `members/js/card-scan.js` (adapted from the SC door's scanner); `MetTests` in `server/club/tests/test_sharing.py`.
+`Met` (migration `0018`); `met_scan`, `met_note`, `met_forget` and `SCAN_MISSES_PER_HOUR` in `server/club/member_views/card_scan.py`; `_member_card` in `members.py`; `#met-card`, `#met-scrim` and the scanning code in `members/js/card-scan.js` (adapted from the SC door's scanner); `MetTests` in `server/club/tests/test_sharing.py`.

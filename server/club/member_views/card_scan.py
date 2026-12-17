@@ -3,7 +3,7 @@ import re
 from datetime import timedelta
 
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_POST
 
 from .. import rules
 from ..models import AuditEntry, Met, Person
@@ -70,23 +70,6 @@ def met_scan(request):
         m.save(update_fields=["last_at", "scanned", "first_at"])
     audit(request, "members", "met-scan", p)
     return ok({"met": _met_out(m, me), "again": not made})
-
-
-@require_GET
-@signed_in
-def met_list(request):
-    """The people I've scanned, newest first, while each is still an approved member."""
-    me, no = _scanner(request)
-    if no:
-        return no
-    rows = [m for m in Met.objects.filter(owner=me).select_related("person").order_by("-last_at")
-            if not m.person.removed_on and rules.named(m.person)]
-    near, _ = _drive_times(me, [m.person for m in rows])
-    mins = {p.pk: t for p, t in (near or [])}
-    theirs = _grants_to(me, [m.person for m in rows])
-    if rows:
-        audit(request, "members", "met-list", detail=f"{len(rows)} people")
-    return ok({"met": [_met_json(m, mins.get(m.person_id), theirs.get(m.person_id)) for m in rows]})
 
 
 def _my_met(request, pk):

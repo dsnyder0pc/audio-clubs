@@ -7,6 +7,11 @@ from club.models import AuditEntry, Met, Payment, Person, Role
 from club.tests.base import HOME, Base
 
 
+def my_people(client):
+    """Who the signed-in member has starred on the Members tab: the finder rows that are theirs (D33)."""
+    return [m["pid"] for m in client.get("/api/finder").json()["members"] if "id" in m]
+
+
 class MetTests(Base):
     """Scanning another member's club card (DESIGN.md D28): an approved member sees what the Members
     tab would show them, keeps a private note, and learns nothing the tab wouldn't tell them."""
@@ -37,7 +42,7 @@ class MetTests(Base):
         self.assertTrue(r["again"])
         self.assertEqual(Met.objects.filter(owner=self.bob).count(), 1)
         self.assertTrue(AuditEntry.objects.filter(actor=self.bob, action="met-scan", subject=self.friend).exists())
-        self.assertEqual([x["name"] for x in self.client.get("/api/met").json()["met"]], [self.friend.name])
+        self.assertEqual(my_people(self.client), [self.friend.pk])
 
     def test_cards_that_arent_current_tell_nothing(self):
         self.assertEqual(self.scan(self.candidate.card_token).json(), {"new": True})
@@ -52,13 +57,12 @@ class MetTests(Base):
     def test_only_approved_members_scan(self):
         self.client.post("/api/auth/signout")
         self.assertEqual(self.scan(self.friend.card_token).status_code, 401)
-        self.assertEqual(self.client.get("/api/met").status_code, 401)
         for who in (self.candidate, self.lapsed):
             self.client.post("/api/auth/signout")
             self.sign_in_as(who)
             self.assertEqual(self.scan(self.friend.card_token).status_code, 403)
-            self.assertEqual(self.client.get("/api/met").status_code, 403)
         self.assertEqual(self.client.get("/api/met/scan").status_code, 405)
+        self.assertEqual(self.client.get("/api/met").status_code, 404, "the old list endpoint is gone")
 
     def test_notes_are_private_to_whoever_wrote_them(self):
         mid = self.scan(self.friend.card_token).json()["met"]["id"]
@@ -71,7 +75,7 @@ class MetTests(Base):
         self.sign_in_as(self.friend)
         self.assertEqual(self.post(f"/api/met/{mid}/note", {"note": "mine now"}).status_code, 404)
         self.assertEqual(self.post(f"/api/met/{mid}/forget").status_code, 404)
-        self.assertEqual(self.client.get("/api/met").json()["met"], [])
+        self.assertEqual(my_people(self.client), [])
         self.assertNotIn("x" * 50, self.client.get("/api/me").content.decode())
         self.client.post("/api/auth/signout")
         self.sign_in_as(self.bob)
@@ -86,7 +90,7 @@ class MetTests(Base):
         self.friend.household_of = None
         self.friend.save()
         self.assertNotIn(rules.status(self.friend), ("current", "soon", "grace", "lifetime"))
-        self.assertEqual(self.client.get("/api/met").json()["met"], [])
+        self.assertEqual(my_people(self.client), [])
         self.assertEqual(Met.objects.count(), 1, "kept, in case they renew")
 
     def test_guessing_card_codes_is_cut_off(self):
@@ -201,7 +205,7 @@ class MemberPanelNoteTests(Base):
         self.assertEqual((r["note"], r["scanned"], r["name"], r["pid"]), ("Ask about her Rega", False, "Linda Park", self.linda.pk))
         card = {m["pid"]: m for m in self.client.get("/api/finder").json()["members"]}[self.linda.pk]
         self.assertEqual(card["note"], "Ask about her Rega")
-        self.assertIn(self.linda.pk, [m["pid"] for m in self.client.get("/api/met").json()["met"]])
+        self.assertIn(self.linda.pk, my_people(self.client))
         self.note(self.linda, "Ask about her Rega P8")
         self.assertEqual(Met.objects.get(owner=self.bob, person=self.linda).note, "Ask about her Rega P8")
         self.assertEqual(self.note(self.linda, "").json()["met"], None)
@@ -264,7 +268,7 @@ class ShareWithOneMemberTests(Base):
     def test_sharing_with_one_member(self):
         r = self.share(self.linda, phone=True).json()["met"]
         self.assertEqual((r["give_phone"], r["give_email"], r["scanned"]), (True, False, False))
-        self.assertEqual([m["pid"] for m in self.client.get("/api/met").json()["met"]], [self.linda.pk], "on Bob's list")
+        self.assertEqual(my_people(self.client), [self.linda.pk], "on Bob's list")
         self.assertTrue(AuditEntry.objects.filter(actor=self.bob, action="met-share", subject=self.linda, detail="phone on").exists())
         bob = self.card_of(self.bob, self.linda)
         self.assertEqual((bob["phone"], bob["personal"], bob["texts"]), ("623-555-0182", ["phone"], False))
