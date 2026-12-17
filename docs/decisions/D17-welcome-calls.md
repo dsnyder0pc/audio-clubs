@@ -9,4 +9,4 @@
   - Approval emails the new member, and the audit log records who approved them.
 - **Members from the club's membership sheet count as already welcomed (owner, 2026-12-09).** Only people who join in the app get the call (D15).
 - **Why:** the welcome call is how the club meets new people before they see other members' names (D13), so it should be the easy, obvious path, and the shortcut should be visible but deliberate.
-- **Where it applies:** `rules.apply_join_payment`, `rules.approve` and `rules.a6_on`; `candidates`, `log_call` and `approve` in `server/club/sc_views.py`; the Welcome tab and call panel in `sc/index.html`; `tools/qa_sc_review.py`.
+- **Where it applies:** `rules.apply_join_payment`, `rules.approve` and `rules.a6_on`; `candidates`, `log_call` and `approve` in `server/club/sc_views/`; the Welcome tab and call panel in `sc/index.html`; `tools/qa_sc_review.py`.

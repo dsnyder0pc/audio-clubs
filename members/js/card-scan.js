@@ -8,7 +8,8 @@
   const paintMetIntro = () => {
     const scan = metCanScan();
     $('#met-scan-btn').hidden = !scan;
-    // A computer has no camera to scan with, so it says where to go instead (owner, 2026-12-16).
+    // Scanning is offered only with a touch screen. A computer's webcam could scan in theory, but no one brings a
+    // laptop to a gathering or holds a phone up to one, so a computer says where to go instead (owner, 2026-12-16).
     $('#met-intro').textContent = scan
       ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan gets a star on the Members tab."
       : "To scan another member's club card at a gathering, open the Members app on your phone or tablet and go to its Meetings tab. Everyone you scan gets a star on the Members tab.";

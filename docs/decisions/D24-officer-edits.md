@@ -5,4 +5,4 @@
 - **Why:** the owner (2026-12-13): the same action by a different person should feel identical in both apps. The earlier "Edit details and status" screen was a long form with its own save behavior and a "Saved." popup on every tap, unlike Profile.
 - **Audit:** each Done, address, interest change or switch is one `member-edit` entry, listing only what really changed (`person_edit` compares like with like). Saving returns the whole record, so the panel redraws without opening the record again, which would add a `member-view` entry.
 - **Keep in step:** the address helpers (`addrText`, `primaryTag`, `seasonTag`, `seasonOptions`) are copied in `members/index.html` and `sc/index.html`. A change to the Profile cards needs the same change in `openMember`, and the `qa-test` skill compares the two.
-- **Where it applies:** `openMember` in `sc/index.html`; `person` and `person_edit` (`_record`) in `server/club/sc_views.py`; `OfficerEditTests`.
+- **Where it applies:** `openMember` in `sc/index.html`; `person` and `person_edit` (`_record`) in `server/club/sc_views/`; `OfficerEditTests`.
