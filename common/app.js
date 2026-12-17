@@ -17,6 +17,22 @@
   document.querySelectorAll('[data-tap]').forEach(s => { s.textContent = TAP; });  // "Click" on a computer
   document.querySelectorAll('[data-device]').forEach(s => { s.textContent = DEVICE; });  // the Display card, and any other device words
 
+  /* ---------- A camera to scan club cards with (DESIGN.md D28) ----------
+     Both apps ask this one question, so scanning is offered in both or in neither (owner, 2026-12-16): the SC
+     app's door and the Members app's Met someone?. Chrome lists the cameras without asking permission (only
+     their names wait for it). Where the browser can't list devices, assume a camera; the scan says so if it
+     won't start. fn runs with the answer now, and again when a camera is plugged in or taken out. */
+  const hasCamera = async () => {
+    const md = navigator.mediaDevices;
+    if (!window.isSecureContext || !md || !md.getUserMedia) return false;
+    if (!md.enumerateDevices) return true;
+    try { return (await md.enumerateDevices()).some(d => d.kind === 'videoinput'); } catch (e) { return true; }
+  };
+  const onCamera = fn => {
+    hasCamera().then(fn);
+    try { navigator.mediaDevices.addEventListener('devicechange', () => hasCamera().then(fn)); } catch (e) { /* no device events */ }
+  };
+
   /* ---------- Display: "Match my device" by default, or the person's own choice, shared by both apps (azav-display) ---------- */
   const root = document.documentElement;
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');

@@ -61,7 +61,9 @@ check-in, makes the next run fail for reasons that aren't bugs.
    none, where fingerprint or face must never be offered). Example (2026-12-12): the owner,
    on Firefox on a Linux tower with no reader or camera, was asked to "look at your phone"
    to set up fingerprint or face. `tools/qa_device.py` and `tools/qa_signin.py` cover these. Example (2026-12-11): the owner, on a laptop,
-   saw "Match my phone" and "then tap I already have a code".
+   saw "Match my phone" and "then tap I already have a code". Scanning a club card is offered in both apps or in neither,
+   by whether there's a camera (D28): `tools/qa_camera.py` checks a computer and a phone with Chromium's fake camera
+   and without one.
 9. **State the browser can lose.** Members clear an app's data, uninstall and reinstall,
    or get a new phone, while the server and the phone itself keep what they had. After
    each test that sets something up, run `localStorage.clear()` (and clear

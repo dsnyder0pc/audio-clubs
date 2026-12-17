@@ -3,12 +3,14 @@
      show this member, never more. Notes are this member's own and save as they type (D14). */
   const MET = { open: null, stream: null, raf: 0, busy: false, last: 0, detector: null, canvas: null, saveTimer: 0, saving: null };
   const metMsg = (text, bad) => { const m = $('#met-msg'); m.textContent = text || ''; m.hidden = !text; m.classList.toggle('bad', !!bad); };
-  // A phone or tablet can scan; a computer can't (D28).
-  const metCanScan = () => matchMedia('(pointer: coarse)').matches;
+  // Scanning is offered wherever there's a camera, as at the SC app's door (D28, onCamera in common/app.js).
+  // Until the browser answers, a touch screen is taken to have one.
+  let metCamera = TOUCH;
+  const metCanScan = () => metCamera;
+  onCamera(has => { metCamera = has; if (!$('#met-card').hidden) paintMetIntro(); });
   const paintMetIntro = () => {
     const scan = metCanScan();
     $('#met-scan-btn').hidden = !scan;
-    // Scanning is offered only with a touch screen for now; a computer says where to go instead (D28, still open).
     $('#met-intro').textContent = scan
       ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan gets a star on the Members tab."
       : "To scan another member's club card at a gathering, open the Members app on your phone or tablet and go to its Meetings tab. Everyone you scan gets a star on the Members tab.";
@@ -67,7 +69,7 @@
     } catch (e) {
       const n = e && e.name;
       metNoCamera(n === 'NotAllowedError' ? "The camera is turned off for the club app. Allow it in your browser's settings for this site, then try again."
-        : n === 'NotFoundError' || n === 'OverconstrainedError' ? "This device's camera isn't available. You can find members by name on the Members tab."
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? `This ${DEVICE}'s camera isn't available. You can find members by name on the Members tab.`
         : e && e.message === 'jsqr' ? "The code reader didn't load. Check your connection and try again."
         : "The camera didn't start. Try again.");
     }

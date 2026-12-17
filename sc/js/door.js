@@ -68,9 +68,10 @@
   setInterval(showDayPart, 60000);
   const nextBtn = primary => `<button class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="next">${fromCamera ? '<svg aria-hidden="true"><use href="#i-scan"/></svg>Scan the next card' : 'Next person'}</button>`;
 
+  let doorCamera = TOUCH;  // a camera to scan with, until onCamera answers (below)
   const renderResult = () => {
     const r = shown, box = $('#result');
-    if (!r) { box.hidden = true; $('#scan-card').hidden = false; return; }
+    if (!r) { box.hidden = true; $('#scan-card').hidden = !doorCamera; return; }
     let tone, top = '', name, verdict, line, note = '', acts = '', renewFirst = false, pic = '';
     if (r.kind === 'member') {
       const p = r.data.person, v = r.data.verdict;
@@ -272,7 +273,7 @@
       stopScan();
       const n = e && e.name;
       scanError(n === 'NotAllowedError' ? 'The camera is turned off for this site. Allow it in your browser settings, or find them by name.'
-        : n === 'NotFoundError' || n === 'OverconstrainedError' ? "This phone's camera isn't available. Find them by name instead."
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? `This ${DEVICE}'s camera isn't available. Find them by name instead.`
         : e && e.message === 'jsqr' ? "The code reader didn't load. Check the connection, or find them by name."
         : "The camera didn't start. Try again, or find them by name.");
     } finally {
@@ -287,6 +288,8 @@
     scanUI(false);
   }
   $('#scan-start').addEventListener('click', () => { shown = null; renderResult(); startScan(); });
+  // No camera, no scan card: the name search below it does the job. The same answer as the Members app (D28).
+  onCamera(has => { doorCamera = has; if (!has && scan.stream) stopScan(); if (!shown) $('#scan-card').hidden = !has; });
   $('#scan-stop').addEventListener('click', stopScan);
 
   /* ---------- Someone new ---------- */
