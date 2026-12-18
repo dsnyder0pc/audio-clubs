@@ -380,6 +380,9 @@ def passkey_register_verify(request):
     k = Passkey.objects.create(person=request.person, credential_id=v.credential_id,
                                credential_id_b64=bytes_to_base64url(v.credential_id), public_key=v.credential_public_key,
                                sign_count=v.sign_count, device=str(data.get("device", ""))[:120])
+    # Who can sign in to an account is a security fact: if someone got in and added their own
+    # fingerprint or face, the audit log shows when and on what device (D21, OWASP A09).
+    audit(request, "members", "passkey-add", request.person, detail=k.device)
     return ok({"id": k.pk, "credential": k.credential_id_b64})
 
 
@@ -422,5 +425,10 @@ def passkey_login_verify(request):
 @require_POST
 @signed_in
 def passkey_delete(request, pk):
-    n, _ = Passkey.objects.filter(person=request.person, pk=pk).delete()
-    return ok({"deleted": n})
+    k = Passkey.objects.filter(person=request.person, pk=pk).first()
+    if not k:
+        return ok({"deleted": 0})
+    device = k.device
+    k.delete()
+    audit(request, "members", "passkey-remove", request.person, detail=device)
+    return ok({"deleted": 1})

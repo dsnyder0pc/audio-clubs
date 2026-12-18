@@ -53,6 +53,8 @@ def _audit_text(e):
         "household-add": f"{who} added {whom} to their household",
         "home-move": f"{who} changed their home address",
         "signout-others": f"{who} signed out on their other phones and computers",
+        "passkey-add": f"{who} set up fingerprint or face sign-in",
+        "passkey-remove": f"{who} removed fingerprint or face sign-in",
         "household-remove": f"{who} removed {whom} from their household",
         "household-change": f"{who} changed {whom}'s household",
         "member-remove": f"{who} took {whom} off the roster",

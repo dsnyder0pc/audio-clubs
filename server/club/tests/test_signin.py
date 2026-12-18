@@ -164,6 +164,25 @@ class PasskeyListTests(Base):
         self.assertEqual(self.post(f"/api/passkey/{mine.pk}/delete").json()["deleted"], 1)
         self.assertFalse(Passkey.objects.filter(pk=mine.pk).exists())
 
+    def test_setup_and_removal_go_in_the_audit_log(self):
+        # Who can sign in to an account is a security fact (D21, OWASP A09), added 2026-12-18.
+        from types import SimpleNamespace
+        self.sign_in_as(self.bob)
+        self.post("/api/passkey/register/options")
+        answer = SimpleNamespace(credential_id=b"new-key-1234", credential_public_key=b"pk", sign_count=0)
+        with mock.patch("club.auth_views.verify_registration_response", return_value=answer):
+            r = self.post("/api/passkey/register/verify", {"credential": {"id": "x"}, "device": "Pixel phone"})
+        self.assertEqual(r.status_code, 200)
+        added = AuditEntry.objects.filter(action="passkey-add").last()
+        self.assertEqual((added.actor, added.subject, added.detail), (self.bob, self.bob, "Pixel phone"))
+        theirs = self.key(Person.objects.get(email="denise.rowan@example.com"), 6)
+        self.post(f"/api/passkey/{theirs.pk}/delete")
+        self.assertFalse(AuditEntry.objects.filter(action="passkey-remove").exists(), "nothing removed, nothing logged")
+        self.post(f"/api/passkey/{r.json()['id']}/delete")
+        removed = AuditEntry.objects.filter(action="passkey-remove").last()
+        self.assertEqual((removed.actor, removed.detail), (self.bob, "Pixel phone"))
+        self.assertIsNone(AuditEntry.verify_chain()[1])
+
     def test_remove_needs_sign_in_and_post(self):
         k = self.key(self.bob, 5)
         self.assertEqual(self.post(f"/api/passkey/{k.pk}/delete").status_code, 401)
