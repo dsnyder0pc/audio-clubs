@@ -59,6 +59,11 @@ def members_workbook():
             c.font = Font(bold=True)
         for row in rows:
             ws.append(row)
+            # Text a member typed is never a formula: "=HYPERLINK(...)" in an address must open as
+            # those letters in an officer's spreadsheet, not as a live link or command (D4).
+            for c in ws[ws.max_row]:
+                if c.data_type == "f":
+                    c.data_type = "s"
         ws.freeze_panes = "A2"
         for i, h in enumerate(head, 1):
             longest = max([len(str(h))] + [len(str(v)) for v in (row[i - 1] for row in ws.iter_rows(min_row=2, values_only=True)) if v is not None])

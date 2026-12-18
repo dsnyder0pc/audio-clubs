@@ -99,6 +99,16 @@ def home_status(p):
     return "not-found" if p.home_key == _key(a) else "unchecked"
 
 
+def new_home_key(p):
+    """A short hash of the member's Arizona home if it differs from the one last looked up, else
+    None (and always None with lookups off). Never the address itself, so it can go in the audit log."""
+    if settings.GEOCODER == "off":
+        return None
+    a = arizona_address(p)
+    key = _key(a) if a else ""
+    return key if key != p.home_key else None
+
+
 def refresh_home(p, save=True):
     """Look up the member's Arizona home again if it changed. Never raises: a failed lookup
     leaves the member without a drive time until the next try (geocode_members)."""

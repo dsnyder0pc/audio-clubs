@@ -29,7 +29,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
 
 from . import geo, mail, rules
 from .models import Passkey, Person, SignIn
-from .util import as_id, body, client_ip, current_person, err, ok, sign_in, signed_in
+from .util import as_id, audit, body, client_ip, current_person, err, ok, sign_in, signed_in
 
 log = logging.getLogger(__name__)
 
@@ -322,6 +322,20 @@ def link_confirm(request, token):
 @require_POST
 def sign_out(request):
     request.session.flush()
+    return ok()
+
+
+@require_POST
+@signed_in
+def sign_out_others(request):
+    """Sign out on every phone and computer but this one (D1): for a library or a friend's computer
+    left signed in. Fingerprint or face stays set up wherever it was; Remove on Profile does that."""
+    with transaction.atomic():
+        p = Person.objects.select_for_update().get(pk=request.person.pk)
+        p.session_epoch += 1
+        p.save(update_fields=["session_epoch"])
+    request.session["epoch"] = p.session_epoch
+    audit(request, "members", "signout-others", p)
     return ok()
 
 

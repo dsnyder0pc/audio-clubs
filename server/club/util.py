@@ -54,13 +54,19 @@ def current_person(request):
     if not pid:
         return None
     # Someone taken off the roster is signed out everywhere at once (DESIGN.md D26).
-    return Person.objects.filter(pk=pid, removed_on__isnull=True).prefetch_related("roles").first()
+    p = Person.objects.filter(pk=pid, removed_on__isnull=True).prefetch_related("roles").first()
+    # So is every other device after "Sign out everywhere else" (D1). Sessions from before the
+    # counter existed have no number, which reads as 0, the starting value.
+    if p and request.session.get("epoch", 0) != p.session_epoch:
+        return None
+    return p
 
 
 def sign_in(request, person, how):
     request.session.cycle_key()  # new session id at every sign-in
     request.session.pop("pick", None)  # a waiting "who's using the app?" choice is over (D25)
     request.session["person_id"] = person.pk
+    request.session["epoch"] = person.session_epoch
     request.session["how"] = how
     request.session["at"] = timezone.now().isoformat()
 

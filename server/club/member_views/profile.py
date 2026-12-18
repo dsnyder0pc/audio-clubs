@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from .. import geo, mail, phones, wording
 from ..auth_views import EMAIL_RE, code_matches, issue, norm_email, person_json
-from ..models import Person, SignIn
+from ..models import AuditEntry, Person, SignIn
 from ..util import audit, body, client_ip, err, ok, signed_in
 
 log = logging.getLogger("club.member_views")  # the name it had before the split, so log lines read the same
@@ -26,6 +26,12 @@ DAYS = ("Weekdays", "Weekends")
 
 TIMES = ("Mornings", "Afternoons", "Evenings")
 
+
+# Daily limits no member reaches in normal use (pen test, 2026-12-18). Home moves: each one gives new
+# drive times to every member, so many moves in a day could narrow down where someone lives (D13).
+# Email changes: each one emails an address the member typed.
+HOME_MOVES_PER_DAY = 5
+EMAIL_CHANGES_PER_DAY = 5
 
 SYSTEM_MAX = 500  # "My system" (D31): raised from 280 so a full list fits (owner, 2026-12-16)
 
@@ -139,6 +145,9 @@ def profile_save(request):
         recent = SignIn.objects.filter(person=p, kind="email", created__gte=timezone.now() - timedelta(minutes=15)).count()
         if recent >= settings.EMAIL_REQUESTS_PER_15_MIN:
             return err("We've sent several codes in the last few minutes. Please use the newest one, or try again in 15 minutes.", 429, field="email")
+        today = SignIn.objects.filter(person=p, kind="email", created__gte=timezone.now() - timedelta(days=1)).count()
+        if today >= EMAIL_CHANGES_PER_DAY:
+            return err("We've sent several codes for a new email address today. Please use the newest one, or try again tomorrow.", 429, field="email")
     for k, v in clean.items():
         setattr(p, k, v)
     # What members write for other members to read is checked first (DESIGN.md D31). A refused
@@ -160,7 +169,16 @@ def profile_save(request):
         p.save()
     except IntegrityError:
         return err("Another member already uses that email address.", 409, field="email")
-    geo.refresh_home(p)
+    key = geo.new_home_key(p)
+    if key:
+        # Counted by address, so a lookup that failed and is tried again isn't another move. Past the
+        # limit, the old drive times stay until a save tomorrow.
+        moved = set(AuditEntry.objects.filter(actor=p, action="home-move", at__gte=timezone.now() - timedelta(days=1))
+                    .values_list("detail", flat=True))
+        if key in moved or len(moved) < HOME_MOVES_PER_DAY:
+            if key not in moved:
+                audit(request, "members", "home-move", p, detail=key)
+            geo.refresh_home(p)
     if new_email != p.inbox:
         SignIn.objects.filter(person=p, kind="email", used_at__isnull=True).update(replaced=True)  # only the newest counts
         _, code = issue(p, new_email, "email", ip=client_ip(request), life=timedelta(minutes=settings.SELF_LINK_MINUTES))

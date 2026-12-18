@@ -292,7 +292,7 @@
       const thisOne = k.credential === mineId || (mineId === 'here' && ME.passkeys.length === 1);
       const when = `Set up ${day(k.created)}.` + (k.last_used ? ` Last used ${day(k.last_used)}.` : '');
       const body = removingKey === k.id ? `
-          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove fingerprint or face sign-in for ${thisOne ? `this ${DEVICE}` : `this ${esc(k.device || 'device')}`}? It will stop working there, and you can still sign in with an emailed code. The device may still list the club in its saved passwords, and you can delete it there.</span></div>
+          <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Remove fingerprint or face sign-in for ${thisOne ? `this ${DEVICE}` : `this ${esc(k.device || 'device')}`}? It will stop working there, and you can still sign in with an emailed code. The device may still list the club in its saved passwords, and you can delete it there.${thisOne ? '' : ' Removing it doesn\'t sign that device out. Sign out everywhere else, below, does.'}</span></div>
           <div class="btn-row">
             <button class="btn btn-danger" type="button" data-sec="remove-yes" data-key="${k.id}">Yes, remove it</button>
             <button class="btn btn-secondary" type="button" data-sec="remove-no">Keep it</button>
@@ -309,6 +309,10 @@
       <div class="btn-row">
         ${!here && canBio ? '<button class="btn btn-primary" type="button" data-sec="on"><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>' : ''}
         <button class="btn btn-secondary" type="button" data-sec="out">Sign out</button>
+      </div>
+      <div class="stack"><h4>Signed in somewhere else?</h4>
+        <p class="muted">If you signed in on a computer at a library or a friend's house and didn't sign out there, this signs you out on every phone and computer except this ${DEVICE}.</p>
+        <div class="btn-row"><button class="btn btn-secondary" type="button" data-sec="out-others">Sign out everywhere else</button></div>
       </div>`;
   };
   $('#security-card').addEventListener('click', async e => {
@@ -327,6 +331,15 @@
         await refreshMe();
         toast(`Removed ${k && k.device ? k.device : 'that device'}. You can set up fingerprint or face again any time.`);
       } catch (err) { btn.disabled = false; toast(err.message); }
+      return;
+    }
+    if (act === 'out-others') {
+      btn.disabled = true;
+      try {
+        await api('auth/signout-others', {});
+        toast(`Signed out everywhere else. This ${DEVICE} stays signed in.`);
+      } catch (err) { toast(err.message); }
+      btn.disabled = false;
       return;
     }
     if (act === 'on') setUpPasskey();

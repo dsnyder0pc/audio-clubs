@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.sessions.models import Session
-from django.test import Client
+from django.test import Client, override_settings
 from django.utils import timezone
 
 from club.models import AuditEntry, OutboxEmail, Passkey, Person, SignIn
@@ -89,6 +89,53 @@ class SignInTests(Base):
         r = c.post("/api/auth/email", json.dumps({"email": self.bob.email}), content_type="application/json")
         self.assertEqual(r.status_code, 403)
 
+
+
+@override_settings(EMAIL_REQUESTS_PER_15_MIN=100)  # this test asks for more codes than a person would
+class SignOutEverywhereElseTests(Base):
+    """Profile's "Sign out everywhere else" (D1): for a library or a friend's computer left signed in."""
+
+    def other_device(self, person):
+        c = Client()
+        c.post("/api/auth/email", json.dumps({"email": person.email}), content_type="application/json")
+        _, code, _ = last_mail()
+        c.post("/api/auth/code", json.dumps({"email": person.email, "code": code}), content_type="application/json")
+        return c
+
+    def test_other_devices_are_signed_out_and_this_one_stays(self):
+        library, tablet = self.other_device(self.bob), self.other_device(self.bob)
+        Passkey.objects.create(person=self.bob, credential_id=b"k1", credential_id_b64="azE", public_key=b"x", sign_count=0, device="Pixel")
+        self.sign_in_as(self.bob)
+        self.assertTrue(library.get("/api/me").json()["signed_in"])
+        self.assertEqual(self.post("/api/auth/signout-others").status_code, 200)
+        self.assertTrue(self.client.get("/api/me").json()["signed_in"])  # this device stays signed in
+        self.assertEqual(self.client.get("/api/finder").status_code, 200)
+        for c in (library, tablet):
+            self.assertFalse(c.get("/api/me").json()["signed_in"])
+            self.assertEqual(c.get("/api/finder").status_code, 401)
+        self.assertEqual(Passkey.objects.filter(person=self.bob).count(), 1)  # fingerprint or face stays set up
+        self.assertTrue(AuditEntry.objects.filter(actor=self.bob, action="signout-others").exists())
+        # Signing in again there works as usual.
+        self.assertTrue(self.other_device(self.bob).get("/api/me").json()["signed_in"])
+
+    def test_it_touches_only_this_member(self):
+        linda = Person.objects.get(email="linda.park@example.com")
+        hers = self.other_device(linda)
+        self.sign_in_as(self.bob)
+        self.post("/api/auth/signout-others")
+        self.assertTrue(hers.get("/api/me").json()["signed_in"])
+
+    def test_sessions_from_before_still_work(self):
+        # Sessions made before the counter existed carry no number, and must stay signed in.
+        self.sign_in_as(self.bob)
+        s = self.client.session
+        del s["epoch"]
+        s.save()
+        self.assertTrue(self.client.get("/api/me").json()["signed_in"])
+
+    def test_needs_sign_in(self):
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.post("/api/auth/signout-others").status_code, 401)
 
 
 class PasskeyListTests(Base):

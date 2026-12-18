@@ -78,6 +78,8 @@ button.face { cursor: pointer; padding: 0; min-height: 0; }
 .calls li { color: var(--text-2); font-size: 16px; }
 a.plain { color: var(--accent); font-weight: 600; text-decoration: none; }
 a.plain:hover { text-decoration: underline; }
+/* A link inside a sentence reads as it does in the Members app (its a:not(.btn) rule). */
+p > a:not([class]) { color: var(--accent); text-underline-offset: 3px; }
 /* A name inside a sentence that opens that person's record. */
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 

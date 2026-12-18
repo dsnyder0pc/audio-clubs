@@ -1,0 +1,21 @@
+# Pull requests for package updates (ops/README.md, "Keeping it maintained"). Each one is tried like
+# any change: tests, the test site, the owner, then merge. Security fixes also come as Dependabot
+# alerts, which the repo's settings must have turned on.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      small:  # one pull request a week for the minor and patch releases together
+        update-types: [minor, patch]
+    ignore:
+      # New major versions are planned in the quarterly maintenance (the maintenance skill),
+      # not taken from a weekly pull request.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

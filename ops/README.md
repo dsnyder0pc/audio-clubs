@@ -29,6 +29,7 @@ One server can hold several sites (for example `staging` and `prod`). For a site
 | Settings and secrets | `/etc/azavclub/SITE.env` (root:azavclub, 640) |
 | uWSGI | `/etc/azavclub/SITE.uwsgi.ini`, socket `/run/azavclub-SITE/uwsgi.sock` |
 | Code, Python, pages, uploads | `/srv/azavclub/SITE/app`, `venv`, `www`, `media` |
+| The app's Python | `/opt/pyenv/versions/VERSION`, built with pyenv; the version is in `ops/python-version`. The system Python is never used, and uWSGI is installed into `venv`. |
 | Database | `azavclub_SITE`, user `azavclub_SITE@localhost` |
 | Services | `azavclub-SITE.service`, `azavclub-backup-SITE.timer`, `azavclub-pending-SITE.timer` (four times a day, Arizona daytime; finishes bank payments PayPal was holding; `journalctl -u azavclub-pending-SITE` shows each run), `azavclub-newsletter-SITE.timer` (every 15 minutes) `azavclub-reminders-SITE.timer` (renewal reminder emails, each morning at 9:30 Arizona time) and `azavclub-handoffs-SITE.timer` (reminders about dues on their way to the Treasurer, each morning at 7:00, D29) |
 | Nginx | `/etc/nginx/sites-available/azavclub-SITE` |
@@ -64,7 +65,7 @@ These steps move any site from one server to another. Their first use is the pro
 
 ### 1. Create the droplet
 
-In DigitalOcean (for the move above, in the club's team): Ubuntu 24.04 LTS, the size in CLAUDE.md, your SSH key, weekly backups on. Then, as root on the droplet, make your own admin login and close root and password logins:
+In DigitalOcean (for the move above, in the club's team): Ubuntu 24.04 LTS, the size in CLAUDE.md, your SSH key, weekly backups on, and **Monitoring** on (DigitalOcean's agent, for the memory and disk graphs and alerts, as on the blog server). Then, as root on the droplet, make your own admin login and close root and password logins:
 
 ```sh
 adduser --disabled-password --gecos '' YOURNAME
@@ -82,6 +83,15 @@ sshd -t && systemctl reload ssh
 ```
 
 Add a `Host` entry for it to `~/.ssh/config` on your computer.
+
+**Ubuntu Pro**, for extended security fixes and Livepatch (kernel fixes without a reboot), as on the blog server. Sign in at ubuntu.com/pro **as the club** (its Gmail address, not a personal account, so the subscription stays with the club when maintainers change), copy the token, and put it on the droplet, root only:
+
+```sh
+sudo install -d -m 750 /etc/azavclub
+sudo sh -c 'umask 077; cat >/etc/azavclub/ubuntu-pro.token'   # paste the token, then Ctrl-D
+```
+
+`provision.sh` (step 3) attaches it and turns on esm-infra, esm-apps and Livepatch, and unattended upgrades take fixes from both extended channels. Without the file it says so and carries on. Check Canonical's terms for the free subscription fit the club's use before relying on it.
 
 ### 2. Fill in the move's settings
 
@@ -225,7 +235,7 @@ ssh SERVER 'sudo azavclub-backup --site SITE | sudo azavclub-restore --test --si
 
 ## Retiring the proof of concept on the blog server
 
-The proof of concept started on the owner's personal server ("blog"), which hosts other sites. After the move to the club's droplet, take it off that server in one of two ways. Either way, **leave the apt packages installed**: nginx, uwsgi, uwsgi-plugin-python3, python3-venv, python3-dev, libmariadb-dev, pkg-config, build-essential. The owner uses them for other projects. Below, `OLD_DOMAIN` is the site's address on the blog server.
+The proof of concept started on the owner's personal server ("blog"), which hosts other sites. After the move to the club's droplet, take it off that server in one of two ways. Either way, **leave the apt packages installed**: nginx, uwsgi, uwsgi-plugin-python3, python3-venv, python3-dev, libmariadb-dev, pkg-config, build-essential. The owner uses them for other projects. The app's own Python there is in `/opt/pyenv` (added 2026-12-18) and can go with the rest; the owner's own `~/.pyenv` is separate. Below, `OLD_DOMAIN` is the site's address on the blog server.
 
 ### Disable it (reversible)
 
@@ -293,10 +303,32 @@ These scripts only work if they keep up with the app. When you:
 - **Add a setting:** add it to the new-file block in `provision.sh` with a safe default, and to `server/azav/settings.py`. Restores carry existing settings across automatically.
 - **Add files the app writes**, such as newsletter PDFs and member portraits (`media/portraits`, which only the app can read): keep them under `/srv/azavclub/SITE/media`. It's already backed up, restored and writable by the app.
 - **Add a model:** nothing to change. `data_check` and the restore comparison pick up every table. Run a restore test after deploying.
+- **Change the Python version:** edit `ops/python-version`, run `provision.sh` on each server (it builds the new Python; about 30 minutes on a 1 GB server), then deploy. `server/deploy.sh` sees the new version and builds a fresh `venv`, keeping the old one beside it as `venv.old-DATE` for rolling back by hand.
 - **Change Nginx, uWSGI or systemd:** edit `templates/`, then run `provision.sh --configs-only` on each server. Never hand-edit the files on a server; the next run would undo it.
 - **Change the server's Ubuntu version:** build a new server and move to it, rather than upgrading in place.
 
 Test any script change with a rehearsal or a restore test before relying on it.
+
+## Keeping it maintained
+
+Security fixes and retired features in the packages and services the apps use don't stop after launch. Part of keeping up runs by itself; the rest is a person's job each quarter (January, April, July, October), with the `maintenance` skill.
+
+**By itself:**
+
+- **Each Monday and on every push,** GitHub runs the server tests and `pip-audit` (`.github/workflows/checks.yml`). A failed Monday run emails the repository's owner: usually a newly found hole in a package we use.
+- **Dependabot** (`.github/dependabot.yml`) opens a pull request each week for minor and patch releases, and one for GitHub's own actions monthly. Each is tried like any change before merging. New major versions wait for the quarterly review. Its security alerts need "Dependabot alerts" and "Dependabot security updates" turned on in the repository's settings (Security).
+- **The nightly check** (`azavclub-health-SITE.timer`, 5:45 Arizona time) emails the Site admin, plus anyone in `ALERT_EMAIL` in the site's env file, only when something needs a look: a broken audit-log chain, club email down or failing, many wrong sign-in codes or sign-in requests for strangers, a bank payment held over 10 days, a failed `azavclub-*` job, 3 or more server errors in a day, under 10% disk free, or a certificate under 14 days. To see what it would say without sending anything (paths as on the blog server):
+
+  ```sh
+  sudo systemd-run --quiet --wait --pipe -p User=azavclub -p SupplementaryGroups=systemd-journal \
+    -p EnvironmentFile=/etc/azavclub/SITE.env -p WorkingDirectory=/srv/azavclub/app/server \
+    /srv/azavclub/venv/bin/python manage.py health_check --unit azavclub-SITE --dry-run
+  ```
+
+  `--always` instead sends the email even when all is well, to check it arrives. If it can't send, the job fails, so `systemctl --failed` shows it.
+- **On each server,** unattended upgrades install Ubuntu's security fixes nightly, including Ubuntu Pro's extended channels (esm-infra, esm-apps), Livepatch patches the running kernel, and Certbot renews the certificate. Some kernel fixes still need a reboot; the quarterly report says when.
+
+**Each quarter, by a person:** `python tools/maint_report.py --deprecations --host HOST --url https://SITE` for each server, then the `maintenance` skill: what to upgrade, the outside services' changelogs (PayPal, the Gmail API, Nominatim, the Census geocoder, OSRM), reboots, and Python, Django and Ubuntu end-of-life dates. The report is read-only.
 
 ## Before production
 
@@ -309,7 +341,7 @@ Test any script change with a rehearsal or a restore test before relying on it.
 
 ## The planned production stack
 
-- **Server:** a DigitalOcean droplet running Nginx, uWSGI (Python) and MariaDB, matching the owner's existing "blog" server. Certificates from Certbot.
+- **Server:** a DigitalOcean droplet running Nginx, uWSGI on the app's own Python (pyenv, `ops/python-version`; never the system's) and MariaDB, matching the owner's existing "blog" server. Certificates from Certbot.
   - Size (decided 2026-12-04): Ubuntu 24.04 LTS, 1 vCPU, 2 GB RAM, 30 GB NVMe, about $0.028/hr ($20.45/month). Memory matters more than CPU at this scale. Resize up if needed; CPU and RAM can grow later, but the disk can't shrink.
   - Fitting in 2 GB: run OSRM with `osrm-routed --mmap`, so the Arizona map is read from disk rather than held in RAM. Keep the MariaDB buffer pool small (about 256 MB). Add a 2 GB swap file as a safety net. Production and staging share the box.
   - Backups: DO weekly droplet backups, keeping 4 weeks, at $0.04/GiB-month of retained data (about $1 to $2/month at under 10 GB used). Nightly encrypted `mysqldump`s are only a few MB each, so they can go to the club's Google Drive at no cost. Restore-test both.

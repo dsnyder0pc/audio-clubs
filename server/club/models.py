@@ -86,6 +86,8 @@ class Person(models.Model):
     portrait = models.CharField(max_length=32, blank=True)
     card_token = models.CharField(max_length=9, unique=True, default=new_card_token)
     user_handle = models.BinaryField(max_length=32, default=new_user_handle)
+    # "Sign out everywhere else" (D1) adds one; a session made under an older number no longer works.
+    session_epoch = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:

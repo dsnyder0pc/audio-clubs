@@ -1,0 +1,19 @@
+# Managed by ops/provision.sh. The nightly check: emails the Site admin only when something on
+# site "@SITE@" needs a look (manage.py health_check; DESIGN.md D4).
+[Unit]
+Description=AZAVClub nightly check, site "@SITE@"
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+User=azavclub
+Group=azavclub
+# To read this site's log for server errors (journalctl).
+SupplementaryGroups=systemd-journal
+EnvironmentFile=/etc/azavclub/@SITE@.env
+WorkingDirectory=@APP@/server
+ExecStart=@VENV@/bin/python manage.py health_check --unit azavclub-@SITE@
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

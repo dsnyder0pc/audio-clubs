@@ -12,7 +12,7 @@ This file is for any coding agent or person, not only Claude Code; `AGENTS.md` p
 | `APPS.md` | How each app works today, layout and theme details, roadmap details, assets |
 | `ops/README.md` | Servers, deploys, backups, the move to the club's droplet, the production stack, the cutover checklist |
 | `ANTIGRAVITY.md` | Notes for Google Antigravity (`agy`) users, and how both agents share the skills |
-| `.claude/skills/` | `ux-review` (does each screen serve its person?) and `qa-test` (does it really work everywhere?) |
+| `.claude/skills/` | `ux-review` (does each screen serve its person?), `qa-test` (does it really work everywhere?), `pen-test` (what can an attacker make it do?) and `maintenance` (quarterly: security fixes, upgrades, retired features) |
 
 ## Never break these
 

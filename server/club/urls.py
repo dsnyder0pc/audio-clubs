@@ -12,6 +12,7 @@ urlpatterns = [
     path("auth/link/<str:token>/confirm", a.link_confirm),
     path("auth/pick", a.pick),
     path("auth/signout", a.sign_out),
+    path("auth/signout-others", a.sign_out_others),
     path("passkey/register/options", a.passkey_register_options),
     path("passkey/register/verify", a.passkey_register_verify),
     path("passkey/login/options", a.passkey_login_options),

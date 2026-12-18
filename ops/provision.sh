@@ -18,7 +18,7 @@
 #   /var/lib/azavclub/SITE.maintenance if present, the API answers "moving, try again soon"
 #   /srv/azavclub/SITE/{app,venv,www,media}
 #   database azavclub_SITE, user azavclub_SITE@localhost
-#   systemd: azavclub-SITE.service, azavclub-backup-SITE.timer
+#   systemd: azavclub-SITE.service, azavclub-backup-SITE.timer, azavclub-health-SITE.timer (the nightly check)
 #   /srv/azavclub-map                 drive-time map, shared by every site (ops/build-map.sh);
 #                                     azavclub-osrm.service runs once it's there. MAP_DIR overrides.
 set -euo pipefail
@@ -90,6 +90,8 @@ configs() {
   render handoffs.timer /etc/systemd/system/azavclub-handoffs-$SITE.timer 644 root:root >/dev/null
   render site.service /etc/systemd/system/azavclub-site-$SITE.service 644 root:root >/dev/null
   render site.timer /etc/systemd/system/azavclub-site-$SITE.timer 644 root:root >/dev/null
+  render health.service /etc/systemd/system/azavclub-health-$SITE.service 644 root:root >/dev/null
+  render health.timer /etc/systemd/system/azavclub-health-$SITE.timer 644 root:root >/dev/null
   ln -sfn "$site" /etc/nginx/sites-enabled/azavclub-$SITE
   install -m 755 "$HERE/backup.sh" /usr/local/sbin/azavclub-backup
   install -m 755 "$HERE/restore.sh" /usr/local/sbin/azavclub-restore
@@ -99,6 +101,7 @@ configs() {
   systemctl enable --now -q azavclub-reminders-$SITE.timer
   systemctl enable --now -q azavclub-handoffs-$SITE.timer
   systemctl enable --now -q azavclub-site-$SITE.timer
+  systemctl enable --now -q azavclub-health-$SITE.timer
   # Drive times: one routing engine per server, once the map has been copied in (DESIGN.md D13).
   local map=${MAP_DIR:-/srv/azavclub-map}
   local image=ghcr.io/project-osrm/osrm-backend@sha256:6081dfad011a4fa3be237374cc3db30af95199177983a8bb30c0e9da554f1a9e  # as ops/build-map.sh
@@ -129,15 +132,45 @@ if [[ $CONFIGS_ONLY ]]; then configs; exit 0; fi
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q nginx mariadb-server uwsgi uwsgi-plugin-python3 python3-venv python3-dev \
+# No system Python or system uWSGI: the app runs on its own Python, built with pyenv (below), and
+# uWSGI comes from the app's own environment (server/deploy.sh). The -dev packages are for that build.
+apt-get install -y -q nginx mariadb-server \
   libmariadb-dev pkg-config build-essential certbot ufw unattended-upgrades rsync gnupg curl podman \
-  poppler-utils
+  poppler-utils git libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev libffi-dev \
+  liblzma-dev libncurses-dev uuid-dev libgdbm-dev
 
 say "Automatic security updates"
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+# Ubuntu Pro's security channels too: fixes past standard support for the base system (esm-infra)
+# and for "universe" packages such as podman, which otherwise get none (esm-apps). Apt lists add
+# up across files, so this only adds to Ubuntu's own 50unattended-upgrades.
+cat >/etc/apt/apt.conf.d/52azavclub-esm <<'EOF'
+Unattended-Upgrade::Allowed-Origins {
+	"${distro_id}ESMApps:${distro_codename}-apps-security";
+	"${distro_id}ESM:${distro_codename}-infra-security";
+};
+EOF
+
+say "Ubuntu Pro: extended security fixes and Livepatch"
+# The token is a secret: it never goes in the repo. Put the club's token (from ubuntu.com/pro,
+# signed in as the club) in /etc/azavclub/ubuntu-pro.token, root only, and run this again.
+PRO_TOKEN=/etc/azavclub/ubuntu-pro.token
+if ! command -v pro >/dev/null; then
+  echo "The pro command isn't here (it comes with Ubuntu). Skipping."
+elif pro status --format json 2>/dev/null | grep -q '"attached": *true'; then
+  pro enable --assume-yes esm-infra esm-apps livepatch >/dev/null 2>&1 || true
+  pro status | grep -E '^(esm-infra|esm-apps|livepatch) '
+elif [[ -s $PRO_TOKEN ]]; then
+  chmod 600 "$PRO_TOKEN"
+  pro attach "$(tr -d '[:space:]' <"$PRO_TOKEN")" >/dev/null
+  pro enable --assume-yes esm-infra esm-apps livepatch >/dev/null 2>&1 || true
+  pro status | grep -E '^(esm-infra|esm-apps|livepatch) '
+else
+  echo "NOT ATTACHED: put the club's Ubuntu Pro token in $PRO_TOKEN (chmod 600) and run this again."
+fi
 
 say "Swap"
 if [[ -z $(swapon --show=NAME --noheadings) ]]; then
@@ -147,6 +180,16 @@ if [[ -z $(swapon --show=NAME --noheadings) ]]; then
 else
   echo "Swap already on."
 fi
+
+say "Python $(cat "$HERE/python-version") for the app (pyenv in /opt/pyenv)"
+# Outside /home, which the service can't see (ProtectHome). On a 1 GB server the build takes a
+# while; with one core pyenv already builds one step at a time, and the swap file above helps.
+PYVER=$(cat "$HERE/python-version")
+[[ -d /opt/pyenv ]] || git clone -q https://github.com/pyenv/pyenv.git /opt/pyenv
+git -C /opt/pyenv pull -q --ff-only || true  # newer Python releases need a newer list
+PYENV_ROOT=/opt/pyenv /opt/pyenv/bin/pyenv install -s "$PYVER"
+/opt/pyenv/versions/$PYVER/bin/python3 -c "import ssl, sqlite3, lzma, bz2, ctypes, uuid" \
+  || { echo "Python $PYVER built without a module the app needs" >&2; exit 1; }
 
 say "Firewall"
 ufw allow OpenSSH >/dev/null

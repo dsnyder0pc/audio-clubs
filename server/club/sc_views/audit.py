@@ -51,6 +51,8 @@ def _audit_text(e):
         "newsletter-remove": f"{who} removed a newsletter",
         "email-changed": f"{who} changed their own email address",
         "household-add": f"{who} added {whom} to their household",
+        "home-move": f"{who} changed their home address",
+        "signout-others": f"{who} signed out on their other phones and computers",
         "household-remove": f"{who} removed {whom} from their household",
         "household-change": f"{who} changed {whom}'s household",
         "member-remove": f"{who} took {whom} off the roster",
@@ -60,7 +62,7 @@ def _audit_text(e):
         "takeout-website": f"{who} downloaded the website",
     }.get(e.action)
     if said and (whom or "{whom}" not in said):
-        detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": "", "door-checkin-undo": ""}.get(e.action, e.detail)
+        detail = {"send-link": "for renewing" if e.detail == "renew" else "", "door-scan-unknown": "", "door-checkin-undo": "", "home-move": ""}.get(e.action, e.detail)
         return said, detail
     return f"{who}: {e.action.replace('-', ' ')}{', ' + whom if whom else ''}", e.detail
 

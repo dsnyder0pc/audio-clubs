@@ -43,7 +43,7 @@ class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
-    POSTS = ["auth/email", "auth/code", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
+    POSTS = ["auth/email", "auth/code", "auth/signout-others", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
@@ -133,6 +133,60 @@ class HostileInputTests(Base):
         for ep in ["sc/people", "sc/person/1", "sc/payments", "sc/candidates", "sc/audit", "sc/poc/outbox"]:
             self.assertEqual(self.client.get(f"/api/{ep}").status_code, 403, ep)
 
+
+
+class DailyLimitTests(Base):
+    """Limits found missing by the pen test of 2026-12-18. Each is well past normal use."""
+
+    def test_household_adds_stop_for_the_day(self):
+        from club.member_views.households import HOUSEHOLD_ADDS_PER_DAY
+        self.sign_in_as(self.bob)
+        codes = []
+        for i in range(HOUSEHOLD_ADDS_PER_DAY + 1):
+            r = self.post("/api/household/add", {"name": f"Stranger Number{i}", "email": f"stranger{i}@example.net"})
+            codes.append(r.status_code)
+            if r.status_code == 200:  # remove again, as an abuser would, so the household cap never applies
+                hid = next(h["id"] for h in r.json()["household"]["members"] if h["name"] == f"Stranger Number{i}")
+                self.post("/api/household/remove", {"id": hid})
+        self.assertEqual(codes, [200] * HOUSEHOLD_ADDS_PER_DAY + [429])
+
+    def test_email_changes_stop_for_the_day(self):
+        from club.member_views.profile import EMAIL_CHANGES_PER_DAY
+        self.sign_in_as(self.bob)
+        codes = []
+        with override_settings(EMAIL_REQUESTS_PER_15_MIN=100):
+            for i in range(EMAIL_CHANGES_PER_DAY + 1):
+                codes.append(self.post("/api/profile", {"email": f"new{i}@example.net"}).status_code)
+        self.assertEqual(codes, [200] * EMAIL_CHANGES_PER_DAY + [429])
+
+    def test_many_home_moves_keep_the_old_map_point(self):
+        from unittest import mock
+        from club.member_views.profile import HOME_MOVES_PER_DAY
+        self.sign_in_as(self.bob)
+        with override_settings(GEOCODER="nominatim"), mock.patch("club.geo.lookup", return_value=(33.5, -112.1)) as look:
+            for i in range(HOME_MOVES_PER_DAY + 2):
+                r = self.post("/api/profile", {"addresses": [{"line1": f"{100 + i} W Test Rd", "city": "Mesa", "state": "AZ", "zip": "85201"}]})
+                self.assertEqual(r.status_code, 200)  # the address itself always saves
+            self.assertEqual(look.call_count, HOME_MOVES_PER_DAY)
+            # Saving something else doesn't count as a move.
+            self.post("/api/profile", {"nickname": "Bobby"})
+        self.assertEqual(Person.objects.get(pk=self.bob.pk).addresses[0]["line1"], f"{100 + HOME_MOVES_PER_DAY + 1} W Test Rd")
+
+    def test_a_failed_lookup_is_retried_without_counting_as_moves(self):
+        # A normal member: one new address, the map lookup times out, then they keep using Profile.
+        from unittest import mock
+        self.sign_in_as(self.bob)
+        addr = [{"line1": "200 W Retry Rd", "city": "Mesa", "state": "AZ", "zip": "85201"}]
+        with override_settings(GEOCODER="nominatim"):
+            with mock.patch("club.geo.lookup", side_effect=TimeoutError):
+                self.post("/api/profile", {"addresses": addr})
+                for nick in ["Bobby", "Rob", "Robert", "Bob", "B", "Bo"]:  # more saves than the daily limit
+                    self.post("/api/profile", {"nickname": nick})
+            with mock.patch("club.geo.lookup", return_value=(33.4, -111.8)) as look:
+                self.post("/api/profile", {"nickname": "Bob"})
+                look.assert_called_once()  # still retried, and now it works
+        self.assertEqual(AuditEntry.objects.filter(actor=self.bob, action="home-move").count(), 1)
+        self.assertEqual(Person.objects.get(pk=self.bob.pk).home_lat, 33.4)
 
 
 class PaceTests(TestCase):

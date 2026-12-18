@@ -1,0 +1,34 @@
+# The server tests and a scan for known vulnerabilities: on every push and pull request, and each
+# Monday, so a hole found in a package we use shows up within a week (ops/README.md, "Keeping it
+# maintained"). A failed Monday run emails the repository's owner.
+name: Checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 13 * * 1"  # Mondays, 6:17 AM in Arizona
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: ops/python-version
+      - name: Packages
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libmariadb-dev pkg-config
+          pip install -q -r server/requirements.txt pip-audit
+      - name: Tests
+        working-directory: server
+        env:
+          DB_ENGINE: sqlite
+          DJANGO_DEBUG: "1"
+          POC: "1"
+          SITE_URL: http://localhost:8765
+        run: python manage.py test club
+      - name: Known vulnerabilities
+        run: pip-audit -r server/requirements.txt

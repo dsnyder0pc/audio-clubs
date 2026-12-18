@@ -184,6 +184,10 @@ PAYPAL_PLAN_ID = env("PAYPAL_PLAN_ID", "")  # the yearly auto-renew plan, from m
 # only where this is set. Never on in production.
 POC = env("POC") == "1"
 
+# Who the nightly check (manage.py health_check) emails, besides whoever has the Site admin role.
+# Comma-separated; empty is fine.
+ALERT_EMAIL = env("ALERT_EMAIL", "")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

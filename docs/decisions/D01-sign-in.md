@@ -10,6 +10,8 @@
 - **The sign-in screen mentions the spam or junk folder.**
 - **Fingerprint or face** is offered after the first sign-in, only where the device has a reader or face unlock, and never required: email codes always work as a complete way in. Officers sign in the same ways as members; fingerprint or face is simply the most convenient (owner, 2026-12-15).
 - **Long sessions** (owner, 2026-12-16): a member stays signed in on each device until 244 days (about 8 months) pass without using the app. Every use, even just opening it, starts the count again, so someone who uses the app now and then is never signed out, and a snowbird away all summer comes back still signed in.
+- **Sign out everywhere else** (owner, 2026-12-18): Profile's Signing in card ends every session but the one in hand, for a library or a friend's computer left signed in. It's separate from removing fingerprint or face from a device, which doesn't sign that device out (and says so). Each member has a `session_epoch`; the button adds one, and a session made under an older number stops working.
+- **One place for your own sign-ins** (owner, 2026-12-18): signing out other devices and fingerprint or face are managed only on the Members app's Profile, since they're about the member (D3). The apps share one sign-in, so this covers all of them. Every other app, the SC app now and the Communications app later, keeps just Sign out and a sentence pointing to Profile, rather than a copy of these controls.
 
 ## Why
 

@@ -11,18 +11,26 @@ ENV_FILE=${ENV_FILE:-/etc/azavclub/poc.env}
 APP=${APP:-/srv/azavclub/app}
 VENV=${VENV:-/srv/azavclub/venv}
 cd "$(dirname "$0")"
+# The app's own Python, built by ops/provision.sh with pyenv; never the system's.
+PYVER=$(cat ../ops/python-version)
 
 stage=$(ssh "$DEPLOY_HOST" mktemp -d)
 rsync -a --delete --exclude '__pycache__' --exclude '*.sqlite3' --exclude 'deploy.sh' ./ "$DEPLOY_HOST:$stage/server/"
-ssh "$DEPLOY_HOST" bash -s -- "$stage" "$APP" "$VENV" "$SERVICE" "$ENV_FILE" <<'REMOTE'
+ssh "$DEPLOY_HOST" bash -s -- "$stage" "$APP" "$VENV" "$SERVICE" "$ENV_FILE" "$PYVER" <<'REMOTE'
 set -euo pipefail
-stage=$1 app=$2 venv=$3 service=$4 env_file=$5
+stage=$1 app=$2 venv=$3 service=$4 env_file=$5 pyver=$6
+python=/opt/pyenv/versions/$pyver/bin/python3
+[[ -x $python ]] || { echo "Python $pyver isn't on this server yet. Run ops/provision.sh first." >&2; exit 1; }
 sudo install -d -o root -g azavclub -m 755 "$app"
 sudo rsync -a --delete --chown=root:azavclub --chmod=D755,F644 "$stage/server/" "$app/server/"
 rm -rf "$stage"
-[[ -x $venv/bin/python ]] || sudo python3 -m venv "$venv"
+# A new Python version gets a fresh environment; the old one stays beside it, to roll back by hand.
+if [[ -x $venv/bin/python ]] && [[ $("$venv/bin/python" -c 'import platform; print(platform.python_version())') != "$pyver" ]]; then
+  sudo mv "$venv" "$venv.old-$(date +%Y%m%d%H%M%S)"
+fi
+[[ -x $venv/bin/python ]] || sudo "$python" -m venv "$venv"
 sudo "$venv/bin/pip" install -q --upgrade pip
-sudo "$venv/bin/pip" install -q -r "$app/server/requirements.txt"
+sudo "$venv/bin/pip" install -q -r "$app/server/requirements.txt" "uWSGI>=2.0.31,<2.1"
 run() { sudo -u azavclub bash -c "umask 027; set -a; . '$env_file'; set +a; cd '$app/server' && '$venv/bin/python' manage.py $*"; }
 run check --deploy --fail-level ERROR >/dev/null
 run migrate --noinput

@@ -1,17 +1,22 @@
 """Households, added by their leader (D25)."""
 import re
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .. import mail, phones, rules
 from ..auth_views import EMAIL_RE, issue, link_url, norm_email
-from ..models import Person
+from ..models import AuditEntry, Person
 from ..util import as_id, audit, body, err, ok, signed_in
 
 
 HOUSEHOLD_MAX = 6
+# Each add emails an address the member typed. Adding and removing over and over mustn't make the
+# club's mailbox a way to email strangers (pen test, 2026-12-18); a whole household fits in one day.
+HOUSEHOLD_ADDS_PER_DAY = 8
 
 
 CAN_LEAD = rules.MEMBER
@@ -57,6 +62,8 @@ def household_add(request):
         return err("Renew your membership first, and then you can add your household.")
     if lead.household.count() >= HOUSEHOLD_MAX:
         return err(f"A household can have up to {HOUSEHOLD_MAX} people. Ask a club officer if you need more.")
+    if AuditEntry.objects.filter(actor=lead, action="household-add", at__gte=timezone.now() - timedelta(days=1)).count() >= HOUSEHOLD_ADDS_PER_DAY:
+        return err("You've added several people today. Please try again tomorrow, or ask a club officer.", 429)
     name = re.sub(r"\s+", " ", str(data.get("name") or "").strip())[:120]
     email = norm_email(data.get("email"))
     phone = phones.tidy(data.get("phone"))

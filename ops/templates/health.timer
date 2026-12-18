@@ -1,0 +1,12 @@
+# Managed by ops/provision.sh.
+[Unit]
+Description=AZAVClub nightly check, site "@SITE@"
+
+[Timer]
+# Early morning in Arizona: after the night's backups and updates, before members are up.
+OnCalendar=*-*-* 05:45 America/Phoenix
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -59,6 +59,19 @@ class TakeoutTests(Base):
         self.assertEqual(pay[0][5], "1042")
         self.assertTrue(AuditEntry.objects.filter(action="takeout-members", actor=self.officer).exists())
 
+    def test_what_members_type_never_becomes_a_formula(self):
+        # Found by the pen test, 2026-12-18: an address line of "=HYPERLINK(...)" became a live
+        # formula in the officers' spreadsheet.
+        from openpyxl import load_workbook
+        evil = '=HYPERLINK("http://x.example","Open")'
+        self.sign_in_as(self.bob)
+        self.post("/api/profile", {"addresses": [{"line1": evil, "city": "Mesa", "state": "AZ", "zip": "85201"}]})
+        self.sign_in_as(self.officer)
+        wb = load_workbook(io.BytesIO(self.client.get("/api/sc/takeout/members.xlsx").content))
+        cells = [c for ws in wb for row in ws.iter_rows() for c in row]
+        self.assertEqual([c.coordinate for c in cells if c.data_type == "f"], [])
+        self.assertIn(evil, [c.value for c in cells])
+
     def test_only_officers_get_the_spreadsheet_and_the_webmaster_gets_the_website(self):
         self.as_role("webmaster")
         self.assertEqual(self.client.get("/api/sc/takeout/members.xlsx").status_code, 403)

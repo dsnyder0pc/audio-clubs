@@ -1,6 +1,6 @@
 # Collaborating with Antigravity (Google One Pro / `agy`)
 
-This note explains to Claude Code (and teammates using Antigravity) what Antigravity reads automatically, and how it discovers and runs our `ux-review` and `qa-test` skills.
+This note explains to Claude Code (and teammates using Antigravity) what Antigravity reads automatically, and how it discovers and runs our `ux-review`, `qa-test`, `pen-test` and `maintenance` skills.
 
 ## 1. Instructions and rules Antigravity reads
 
@@ -14,9 +14,9 @@ Antigravity automatically discovers and loads directory rules by walking up from
 
 Antigravity reads at most 24,000 bytes of each rule file and cuts off the rest. `CLAUDE.md` is kept under 20 KB for that reason, with detail in `APPS.md`, `DESIGN.md`, `STATUS.md` and `ops/README.md`, which agents read when a task needs them. The rules that must never be broken come first in `CLAUDE.md`, so even a cut copy keeps them.
 
-## 2. Discovering `ux-review` and `qa-test` skills
+## 2. Discovering the `ux-review`, `qa-test`, `pen-test` and `maintenance` skills
 
-Antigravity does **not** scan `.claude/skills/` by default. The repo's `.agents/skills.json` registers that folder, so `ux-review` and `qa-test` appear in Antigravity's skills list.
+Antigravity does **not** scan `.claude/skills/` by default. The repo's `.agents/skills.json` registers that folder, so `ux-review`, `qa-test`, `pen-test` and `maintenance` appear in Antigravity's skills list.
 
 Antigravity discovers workspace skills from:
 
