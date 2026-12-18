@@ -1,6 +1,6 @@
 # Python 3.10+ (the blog server runs 3.10)
 Django>=5.2,<5.3
-webauthn>=2.5,<3
+webauthn>=3.0.1,<4
 requests>=2.31,<3
 mysqlclient>=2.2,<3
 openpyxl>=3.1,<4  # import_roster reads the membership spreadsheet
