@@ -69,54 +69,68 @@ def eol_note(name, cycle, current, product):
 
 
 def requirements():
-    """Each line of server/requirements.txt that applies to the Python in ops/python-version."""
-    pyver = (ROOT / "ops/python-version").read_text().strip()
+    """Each line of server/requirements.in: (name, range). The ranges say what we intend."""
     out = []
-    for line in (ROOT / "server/requirements.txt").read_text().splitlines():
+    for line in (ROOT / "server/requirements.in").read_text().splitlines():
         line = line.split("#")[0].strip()
-        if not line:
-            continue
-        spec, _, marker = line.partition(";")
-        m = re.match(r"([A-Za-z0-9_.-]+)\s*(.*)", spec.strip())
-        if marker:  # only the markers we use: python_version >= / < "X.Y"
-            mm = re.search(r'python_version\s*([<>=!]+)\s*"([\d.]+)"', marker)
-            if mm and Version(".".join(pyver.split(".")[:2])) not in SpecifierSet(mm.group(1) + mm.group(2)):
-                continue
-        out.append((m.group(1), m.group(2).strip()))
+        if line:
+            m = re.match(r"([A-Za-z0-9_.-]+)\s*([^;]*)", line)
+            out.append((m.group(1), m.group(2).strip()))
     return out
 
 
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pinned():
+    """{name: version} from server/requirements.txt: exactly what every computer and server installs."""
+    text = (ROOT / "server/requirements.txt").read_text()
+    return {norm(n): v for n, v in re.findall(r"^([A-Za-z0-9_.-]+)==([^\s;\\]+)", text, re.M)}
+
+
 def check_packages():
+    pins, behind = pinned(), []
     for name, spec in requirements():
         try:
-            info = get_json(f"https://pypi.org/pypi/{name}/json")["info"]
+            releases = get_json(f"https://pypi.org/pypi/{name}/json")["releases"]
         except Exception as e:
             say("plan", f"{name}: couldn't ask PyPI ({e.__class__.__name__}).")
             continue
-        latest = info["version"]
-        if spec and Version(latest) not in SpecifierSet(spec):
+        versions = sorted(Version(v) for v, files in releases.items()
+                          if files and not all(f.get("yanked") for f in files) and not Version(v).is_prerelease)
+        latest = versions[-1]
+        in_range = max((v for v in versions if v in SpecifierSet(spec)), default=None) if spec else latest
+        pin = pins.get(norm(name))
+        if pin and in_range and Version(pin) < in_range:
+            behind.append(f"{name} {pin} to {in_range}")
+        if spec and latest not in SpecifierSet(spec):
             # Planning, not urgent: pip-audit (below) says when the version we're held to has a hole,
             # as Pillow 12 did in 2026.
-            say("plan", f"{name} {latest} is out, but requirements.txt allows only {spec}. Read its changelog "
-                        f"and plan the upgrade; it's urgent only if pip-audit lists {name} above.")
-        else:
-            say("ok", f"{name}: {latest} is the newest, and our range allows it.")
+            say("plan", f"{name} {latest} is out, but requirements.in allows only {spec}. Read its changelog "
+                        f"and plan the upgrade; it's urgent only if pip-audit lists {name} below.")
+    if behind:
+        say("plan", "The refresh (the maintenance skill) would take these, within our ranges: " + ", ".join(behind)
+            + ". Packages these pull in are refreshed too.")
+    else:
+        say("ok", "Every package is pinned at the newest release our ranges allow.")
 
 
 def check_audit():
     try:
-        r = subprocess.run([sys.executable, "-m", "pip_audit", "-r", str(ROOT / "server/requirements.txt")],
-                           capture_output=True, text=True, timeout=600)
+        r = subprocess.run([sys.executable, "-m", "pip_audit", "--require-hashes", "--disable-pip",
+                            "-r", str(ROOT / "server/requirements.txt")], capture_output=True, text=True, timeout=600)
     except Exception as e:
         say("plan", f"pip-audit didn't run ({e.__class__.__name__}). Install it: pip install pip-audit")
         return
     if "No module named pip_audit" in r.stderr:
         say("plan", "pip-audit isn't installed for this Python. Install it: pip install pip-audit")
     elif r.returncode == 0:
-        say("ok", "pip-audit: no known vulnerabilities in the packages requirements.txt allows.")
+        say("ok", "pip-audit: no known vulnerabilities in the pinned packages, which are what the servers run.")
     else:
         found = [l for l in r.stdout.splitlines() if re.match(r"\S+\s+\S+\s+(CVE|GHSA|PYSEC)-", l)]
-        say("act", f"pip-audit found {len(found)} known vulnerabilities:\n" + "\n".join("    " + l for l in found[:30]))
+        say("act", f"pip-audit found {len(found)} known vulnerabilities in the pinned packages. Fix now "
+                   "(the maintenance skill, A known vulnerability):\n" + "\n".join("    " + l for l in found[:30]))
 
 
 def check_vendor():
@@ -182,6 +196,15 @@ def check_server(host, url):
     running = sh("for v in /srv/azavclub/venv /srv/azavclub/*/venv; do [ -x $v/bin/python ] && $v/bin/python -V; done 2>/dev/null")
     if running and pyver not in running:
         say("act", f"{host} runs {running.splitlines()[0]}, but ops/python-version says {pyver}. Run provision.sh, then deploy.")
+    pins = pinned()
+    for venv in sh("ls -d /srv/azavclub/venv /srv/azavclub/*/venv 2>/dev/null").split():
+        have = dict(re.findall(r"^([A-Za-z0-9_.-]+)==(\S+)", sh(f"{venv}/bin/pip freeze 2>/dev/null"), re.M))
+        have = {norm(n): v for n, v in have.items()}
+        off = [f"{n} {have.get(n, 'missing')} (pinned {v})" for n, v in sorted(pins.items()) if have.get(n) != v]
+        if off:
+            say("act", f"{host}:{venv} doesn't match requirements.txt: {', '.join(off[:10])}. Deploy to bring it in line.")
+        elif have:
+            say("ok", f"{host}:{venv} runs exactly the pinned packages.")
     if url:
         host_name = re.sub(r"^https?://", "", url).split("/")[0]
         ctx = ssl.create_default_context()
@@ -200,7 +223,7 @@ def main():
     a = ap.parse_args()
     pyver = (ROOT / "ops/python-version").read_text().strip()
     eol_note("Python", ".".join(pyver.split(".")[:2]), pyver, "python")
-    django = next((s for n, s in requirements() if n.lower() == "django"), "")
+    django = next((s for n, s in requirements() if norm(n) == "django"), "")
     cycle = re.search(r">=\s*(\d+\.\d+)", django)
     if cycle:
         eol_note("Django", cycle.group(1), None, "django")

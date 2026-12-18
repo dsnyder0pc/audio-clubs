@@ -30,7 +30,10 @@ if [[ -x $venv/bin/python ]] && [[ $("$venv/bin/python" -c 'import platform; pri
 fi
 [[ -x $venv/bin/python ]] || sudo "$python" -m venv "$venv"
 sudo "$venv/bin/pip" install -q --upgrade pip
-sudo "$venv/bin/pip" install -q -r "$app/server/requirements.txt" "uWSGI>=2.0.31,<2.1"
+# Exactly the versions in requirements.txt, checked against their checksums: what was tested is
+# what runs. Pinned versions are upgraded or downgraded to match; nothing newer slips in.
+sudo "$venv/bin/pip" install -q --require-hashes -r "$app/server/requirements.txt"
+sudo "$venv/bin/pip" check >/dev/null
 run() { sudo -u azavclub bash -c "umask 027; set -a; . '$env_file'; set +a; cd '$app/server' && '$venv/bin/python' manage.py $*"; }
 run check --deploy --fail-level ERROR >/dev/null
 run migrate --noinput

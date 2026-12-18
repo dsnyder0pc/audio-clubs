@@ -17,13 +17,13 @@ Never assume a request came from our own pages. Anyone can send anything to any 
 - **The service** runs sandboxed under systemd (`ops/templates/app.service`) and can't write its own code.
 - **Every new endpoint** follows these rules and gets a case in `HostileInputTests` (odd bodies, odd field values, CSRF, role checks). `test_every_route.py` walks `urls.py` itself, so a route no one listed is still checked signed out, without a role and without CSRF.
 - **Files we build from members' words** (emails, the public site, the take-out spreadsheet) escape them for that format: in a spreadsheet, text that starts with `=` stays text.
-- **Before each production deploy,** rerun `pip-audit -r server/requirements.txt`.
+- **Before each production deploy,** rerun `pip-audit --require-hashes --disable-pip -r server/requirements.txt` (the pinned packages, which are what the servers run).
 
 ## Against the OWASP Top 10 (2025), as of 2026-12-18
 
 1. **Broken access control:** roles checked on the server for every SC route; members reach only their own records (notes, households, devices); `test_every_route.py` checks every route signed out and without a role. Pen-tested.
 2. **Security misconfiguration:** debug off, no admin site, no directory listings, error pages say nothing, security headers and a CSP on every page, TLS 1.2 and up, the service sandboxed. Gap: the CSP still allows inline scripts.
-3. **Software supply chain:** `pip-audit` weekly and before deploys, Dependabot, the QR libraries kept in `vendor/` rather than a CDN, the OSRM container pinned by digest. Gap: Python packages aren't pinned to exact versions with hashes yet (`ops/README.md`, Before production).
+3. **Software supply chain:** every Python package pinned to an exact version and checksum (`server/requirements.txt`, generated from `requirements.in`), installed with `--require-hashes` everywhere; `pip-audit` on those pins weekly and before deploys; Dependabot security pull requests; the QR libraries kept in `vendor/` rather than a CDN; the OSRM container pinned by digest. Nothing merges or deploys by itself.
 4. **Cryptographic failures:** HTTPS only (HSTS); no passwords; sign-in tokens stored only as hashes and codes as HMACs; cookies `Secure` and `HttpOnly`; secrets only in `/etc/azavclub/`; fingerprint or face by `py_webauthn`, no crypto of our own.
 5. **Injection:** the ORM only; text escaped for each place it goes (pages, the public site, emails, spreadsheets); email addresses checked before they reach a header. Pen-tested with booby-trapped data on every screen.
 6. **Insecure design:** the privacy rules (D13, D19, D33) are enforced by the server; daily limits on anything that emails a typed address or moves a home's map point; payments granted only on PayPal's word for the right amount.

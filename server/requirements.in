@@ -1,0 +1,13 @@
+# What the app needs, as ranges: what we intend. Edit this file, never requirements.txt.
+# requirements.txt is generated from it with exact versions and checksums, so every computer and
+# server installs the same tested set (ops/README.md, "Keeping it maintained"). After editing:
+#   cd server && pip-compile --generate-hashes --strip-extras requirements.in
+# Python: the version in ops/python-version.
+Django>=5.2,<5.3  # 5.2 LTS, supported to April 2028
+webauthn>=2.5,<3
+requests>=2.31,<3
+mysqlclient>=2.2,<3
+openpyxl>=3.1,<4  # import_roster reads the membership spreadsheet
+Pillow>=13,<14  # member portraits (DESIGN.md D27): checked, re-encoded and resized on upload; 13 fixes CVEs (pen test 2026-12-18)
+nh3>=0.3,<1  # cleans what website editors write (DESIGN.md D39)
+uWSGI>=2.0.31,<2.1  # serves the app on the servers; not needed to run the tests

@@ -1,18 +1,16 @@
-# Pull requests for package updates (ops/README.md, "Keeping it maintained"). Each one is tried like
-# any change: tests, the test site, the owner, then merge. Security fixes also come as Dependabot
-# alerts, which the repo's settings must have turned on.
+# Dependabot's pull requests (ops/README.md, "Keeping it maintained"). It never merges or deploys:
+# each pull request is tried like any change (tests, QA, the test site, the owner), then merged.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /server
     schedule:
       interval: weekly
-    # No routine pull requests for Python packages, only security ones. requirements.txt gives
-    # ranges, so every deploy already installs the newest release inside each range, and with no
-    # exact versions Dependabot can't tell a major update from a minor one: on 2026-12-18 it ignored
-    # the "skip majors" and grouping rules and opened Django 6 and webauthn 3. Security updates
-    # aren't limited by this; they come when the repository's settings turn them on. New majors
-    # are planned in the quarterly maintenance (the maintenance skill, tools/maint_report.py).
+    # Security pull requests only: when a pinned version in requirements.txt has a known hole,
+    # Dependabot changes that pin (and requirements.in if it must), and the Checks test it. Ordinary
+    # updates come in the quarterly refresh, tested together (the maintenance skill); on 2026-12-18,
+    # weekly updates opened one pull request per package, Django 6 among them. Security updates
+    # aren't limited by this setting; they need the repository's security settings, which are on.
     open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /

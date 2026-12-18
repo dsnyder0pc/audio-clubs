@@ -1,5 +1,5 @@
-# The server tests and a scan for known vulnerabilities: on every push and pull request, and each
-# Monday, so a hole found in a package we use shows up within a week (ops/README.md, "Keeping it
+# The server tests and a scan for known vulnerabilities in the pinned packages: on every push and
+# pull request, and each Monday, so a hole found in a version we run shows up within a week (ops/README.md, "Keeping it
 # maintained"). A failed Monday run emails the repository's owner.
 name: Checks
 on:
@@ -21,7 +21,17 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q libmariadb-dev pkg-config
-          pip install -q -r server/requirements.txt pip-audit
+          pip install -q --require-hashes -r server/requirements.txt
+          pip install -q pip-audit pip-tools
+      - name: requirements.txt matches requirements.in
+        # Someone edited requirements.in without regenerating requirements.txt (see its header).
+        # Compares versions only: new checksums for a version already pinned aren't a change.
+        working-directory: server
+        run: |
+          cp requirements.txt /tmp/check.txt
+          pip-compile --quiet --generate-hashes --strip-extras --no-emit-index-url -o /tmp/check.txt requirements.in
+          diff <(grep -E '^[A-Za-z]' requirements.txt) <(grep -E '^[A-Za-z]' /tmp/check.txt) || {
+            echo "::error::requirements.txt is out of date: cd server && pip-compile --generate-hashes --strip-extras requirements.in"; exit 1; }
       - name: Tests
         working-directory: server
         env:
@@ -31,4 +41,5 @@ jobs:
           SITE_URL: http://localhost:8765
         run: python manage.py test club
       - name: Known vulnerabilities
-        run: pip-audit -r server/requirements.txt
+        # Exactly the pinned versions, the same ones the servers run.
+        run: pip-audit --require-hashes --disable-pip -r server/requirements.txt

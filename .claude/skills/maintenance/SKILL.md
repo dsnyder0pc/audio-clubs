@@ -14,18 +14,25 @@ what runs by itself. This skill is the quarterly part.
 - **Nothing changes on a server without the owner** (`CLAUDE.md`). The report and every check
   here are read-only; upgrades ship like any change: local checks, the test site (staging after
   the move), the owner tries it, then production.
+- **What was tested is what runs.** `server/requirements.txt` pins every package to an exact
+  version and checksum, generated from the ranges in `server/requirements.in`. Every change to
+  what runs on a server goes one path: the server tests (GitHub's Checks run them on each pull
+  request), the `qa-test` skill's browser scripts on a computer, the test site, the owner tries
+  it, then production. An urgent security fix goes the same path, faster (within a day), and
+  never skips a step. Dependabot only opens pull requests; nothing merges or deploys by itself.
 - **One upgrade at a time** where you can, so a problem points at its cause.
 - Write what you did and decided in `STATUS.md`, and anything waiting on the owner in `TODO.md`.
 
 ## 1. The report
 
 ```
-pip install pip-audit            # once
+pip install pip-audit pip-tools  # once
 python tools/maint_report.py --deprecations --host HOST --url https://SITE
 ```
 
-It lists, under "Needs action", "Plan for" and "Fine": known vulnerabilities (pip-audit),
-packages our own version caps hold back, Python, Django and Ubuntu end-of-life dates, deprecation
+It lists, under "Needs action", "Plan for" and "Fine": known vulnerabilities in the pinned
+packages (pip-audit), what the refresh would bring in within our ranges, new major versions our
+ranges hold back, whether each server runs exactly the pinned packages, Python, Django and Ubuntu end-of-life dates, deprecation
 warnings our code triggers, newer releases of the QR libraries in `vendor/`, a server's waiting
 updates and reboot, and the certificate. Run it against each server (staging and production).
 
@@ -34,9 +41,23 @@ the repository's security alerts.
 
 ## 2. Act on it
 
-- **A known vulnerability** (pip-audit, a Dependabot alert): upgrade that package now, even
-  outside the quarter. If our version cap blocks the fix, widen it (read the changelog's breaking
-  changes first). If the fix needs a newer Python, change `ops/python-version` (below).
+- **The refresh, every quarter:** take the newest releases within our ranges, for every package
+  and the ones they pull in:
+
+  ```
+  cd server && pip-compile --upgrade --generate-hashes --strip-extras requirements.in
+  pip install --require-hashes -r requirements.txt   # your own venv, to test what you pinned
+  git diff requirements.txt                          # read what moved; skim changelogs of the big ones
+  ```
+
+  Then step 4 in full. A quarter's minor and patch releases are small enough to try together;
+  if something breaks, `pip-compile --upgrade-package NAME` takes them one at a time.
+- **A known vulnerability** (pip-audit, a Dependabot alert or pull request): fix it now, even
+  outside the quarter. A Dependabot security pull request already changes the pin, and the Checks
+  run its tests; otherwise `pip-compile --upgrade-package NAME --generate-hashes --strip-extras
+  requirements.in`. If our range blocks the fix, widen it in `requirements.in` (read the
+  changelog's breaking changes first). If the fix needs a newer Python, change
+  `ops/python-version` (below). Then step 4, the same day if it can be.
 - **A patch release of Python** (3.14.10 to 3.14.11): change `ops/python-version`, run
   `ops/provision.sh` on each server (it builds the new Python: about 30 minutes on a 1 GB
   server), then deploy; `server/deploy.sh` builds a fresh venv and keeps the old one beside it.

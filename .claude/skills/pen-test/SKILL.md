@@ -29,7 +29,7 @@ cd server
 env DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 \
   python manage.py test club.tests.test_every_route club.tests.test_security
 pip install pip-audit   # once, if it's missing
-pip-audit -r requirements.txt
+pip-audit --require-hashes --disable-pip -r requirements.txt
 env DB_ENGINE=sqlite POC=1 DJANGO_DEBUG=0 SITE_URL=https://example.org DJANGO_SECRET_KEY=throwaway-for-the-check-only-0123456789abcdef \
   python manage.py check --deploy
 ```
