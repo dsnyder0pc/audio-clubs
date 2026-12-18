@@ -118,6 +118,85 @@ class SCJobsAndAuditTests(Base):
         self.assertEqual(get("bogus")["filter"], "", "an unknown filter is everything")
         self.assertTrue(get("views")["chain_ok"])
 
+    def test_done_by_one_member(self):
+        """The owner (2026-12-18): suspecting a member, or someone signed in as them, they need everything that member did."""
+        linda = Person.objects.get(email="linda.park@example.com")
+        denise = Person.objects.get(email="denise.rowan@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        Role.objects.create(person=denise, role="treasurer")
+        self.sign_in_as(denise)
+        self.client.get(f"/api/sc/person/{self.bob.pk}")  # Denise looked at Bob
+        self.sign_in_as(self.bob)
+        self.post("/api/auth/signout-others")  # Bob did something himself
+        self.sign_in_as(linda)
+        self.client.get(f"/api/sc/person/{denise.pk}")  # Linda looked at Denise: done to Denise, not by her
+        r = self.client.get(f"/api/sc/audit?by={denise.pk}").json()
+        self.assertEqual(r["by"], {"id": denise.pk, "name": denise.name})
+        self.assertEqual([e["text"] for e in r["entries"]], [f"{denise.name} opened {self.bob.name}'s record"])
+        # Whom to pick: everyone who did anything, by name, from the log itself.
+        self.assertIn({"id": denise.pk, "name": denise.name}, r["people_by"])
+        self.assertEqual(r["people_by"], sorted(r["people_by"], key=lambda p: p["name"]))
+        # The kinds still apply within one member.
+        self.assertEqual(self.client.get(f"/api/sc/audit?by={denise.pk}&only=changes").json()["matched"], 0)
+        self.assertEqual(self.client.get(f"/api/sc/audit?by={denise.pk}&only=views").json()["matched"], 1)
+        # Looking is itself recorded, in words, from the next look on.
+        seen = [e["text"] for e in self.client.get("/api/sc/audit?only=views").json()["entries"]]
+        self.assertIn(f"{linda.name} looked at what {denise.name} did, in the audit log", seen)
+
+    def test_done_to_one_member(self):
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        self.client.get(f"/api/sc/person/{self.bob.pk}")
+        from club.util import audit
+        audit(None, "sc", "door-checkin", self.bob)
+        self.sign_in_as(self.bob)
+        self.post("/api/auth/signout-others")  # by Bob and about Bob
+        self.sign_in_as(linda)
+        r = self.client.get(f"/api/sc/audit?to={self.bob.pk}").json()
+        texts = [e["text"] for e in r["entries"]]
+        self.assertEqual(r["to"]["id"], self.bob.pk)
+        self.assertIn(f"{linda.name} opened {self.bob.name}'s record", texts)
+        self.assertTrue(any("checked" in t and self.bob.name in t for t in texts))
+        self.assertIn({"id": self.bob.pk, "name": self.bob.name}, r["people_to"])
+        # Both at once: what Linda did to Bob.
+        both = self.client.get(f"/api/sc/audit?by={linda.pk}&to={self.bob.pk}").json()
+        # Her look a moment ago at what was done to Bob is itself something she did about Bob.
+        self.assertEqual([e["text"] for e in both["entries"]], [
+            f"{linda.name} looked at what was done to {self.bob.name}'s record, in the audit log",
+            f"{linda.name} opened {self.bob.name}'s record"])
+        seen = {(e["text"], e["detail"]) for e in self.client.get("/api/sc/audit?only=views").json()["entries"]}
+        self.assertIn((f"{linda.name} looked at what was done to {self.bob.name}'s record, in the audit log", ""), seen)
+        self.assertIn((f"{linda.name} looked at what {linda.name} did, in the audit log".replace(f"what {linda.name} did", "what they did"),
+                       f"Only what was done to {self.bob.name}. "), seen)
+
+    def test_entries_read_as_plain_sentences(self):
+        """ux-review 2026-12-18: a list filter showed as "soon", and "Linda Park opened Linda Park's record"."""
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        self.client.get("/api/sc/people?status=soon")
+        self.client.get("/api/sc/people?q=hen")
+        self.client.get(f"/api/sc/person/{linda.pk}")
+        self.client.get("/api/sc/audit?only=roles")
+        self.client.get(f"/api/sc/audit?by={linda.pk}")
+        seen = {(e["text"], e["detail"]) for e in self.client.get("/api/sc/audit?only=views").json()["entries"]}
+        self.assertIn((f"{linda.name} opened the members list", "Renewal due"), seen)
+        self.assertIn((f"{linda.name} opened the members list", 'Searched for "hen"'), seen)
+        self.assertIn((f"{linda.name} opened their own record", ""), seen)
+        self.assertIn((f"{linda.name} opened the audit log", "Role changes"), seen)
+        self.assertIn((f"{linda.name} looked at what they did, in the audit log", ""), seen)
+
+    def test_member_filters_refuse_odd_ids(self):
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="secretary")
+        self.sign_in_as(linda)
+        for key in ["by", "to"]:
+            for bad in ["abc", "-1", "0", "1.5", "99999999", "9" * 40, "", "1%20OR%201=1"]:
+                self.assertEqual(self.client.get(f"/api/sc/audit?{key}={bad}").status_code, 404, (key, bad))
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get(f"/api/sc/audit?by={self.bob.pk}").status_code, 403, "still officers only")
+
     def test_non_officers_cannot_read_the_log(self):
         self.sign_in_as(self.bob)
         self.assertEqual(self.client.get("/api/sc/audit").status_code, 403)

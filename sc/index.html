@@ -500,12 +500,19 @@
     <div class="stack">
       <h2 id="audit-title">Audit log</h2>
       <div class="notice" id="audit-chain"></div>
+      <!-- Whose entries these are, when a member filter is on (owner, 2026-12-18), shown with the filters closed too. -->
+      <div class="card stack" id="audit-person" hidden>
+        <p id="audit-person-text"></p>
+        <button class="btn btn-secondary" type="button" data-audit-everyone>Show everyone's entries</button>
+      </div>
       <!-- Filters work as on the Members tab of the Members app: one choice or none (everything). -->
       <p class="muted" id="audit-count" aria-live="polite"></p>
       <button class="btn btn-secondary" type="button" id="audit-filter-btn" aria-expanded="false" aria-controls="audit-filter">Filters</button>
       <div class="card stack" id="audit-filter" hidden>
         <div class="section-title"><h3>Show</h3><p class="muted"><span data-audit-tap>Tap</span> the one you've picked again to see everything.</p></div>
         <div class="pills" data-audit-pills></div>
+        <div class="stack" data-audit-who="by"></div>
+        <div class="stack" data-audit-who="to"></div>
       </div>
       <ul class="rows" id="audit-list"></ul>
       <button class="btn btn-secondary" type="button" data-close>Close</button>
@@ -562,7 +569,7 @@
 <script src="js/membership.js?v=925ba4d390"></script>
 <script src="js/welcome-calls.js?v=573b3c27fc"></script>
 <script src="js/payments.js?v=0b08f3858c"></script>
-<script src="js/settings.js?v=e3d83c2057"></script>
+<script src="js/settings.js?v=b024f81304"></script>
 <script src="js/newsletter.js?v=ef5193f69a"></script>
 <script src="js/roles.js?v=bd05e8ab17"></script>
 <script src="../common/boot.js?v=fbb8bf120d"></script>
