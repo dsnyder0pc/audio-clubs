@@ -6,4 +6,4 @@ mysqlclient>=2.2,<3
 openpyxl>=3.1,<4  # import_roster reads the membership spreadsheet
 Pillow>=13,<14; python_version >= "3.11"  # member portraits (DESIGN.md D27): checked, re-encoded and resized on upload
 Pillow>=12.3,<13; python_version < "3.11"  # only the test server (Python 3.10), until it moves; 13 fixes CVEs (pen test 2026-12-18)
-nh3>=0.3,<1  # cleans what website editors write (DESIGN.md D39)
+nh3>=0.3.8,<1  # cleans what website editors write (DESIGN.md D39)
