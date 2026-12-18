@@ -7,14 +7,13 @@ updates:
     directory: /server
     schedule:
       interval: weekly
-    groups:
-      small:  # one pull request a week for the minor and patch releases together
-        update-types: [minor, patch]
-    ignore:
-      # New major versions are planned in the quarterly maintenance (the maintenance skill),
-      # not taken from a weekly pull request.
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+    # No routine pull requests for Python packages, only security ones. requirements.txt gives
+    # ranges, so every deploy already installs the newest release inside each range, and with no
+    # exact versions Dependabot can't tell a major update from a minor one: on 2026-12-18 it ignored
+    # the "skip majors" and grouping rules and opened Django 6 and webauthn 3. Security updates
+    # aren't limited by this; they come when the repository's settings turn them on. New majors
+    # are planned in the quarterly maintenance (the maintenance skill, tools/maint_report.py).
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule:

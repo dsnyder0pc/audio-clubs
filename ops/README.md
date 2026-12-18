@@ -316,7 +316,7 @@ Security fixes and retired features in the packages and services the apps use do
 **By itself:**
 
 - **Each Monday and on every push,** GitHub runs the server tests and `pip-audit` (`.github/workflows/checks.yml`). A failed Monday run emails the repository's owner: usually a newly found hole in a package we use.
-- **Dependabot** (`.github/dependabot.yml`) opens a pull request each week for minor and patch releases, and one for GitHub's own actions monthly. Each is tried like any change before merging. New major versions wait for the quarterly review. Its security alerts need "Dependabot alerts" and "Dependabot security updates" turned on in the repository's settings (Security).
+- **Dependabot** (`.github/dependabot.yml`) opens a pull request for a Python package only when it fixes a known vulnerability, and one for GitHub's own actions monthly. Each is tried like any change before merging. Routine updates need no pull request: every deploy installs the newest release inside each range in `requirements.txt`, and new major versions wait for the quarterly review. The security pull requests need "Dependabot alerts" and "Dependabot security updates" turned on in the repository's settings (Security).
 - **The nightly check** (`azavclub-health-SITE.timer`, 5:45 Arizona time) emails the Site admin, plus anyone in `ALERT_EMAIL` in the site's env file, only when something needs a look: a broken audit-log chain, club email down or failing, many wrong sign-in codes or sign-in requests for strangers, a bank payment held over 10 days, a failed `azavclub-*` job, 3 or more server errors in a day, under 10% disk free, or a certificate under 14 days. To see what it would say without sending anything (paths as on the blog server):
 
   ```sh
