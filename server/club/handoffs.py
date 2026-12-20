@@ -5,12 +5,12 @@ a check in the SC app, it joins that person's open hand-off: everything they've 
 yet given to the Treasurer. They name the day they expect to meet the Treasurer, if they know it.
 
 - The Treasurer gets an email the moment it's recorded, with the day if there is one, and another
-  whenever a day is set or changed.
+  whenever a day is set or changed. Nothing else: no daily reminders, since there's nothing the
+  Treasurer can do about a late hand-off (asked for by the Treasurer, 2026-12-20).
 - The first day is free to set. After that it can change MAX_CHANGES times, so a hand-off can't be
-  put off for ever.
-- Each morning (`manage.py handoff_reminders`, on a timer): on the planned day, both get a
-  reminder. After it, or from the morning after recording if no day was ever set, both get one
-  every day.
+  put off for ever. So the Treasurer gets at most MAX_CHANGES + 1 emails about the day.
+- Each morning (`manage.py handoff_reminders`, on a timer): the collector gets a reminder on the
+  planned day, and every day after it, or from the morning after recording if no day was ever set.
 - It all stops when the Treasurer marks the hand-off received and deposited.
 """
 import logging
@@ -91,12 +91,12 @@ def set_day(h, day):
         return None
     if h.planned_on and h.changes >= MAX_CHANGES:
         return (f"You've already changed the day {MAX_CHANGES} times. Please get it to the Treasurer as soon as "
-                "you can. You'll both get a reminder each morning until it's marked received.")
+                "you can. You'll get a reminder each morning until it's marked received.")
     if h.planned_on:
         h.changes += 1
     h.planned_on = day
     # A new day starts the reminders afresh: a reminder sent this morning shouldn't stop that day's.
-    h.collector_reminded_on = h.treasurer_reminded_on = None
+    h.collector_reminded_on = None
     h.save()
     return None
 
@@ -173,7 +173,8 @@ def notify_recorded(payment, h):
         l.p(when)
         l.button("Open the SC app", _sc_link(t))
         _send(t, f"{c.first} took dues for you to deposit", l.small(
-            "When you have it and it's deposited, mark it received in the SC app's Payments tab, and the reminders stop."))
+            f"When you have it and it's deposited, mark it received in the SC app's Payments tab. "
+            f"{c.first} gets the reminders about it, not you."))
 
 
 def notify_day(h):
@@ -219,37 +220,17 @@ def _collector_letter(h, today):
     return l.small("These reminders stop when the Treasurer marks it received and deposited.")
 
 
-def _treasurer_letter(t, h, today):
-    c, st = h.collector, state(h, today)
-    l = mail.Letter(t.first)
-    if st == "today":
-        l.p(f"{c.name} expects to give you ${total(h):.2f} in dues today: {_list_text(h, today)}.")
-    else:
-        was = (f"They planned to give it to you on {_fmt(h.planned_on, today)}, and haven't set a new day."
-               if h.planned_on else "They haven't said when they'll give it to you.")
-        l.p(f"{c.name} is still holding ${total(h):.2f} in dues for you: {_list_text(h, today)}. {was}")
-    l.button("Open the SC app", _sc_link(t))
-    return l.small("When you have it and it's deposited, mark it received in the SC app's Payments tab, and the reminders stop.")
-
-
 def send_due(today=None):
-    """Send this morning's reminders. Safe to run any time, as often as you like: each person gets
-    at most one per hand-off per day. Returns how many emails went out."""
+    """Send this morning's reminders, to collectors only. Safe to run any time, as often as you like:
+    each collector gets at most one per hand-off per day. Returns how many emails went out."""
     today = today or rules.today()
     sent = 0
     for h in Handoff.objects.filter(done_at__isnull=True).select_related("collector"):
-        if not h.payments.exists() or state(h, today) not in ("today", "overdue"):
-            continue
         st = state(h, today)
+        if not h.payments.exists() or st not in ("today", "overdue") or h.collector_reminded_on == today:
+            continue
         subject = "Today: dues to hand to the Treasurer" if st == "today" else "Reminder: dues to hand to the Treasurer"
-        if h.collector_reminded_on != today:
-            sent += _send(h.collector, subject, _collector_letter(h, today))
-            h.collector_reminded_on = today
-        if h.treasurer_reminded_on != today:
-            for t in treasurers():
-                tsub = (f"{h.collector.first} expects to hand you dues today" if st == "today"
-                        else f"Dues still with {h.collector.first}")
-                sent += _send(t, tsub, _treasurer_letter(t, h, today))
-            h.treasurer_reminded_on = today
-        h.save(update_fields=["collector_reminded_on", "treasurer_reminded_on"])
+        sent += _send(h.collector, subject, _collector_letter(h, today))
+        h.collector_reminded_on = today
+        h.save(update_fields=["collector_reminded_on"])
     return sent

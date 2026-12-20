@@ -32,7 +32,7 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D26](docs/decisions/D26-off-the-roster.md) | Taking someone off the roster | Built. Reason wording and erasing a real member's details are still open. |
 | [D27](docs/decisions/D27-portraits.md) | Member portraits follow the name | Built. A face counts as a name; tapping a small face shows the whole picture. |
 | [D28](docs/decisions/D28-card-scanning.md) | Scanning another member's card | Built. Shows only what the Members tab would; notes are private. |
-| [D29](docs/decisions/D29-cash-to-treasurer.md) | Getting cash and checks to the Treasurer | Built. Daily reminders until the Treasurer marks it received. |
+| [D29](docs/decisions/D29-cash-to-treasurer.md) | Getting cash and checks to the Treasurer | Built. The Treasurer is emailed when dues are taken and when the day is set or changed; the collector gets daily reminders until it's marked received. |
 | [D30](docs/decisions/D30-self-updating.md) | The apps update themselves | Built. |
 | [D31](docs/decisions/D31-my-system.md) | "My system" is shared, and checked first | Built. 500 characters; profanity, contact details and links refused. |
 | [D32](docs/decisions/D32-member-panel.md) | A tap on a member opens their panel | Built. Private notes on any member shown. |

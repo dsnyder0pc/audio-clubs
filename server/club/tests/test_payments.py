@@ -263,8 +263,9 @@ class PayButtonsTests(Base):
 
 
 class HandoffTests(Base):
-    """Dues collected by anyone but the Treasurer (DESIGN.md D29): the Treasurer hears at once, and
-    both get reminders on the planned day and every day after, until it's marked received."""
+    """Dues collected by anyone but the Treasurer (DESIGN.md D29): the Treasurer hears at once and when
+    the day is set or changed, and only then; the collector gets reminders on the planned day and
+    every day after, until it's marked received."""
     def setUp(self):
         super().setUp()
         from club import handoffs
@@ -316,7 +317,7 @@ class HandoffTests(Base):
             r = self.post("/api/sc/handoff/day", {"on": (self.today + timedelta(days=n)).isoformat()})
             self.assertEqual(r.status_code, 200, n)
         self.assertEqual(r.json()["mine"]["changes_left"], 0)
-        self.assertEqual(len(self.to(self.treasurer)), 4)  # recorded, then each new day
+        self.assertEqual(len(self.to(self.treasurer)), 4)  # recorded, the first day, then its two changes
         r = self.post("/api/sc/handoff/day", {"on": (self.today + timedelta(days=9)).isoformat()})
         self.assertEqual(r.status_code, 409)
         for bad in ["", "yesterday", (self.today - timedelta(days=1)).isoformat(), (self.today + timedelta(days=91)).isoformat(), ["x"]]:
@@ -327,20 +328,27 @@ class HandoffTests(Base):
         self.record(self.bob, handoff_on=day.isoformat())
         OutboxEmail.objects.all().delete()
         self.assertEqual(self.h.send_due(self.today + timedelta(days=1)), 0)
-        self.assertEqual(self.h.send_due(day), 2)
+        self.assertEqual(self.h.send_due(day), 1)
         self.assertEqual(self.h.send_due(day), 0, "once a day")
         self.assertIn("Today", self.to(self.collector)[0])
-        self.assertIn("expects to hand you dues today", self.to(self.treasurer)[0])
-        self.assertEqual(self.h.send_due(day + timedelta(days=1)), 2)
-        self.assertEqual(self.h.send_due(day + timedelta(days=2)), 2)
-        self.assertIn("Dues still with Linda", self.to(self.treasurer)[-1])
+        self.assertEqual(self.h.send_due(day + timedelta(days=1)), 1)
+        self.assertEqual(self.h.send_due(day + timedelta(days=2)), 1)
+        self.assertIn("Reminder", self.to(self.collector)[-1])
+        self.assertEqual(self.to(self.treasurer), [], "the Treasurer gets no reminders, only the news")
 
     def test_no_day_means_daily_reminders_from_the_next_morning(self):
         self.record(self.bob)
         OutboxEmail.objects.all().delete()
         self.assertEqual(self.h.send_due(self.today), 0)
-        self.assertEqual(self.h.send_due(self.today + timedelta(days=1)), 2)
-        self.assertIn("choose the day", OutboxEmail.objects.get(to=self.collector.email).body)
+        for n in range(1, 4):
+            self.assertEqual(self.h.send_due(self.today + timedelta(days=n)), 1)
+        self.assertIn("choose the day", OutboxEmail.objects.filter(to=self.collector.email).first().body)
+        self.assertEqual(self.to(self.treasurer), [], "no daily email to the Treasurer while no day is set")
+        # Setting the day later is news for the Treasurer: one email, with the day.
+        day = self.today + timedelta(days=5)
+        self.post("/api/sc/handoff/day", {"on": day.isoformat()})
+        self.assertEqual(len(self.to(self.treasurer)), 1)
+        self.assertIn(f"{day:%B} {day.day}", self.to(self.treasurer)[0])
 
     def test_only_the_treasurer_marks_it_received_and_that_stops_everything(self):
         self.record(self.bob)

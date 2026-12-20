@@ -192,7 +192,6 @@ class Handoff(models.Model):
     done_at = models.DateTimeField(null=True, blank=True)
     done_by = models.ForeignKey(Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     collector_reminded_on = models.DateField(null=True, blank=True)
-    treasurer_reminded_on = models.DateField(null=True, blank=True)
 
 
 class Checkout(models.Model):

@@ -1,7 +1,7 @@
   /* ---------- Dues on their way to the Treasurer (DESIGN.md D29) ----------
      Anyone but the Treasurer who records cash or a check holds it until they hand it over. They name
-     the day; both get email reminders that morning and each day after, until the Treasurer marks it
-     received and deposited. */
+     the day; they get email reminders that morning and each day after, until the Treasurer marks it
+     received and deposited. The Treasurer is emailed only when dues are taken and when the day is set. */
   let HANDOFF = null;
   const dayISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fmtDay = s => isoDate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -29,7 +29,7 @@
       ${left ? `<p class="help">${esc(left)}</p>` : ''}
       <p class="error" role="alert" data-hd-err hidden></p>`;
   };
-  const receivingHTML = list => `<div class="section-title"><h3>Dues to receive</h3><p class="muted">Cash and checks other people took for you. Once you have it and it's deposited, mark it received, and the reminders to you both stop.</p></div>
+  const receivingHTML = list => `<div class="section-title"><h3>Dues to receive</h3><p class="muted">Cash and checks other people took for you. Once you have it and it's deposited, mark it received. The daily reminders go to whoever took it, not to you.</p></div>
     ${list.map(h => {
       const when = !h.planned_on ? `${h.collector_first} hasn't set a day yet.`
         : h.state === 'today' ? `${h.collector_first} plans to give it to you today.`
@@ -71,7 +71,7 @@
     const done = e.target.closest('[data-hd-done]');
     if (done) {
       const who = done.dataset.hdWho;
-      if (!await ask('Received and deposited?', `Mark the ${money(done.dataset.hdTotal)} ${who} took as received and deposited? The reminders to you and ${who} stop, and ${who} gets a thank-you email.`, 'Yes, it\'s deposited')) return;
+      if (!await ask('Received and deposited?', `Mark the ${money(done.dataset.hdTotal)} ${who} took as received and deposited? The reminders to ${who} stop, and ${who} gets a thank-you email.`, 'Yes, it\'s deposited')) return;
       try {
         await api(`sc/handoff/${done.dataset.hdDone}/received`, {});
         toast(`Marked received. Thank you.`);
@@ -86,7 +86,7 @@
     $('#handoff-field').hidden = !ask4 || !!(mine && mine.planned_on);
     $('#handoff-note').hidden = !ask4 || !(mine && mine.planned_on);
     if (ask4 && mine && mine.planned_on) $('#handoff-note').textContent = `This goes with the ${money(mine.total)} you plan to give ${tName()} on ${fmtDay(mine.planned_on)}. You can change the day on the ${ME.can.payments ? 'Payments' : 'Door'} tab.`;
-    $('#handoff-help').textContent = `If you know. You'll both get an email reminder that morning. You can add or change the day later on the ${ME.can.payments ? 'Payments' : 'Door'} tab.`;
+    $('#handoff-help').textContent = `If you know. You'll get an email reminder that morning. You can add or change the day later on the ${ME.can.payments ? 'Payments' : 'Door'} tab.`;
     const [min, max] = dayRange();
     $('#handoff-on').min = min; $('#handoff-on').max = max;
   };
