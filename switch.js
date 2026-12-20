@@ -106,8 +106,8 @@
     if (ios) return '<h3>Put ' + esc(app.name) + ' on your Home Screen</h3><ol>' +
       (/CriOS|EdgiOS|FxiOS/.test(ua)
         ? '<li>Tap the Share button, a square with an arrow pointing up, at the top right beside the address. If you don\'t see it, look in the browser\'s menu.</li>'
-        : '<li>In Safari, tap the Share button, a square with an arrow pointing up. If you don\'t see it, tap <b>\u2022\u2022\u2022</b> first.</li>') +
-      '<li>Tap <b>Add to Home Screen</b>. You may need to scroll down to find it.</li>' +
+        : '<li>In Safari, tap the Share button, a square with an arrow pointing up. It\'s usually in the bar at the bottom of the screen. If you see <b>\u2022\u2022\u2022</b> there instead, tap that first. (The menu beside the address has no Share.)</li>') +
+      '<li>Tap <b>Add to Home Screen</b>. If you don\'t see it, tap <b>View More</b> first, then look down the list.</li>' +
       '<li>Leave <b>Open as Web App</b> on, then tap <b>Add</b>.</li></ol>' +
       '<p class="sw-note">The new icon opens ' + esc(app.name) + ' full screen. Sign in there once more, with the code we email you.</p>';
     if (stored(localStorage, window.azavInstalledKey)) return '<p>' + n + ' is already installed on this ' + device + '. Open it from its icon.</p>';

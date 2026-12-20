@@ -35,6 +35,8 @@ header > .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-co
 .brand img { width: 48px; height: 48px; border-radius: 50%; }
 /* Small phones: a smaller logo picture and gaps (never smaller type), so the name at the top right stays beside it. */
 @media (max-width: 379px) { .wrap { padding: 0 16px; } header > .wrap { gap: 8px; } .brand { gap: 10px; } .brand img { width: 40px; height: 40px; } }
+/* Narrower still (Safari's aA zoom on an iPhone): the word AZAVClub steps aside so the name at the top right fits beside the logo. */
+@media (max-width: 339px) { header .brand-name { display: none; } }
 nav { display: flex; gap: 4px 22px; flex-wrap: wrap; align-items: center; }
 nav a { color: var(--text); text-decoration: none; font-weight: 600; padding: 10px 0; }
 nav a:hover, nav a:focus-visible { color: var(--accent); }

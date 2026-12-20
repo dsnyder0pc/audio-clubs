@@ -1,6 +1,6 @@
 # D41. Saving a fellow member to my contacts
 
-- **Status:** built (owner, 2026-12-20); on the test site. Works on an Android phone (Pixel, Chrome); iPhone not yet tried.
+- **Status:** built (owner, 2026-12-20); on the test site. Works on an Android phone (Pixel, Chrome). On iPhone the card comes through, but without the picture when that member is already in the iPhone's contacts (below).
 
 ## What holds
 
@@ -19,4 +19,4 @@
 
 ## Where it applies
 
-`server/club/member_views/contact_card.py` (`/api/member/<id>/contact.vcf`); the `.fc-save` button in `finderCard`, `members/js/member-card.js`; the help lines in `#share-card` and `#met-give` in `members/index.html`. Tests: `ContactCardTests` in `server/club/tests/test_contact_card.py`, and the endpoint in `HostileInputTests`. Untested on iPhone: Safari should show its own "Create New Contact" sheet; inside the Home Screen app it may behave differently.
+`server/club/member_views/contact_card.py` (`/api/member/<id>/contact.vcf`); the `.fc-save` button in `finderCard`, `members/js/member-card.js`; the help lines in `#share-card` and `#met-give` in `members/index.html`. Tests: `ContactCardTests` in `server/club/tests/test_contact_card.py`, and the endpoint in `HostileInputTests`. On a tester's iPhone (Safari, 2026-12-20), Safari showed Create New Contact with the name, email and phone, but no picture. A test page found why: the same portrait came through once the name, email and phone were swapped for made-up ones, and four ways of writing the picture all worked. The tester already had that member in his contacts, and iOS keeps the existing contact's picture (none) when a card matches one. A member he doesn't already have should come through with the picture. Not yet tried: a member who isn't already in the iPhone's contacts, and the Home Screen app.

@@ -78,3 +78,11 @@ a:not(.btn) { color: var(--accent); text-underline-offset: 3px; }
 #security-card h4 { margin: 8px 0 0; font-size: 18px; font-weight: 700; }
 /* A button that can't do anything yet, such as Email me a code before there's an address. */
 .btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
+
+/* Narrow layouts (see common/app.css): on a Members row the face goes on top and the name,
+   distance and interests get the full width below it. The face and the rest stay two buttons. */
+@media (max-width: 339px) {
+  .finder-row { flex-direction: column; gap: 10px; }
+  .finder-row .fc-open { flex: none; width: 100%; }
+  .finder-row.starred .chev { margin-top: 0; }
+}

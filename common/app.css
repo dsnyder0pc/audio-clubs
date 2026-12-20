@@ -658,3 +658,14 @@ button.qr-frame:focus-visible { outline: 3px solid var(--accent); outline-offset
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Narrow layouts (a tester's iPhone, 2026-12-20): Safari's aA zoom lays the page out as if the
+   screen were 250 CSS pixels or less. Make room by moving things and trimming padding, never by
+   making type smaller (CLAUDE.md). The logo stays; the word AZAVClub steps aside so the app's
+   name fits beside it (the logo's link keeps its aria-label). */
+@media (max-width: 339px) {
+  main { padding-left: 10px; padding-right: 10px; }
+  .card { padding: 16px 14px; }
+  .topbar .brand-name { display: none; }
+  .chip { border-radius: 14px; }
+}

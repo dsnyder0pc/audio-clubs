@@ -347,7 +347,7 @@ def page(path, title, body, nav, description=""):
 {banner}
 <header>
   <div class="wrap">
-    <a class="brand" href="/" data-switch="site" aria-label="AZAVClub, go to the website or an app"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
+    <a class="brand" href="/" data-switch="site" aria-label="AZAVClub, go to the website or an app"><img src="/assets/azav-logo-96.png" alt=""><span class="brand-name">AZAVClub</span></a>
     <!-- Which part of the club this is; opens a panel about bookmarking it (switch.js, D38). -->
     <button type="button" class="here-btn" data-here hidden>Club website</button>
   </div>
