@@ -3,7 +3,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* ============ BOTTOM TAB BAR ============ */
 /* Equal columns for however many tabs show: five signed out, four signed in (no Join). */
-.tabbar { grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tabbar { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 /* Member portraits (DESIGN.md D27): a round crop of the face in lists, the whole square when opened.
    The drawings put the face a little above the middle, so the crop zooms in around that point. */
 .face { flex: none; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; padding: 0;

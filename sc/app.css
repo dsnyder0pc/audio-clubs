@@ -24,7 +24,7 @@ button.face { cursor: pointer; padding: 0; min-height: 0; }
 .text-btn { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 10px 2px; margin: -10px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ============ SC APP ============ */
-.tabbar { grid-template-columns: repeat(var(--tabs, 5), 1fr); }
+.tabbar { grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); }
 .topbar-app { font-size: 16px; font-weight: 600; color: var(--text-2); text-align: right; line-height: 1.25; }
 .badge.stop { color: var(--red); background: var(--red-soft); }
 

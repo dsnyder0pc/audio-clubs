@@ -67,7 +67,7 @@
     card.innerHTML = `<div class="section-title"><h3>Would you like a drawn portrait?</h3><p class="muted">A portrait beside your name helps members put a face to it. Portraits are appreciated, but entirely optional. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
       <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. ${deviceKind() === 'computer' ? "A computer's camera is too low and too wide for this, so use a phone or tablet. Hold it" : `Hold your ${deviceKind()}`} at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
       <a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${esc(c.first)}</a>
-      <p>Or write to ${esc(c.first)} at <span class="num">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
+      <p>Or write to ${esc(c.first)} at <span class="num email">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
   };
   // The whole picture, opened from a round one.
   let faceFrom = null;

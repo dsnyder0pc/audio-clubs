@@ -63,7 +63,11 @@ check-in, makes the next run fail for reasons that aren't bugs.
    to set up fingerprint or face. `tools/qa_device.py` and `tools/qa_signin.py` cover these. Example (2026-12-11): the owner, on a laptop,
    saw "Match my phone" and "then tap I already have a code". Scanning a club card is offered in both apps or in neither,
    by whether there's a camera (D28): `tools/qa_camera.py` checks a computer and a phone with Chromium's fake camera
-   and without one.
+   and without one. Members set their text larger: after any change to a screen's layout or wording, run
+   `tools/qa_bigtext.py --as <member with an SC role>`, which zooms the page as Safari's aA button does and
+   enlarges the text alone, then reports any line that runs past its card or makes the page scroll sideways.
+   Example (2026-12-19): a tester in his 70s, on Safari on a large iPhone, saw text run past the cards on several
+   screens. Fix with wrapping (`min-width: 0`, `minmax(0, 1fr)`, `overflow-wrap`), never smaller type.
 9. **State the browser can lose.** Members clear an app's data, uninstall and reinstall,
    or get a new phone, while the server and the phone itself keep what they had. After
    each test that sets something up, run `localStorage.clear()` (and clear

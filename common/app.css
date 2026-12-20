@@ -64,6 +64,8 @@
 html { -webkit-text-size-adjust: 100%; }
 /* Opening a section (snowbird address, inline edits) must never move the page under the reader's thumb. */
 html, body, main { overflow-anchor: none; }
+/* Email addresses have nowhere to wrap, and can sit in rows that would otherwise refuse to narrow. */
+a[href^="mailto:"], .email { overflow-wrap: anywhere; }
 body {
   margin: 0;
   background: var(--backdrop);
@@ -71,6 +73,9 @@ body {
   font-family: "Source Sans 3", system-ui, sans-serif;
   font-size: 18px;
   line-height: 1.55;
+  /* Members who set their text larger must never see a line run past its card: a word too long
+     for its line (an email address, a long name) breaks rather than spilling. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -121,7 +126,7 @@ button { font: inherit; color: inherit; }
 
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(10px);
@@ -150,7 +155,7 @@ main {
   position: fixed; z-index: 30;
   left: 50%; bottom: 0; transform: translateX(-50%);
   width: 100%; max-width: 600px;
-  height: calc(68px + env(safe-area-inset-bottom));
+  min-height: calc(68px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;  /* each app sets its columns in its own app.css */
   background: var(--card);
@@ -158,17 +163,18 @@ main {
   box-shadow: 0 -6px 18px rgba(0,0,0,.18);
 }
 @media (min-width: 640px) {
-  .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex: none; height: 68px; padding-bottom: 0; }
+  .tabbar { position: relative; left: auto; bottom: auto; transform: none; flex: none; min-height: 68px; padding-bottom: 0; }
 }
 .tab {
   border: 0; background: transparent; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px;
   color: var(--text-2);
   font-size: 14px; font-weight: 700; letter-spacing: .01em;
+  min-width: 0; padding: 4px 2px; line-height: 1.15; text-align: center; -webkit-hyphens: auto; hyphens: auto;
   position: relative;
   -webkit-tap-highlight-color: transparent;
 }
-.tab svg { width: 26px; height: 26px; }
+.tab svg { width: 26px; height: 26px; align-self: center; flex: none; }
 .tab[aria-current="page"] { color: var(--accent); }
 .tab[aria-current="page"]::before {
   content: ""; position: absolute; top: -1px; left: 26%; right: 26%;
@@ -237,6 +243,7 @@ main {
 .chip {
   font-size: 16px; padding: 4px 12px; border-radius: 999px;
   border: 1px solid var(--line-strong); color: var(--text-2);
+  max-width: 100%; min-width: 0;
 }
 
 /* Member preview list */
@@ -569,6 +576,7 @@ legend { padding: 0; }
 .finder-card { display: flex; flex-direction: column; gap: 12px; }
 .scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .finder-card .fc-head { display: flex; gap: 14px; align-items: center; }
+.finder-card .fc-head > div { min-width: 0; }
 .finder-card .fc-name { display: block; font-size: 20px; font-weight: 600; }
 .finder-card .fc-sub { display: block; color: var(--text-2); font-size: 16px; }
 .finder-card .chips { margin-top: 0; }
@@ -582,9 +590,9 @@ legend { padding: 0; }
 .club-card { align-items: center; }
 .club-card-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .club-card-head .brand-name { font-family: "Newsreader", serif; font-size: 24px; font-weight: 600; }
-.qr-frame { background: #fff; border-radius: 16px; padding: 16px; width: 252px; margin: 4px auto; }
+.qr-frame { background: #fff; border-radius: 16px; padding: 16px; width: 252px; max-width: 100%; margin: 4px auto; }
 .qr-frame canvas { display: none !important; }
-.qr-frame img, .qr-frame svg { display: block; width: 220px; height: 220px; }
+.qr-frame img, .qr-frame svg { display: block; width: 220px; max-width: 100%; height: auto; aspect-ratio: 1; }
 .club-card-name { font-size: 30px; }
 .viewfinder {
   width: 240px; height: 240px; margin: 4px auto; border-radius: 20px;
