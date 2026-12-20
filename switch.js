@@ -109,7 +109,7 @@
         : '<li>In Safari, tap the Share button, a square with an arrow pointing up. It\'s usually in the bar at the bottom of the screen. If you see <b>\u2022\u2022\u2022</b> there instead, tap that first. (The menu beside the address has no Share.)</li>') +
       '<li>Tap <b>Add to Home Screen</b>. If you don\'t see it, tap <b>View More</b> first, then look down the list.</li>' +
       '<li>Leave <b>Open as Web App</b> on, then tap <b>Add</b>.</li></ol>' +
-      '<p class="sw-note">The new icon opens ' + esc(app.name) + ' full screen. Sign in there once more, with the code we email you.</p>';
+      '<p class="sw-note">The new icon opens ' + esc(app.name) + ' full screen. If it asks you to sign in, use the code we email you.</p>';
     if (stored(localStorage, window.azavInstalledKey)) return '<p>' + n + ' is already installed on this ' + device + '. Open it from its icon.</p>';
     if (here === 'sc' && stored(sessionStorage, 'azav-from-members-app'))
       return '<p>You opened this from inside My club, which can\'t install a second app. ' + tap + ' <b>\u22EE</b> at the top right and choose <b>Open in Chrome</b>. The Install button is there.</p>';
