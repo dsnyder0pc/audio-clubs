@@ -60,11 +60,17 @@
     const contact = buttons.length || lines.length
       ? `${buttons.length ? `<div class="btn-row">${buttons.join('')}</div>` : ''}${lines.join('')}${personal.length ? `<p class="fc-personal">${esc(m.first)} shared ${listJoin(personal.map(k => what[k])).replace(' and a', ' and')} with you personally.</p>` : ''}`
       : `<p class="fc-line">${esc(m.first)} hasn't shared an email or phone number. Say hello at the next gathering.</p>`;
+    // Save them to this device's contacts (D41): only when they share an email or phone with this
+    // member, never a name and face alone, and not in the Profile preview. The server checks the same.
+    const save = (m.email || m.phone) && m.pid && !m.preview
+      ? `<a class="btn btn-secondary fc-save" href="/api/member/${Number(m.pid)}/contact.vcf" download><svg aria-hidden="true"><use href="#i-profile"/></svg> ${dev === 'computer' ? `Download ${esc(m.first)}'s contact card` : `Save ${esc(m.first)} to my contacts`}</a>`
+      : '';
     return `<div class="finder-card${mine ? ' starred' : ''}">${mine ? STAR : ''}
       <div class="fc-head">${face}<div><b class="fc-name">${esc(m.name)}</b><span class="fc-sub num">${sub}</span></div></div>
       ${chips ? `<div class="chips">${chips}</div>` : ''}
       ${m.system ? `<div class="fc-system">${sysHTML(m.system)}</div>` : ''}
       ${m.avail ? `<p class="fc-line">Usually free: ${esc(m.avail)}.</p>` : ''}
       ${contact}
+      ${save}
     </div>`;
   };

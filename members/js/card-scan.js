@@ -13,7 +13,7 @@
     $('#met-scan-btn').hidden = !scan;
     $('#met-intro').textContent = scan
       ? "Scan another member's club card to see their name and interests, and keep a note that only you can see. Everyone you scan gets a star on the Members tab."
-      : "To scan another member's club card at a gathering, open the Members app on your phone or tablet and go to its Meetings tab. Everyone you scan gets a star on the Members tab.";
+      : "To scan another member's club card at a gathering, open My club on your phone or tablet and go to its Meetings tab. Everyone you scan gets a star on the Members tab.";
   };
 
   const metDecode = async video => {

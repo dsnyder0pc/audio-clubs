@@ -48,20 +48,19 @@
   };
   const unlockScreen = () => { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
   document.addEventListener('visibilitychange', lockScreen);
+  $('#card-shot').hidden = deviceKind() === 'computer';
   $('#wake-note').textContent = 'wakeLock' in navigator ? 'Your screen stays on while this card is open. ' : '';
 
   // Add to Google Wallet / Apple Wallet. Each phone sees only the button it can use.
   const ua = navigator.userAgent;
   const platform = /Android/i.test(ua) ? 'google' : /iPhone|iPad|iPod/i.test(ua) ? 'apple' : null;
-  // Apple Wallet is on hold (it needs a $99/year Apple Developer account). iPhones get a Home Screen tip instead.
+  // Apple Wallet is on hold (it needs a $99/year Apple Developer account). How to put the app on the
+  // Home Screen is in the panel under the app's name at the top right (switch.js).
   // A computer has no wallet app: no card at all, rather than a button that can't work (owner, 2026-12-12).
   // Google Wallet is hidden until the club has a Google Wallet issuer account and the server makes real
   // passes (owner, 2026-12-15). Set this true then, and drop the stand-in panel's "Prototype" wording.
   const GOOGLE_WALLET_READY = false;
-  if (!platform || (platform === 'google' && !GOOGLE_WALLET_READY)) $('#wallet-card').remove();
-  if (platform === 'apple') {
-    $('#wallet-card').innerHTML = '<div class="section-title"><h3>Open your card with one tap</h3><p class="muted">In Safari, tap the Share button, then Add to Home Screen. Your club card is then one tap away at the door.</p></div>';
-  }
+  if (platform !== 'google' || !GOOGLE_WALLET_READY) $('#wallet-card').remove();
   const WALLET = {
     google: { name: 'Google Wallet', note: 'Google Wallet shows the code at full brightness, works without a signal, and also puts the card on a Wear OS watch paired with this phone. When you renew, the card updates by itself.' }
   };

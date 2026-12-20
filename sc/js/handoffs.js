@@ -120,7 +120,7 @@
   };
   $('#pay-ok').addEventListener('click', async () => {
     const how = picked($('#pay-how')).dataset.how;
-    if (how === 'paypal') { closeSheets(); toast('When they finish in the Members app, scan their card again.'); return; }
+    if (how === 'paypal') { closeSheets(); toast('When they finish in My club, scan their card again.'); return; }
     const no = $('#check-no').value.trim();
     if (how === 'check' && !no) { $('#check-no').setAttribute('aria-invalid', 'true'); $('#check-no').focus(); return; }
     $('#check-no').removeAttribute('aria-invalid');

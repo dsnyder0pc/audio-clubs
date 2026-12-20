@@ -229,7 +229,7 @@ def zoom_card():
       <p class="when">{escape(settings.ZOOM_CHAT)}</p>
       <h3>The club's weekly Zoom call</h3>
       <p>Open to everyone. Non-members are welcome too.</p>
-      <p class="muted">Members find the Zoom link on the Meetings tab of the Members app.</p>
+      <p class="muted">Members find the Zoom link on the Meetings tab of My club.</p>
     </article>"""
 
 
@@ -348,7 +348,8 @@ def page(path, title, body, nav, description=""):
 <header>
   <div class="wrap">
     <a class="brand" href="/" data-switch="site" aria-label="AZAVClub, go to the website or an app"><img src="/assets/azav-logo-96.png" alt="">AZAVClub</a>
-    <a class="btn btn-primary members" href="/members/">Members app</a>
+    <!-- Which part of the club this is; opens a panel about bookmarking it (switch.js, D38). -->
+    <button type="button" class="here-btn" data-here hidden>Club website</button>
   </div>
   <details class="menu">
     <summary><span class="wrap">Menu</span></summary>
@@ -369,13 +370,13 @@ def page(path, title, body, nav, description=""):
   <div class="wrap">
     <p>Arizona Audio/Video Club, Phoenix area.</p>
     <nav aria-label="Footer">
-      <a href="/members/">Members app</a>
-      <a href="/sc/">Steering Committee app</a>
+      <a href="/members/">My club</a>
+      <a href="/sc/">Running the club</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
     <div class="display">
       <h2 id="display-title">Display</h2>
-      <p>Changes right away on this <span data-device>device</span>, here and in the Members app.</p>
+      <p>Changes right away on this <span data-device>device</span>, here and in My club.</p>
       <div role="radiogroup" aria-labelledby="display-title" id="display-choice" class="display">
         <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
         <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
@@ -507,7 +508,7 @@ def pages(today):
     <h2>Other ways to pay</h2>
     <div class="grid two" style="margin-top:20px">
       <div class="card"><h3>At a meeting</h3><p>Pay the Treasurer by cash or check at any meeting.</p></div>
-      <div class="card"><h3>Away from Arizona?</h3><p>Join or renew in the Members app from anywhere, with PayPal or a card. It takes about five minutes.</p><div class="row"><a class="btn btn-ghost" href="/members/">Open the Members app</a></div></div>
+      <div class="card"><h3>Away from Arizona?</h3><p>Join or renew in My club from anywhere, with PayPal or a card. It takes about five minutes.</p><div class="row"><a class="btn btn-ghost" href="/members/">Open the Members app</a></div></div>
     </div>
   </section>""", "How to join the Arizona Audio/Video Club: dues, guest visits and ways to pay.")
 

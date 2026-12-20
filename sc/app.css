@@ -25,7 +25,6 @@ button.face { cursor: pointer; padding: 0; min-height: 0; }
 
 /* ============ SC APP ============ */
 .tabbar { grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); }
-.topbar-app { font-size: 16px; font-weight: 600; color: var(--text-2); text-align: right; line-height: 1.25; }
 .badge.stop { color: var(--red); background: var(--red-soft); }
 
 /* Door result */

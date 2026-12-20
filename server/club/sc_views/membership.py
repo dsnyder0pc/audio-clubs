@@ -133,7 +133,7 @@ def person_edit(request, pk):
     if not p:
         return err("Not found.", 404)
     if p.pk == request.person.pk:
-        return err("Change your own details in the Members app. Another officer has to change your status or roles.", 403)
+        return err("Change your own details in My club. Another officer has to change your status or roles.", 403)
     if p.removed_on:
         return err(OFF_ROSTER, 409)
     data = body(request)

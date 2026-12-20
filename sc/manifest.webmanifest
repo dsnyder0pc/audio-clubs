@@ -1,6 +1,6 @@
 {
   "id": "/sc/",
-  "name": "AZAVClub Steering Committee",
+  "name": "AZAVClub, Running the club",
   "short_name": "AZAVClub SC",
   "description": "Door check-in, welcome calls, members and payments for the Steering Committee.",
   "start_url": "/sc/",

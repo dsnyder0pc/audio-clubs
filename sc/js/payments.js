@@ -12,7 +12,7 @@
       + (ways.length > 1 ? `<div class="dues-total"><span>Total</span><span class="amt num">${total(list)}</span></div>` : '');
     const how = x => x.method === 'check' ? `check ${x.check_number}` : x.method === 'pretend' ? 'pretend PayPal' : x.method === 'paypal' ? 'PayPal' : 'cash';
     $('#payment-list').innerHTML = list.length
-      ? list.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joined' : 'Renewed'}, ${esc(how(x))}, ${money(x.amount)}. ${x.by === 'PayPal' ? 'Paid in the Members app.' : `Taken by ${esc(x.by)}.`}</span></div><span class="when">${esc(x.at)}</span></li>`).join('')
+      ? list.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joined' : 'Renewed'}, ${esc(how(x))}, ${money(x.amount)}. ${x.by === 'PayPal' ? 'Paid in My club.' : `Taken by ${esc(x.by)}.`}</span></div><span class="when">${esc(x.at)}</span></li>`).join('')
       : '<li class="row-static empty">No payments yet today. Cash, checks and PayPal payments show here as they come in.</li>';
     const pending = r.pending || [];
     $('#pending-card').hidden = !pending.length;

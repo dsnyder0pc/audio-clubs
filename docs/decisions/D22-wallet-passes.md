@@ -4,7 +4,7 @@
 
 ## What holds
 
-- **The wallet card on the Meetings tab** shows only on a phone that can use it. Google Wallet's button is hidden until real passes exist (`GOOGLE_WALLET_READY`); its stand-in panel stays in the code. iPhones get a tip to add the app to the Home Screen instead. Computers get neither.
+- **The wallet card on the Meetings tab** shows only on a phone that can use it. Google Wallet's button is hidden until real passes exist (`GOOGLE_WALLET_READY`); its stand-in panel stays in the code. Computers get no card. How to put the app on the Home Screen is in the panel under the app's name at the top right (D38), not on this tab.
 - **Wake lock** (`navigator.wakeLock`) keeps the screen on while the club card is open. Web apps can't set brightness; the wallet apps can.
 - **When built, Google Wallet:** a Generic pass saved through a signed "Save to Google Wallet" JWT link, with Google's official "Add to Google Wallet" badge. It needs a free Google Wallet API issuer account, a service account and Google's approval for publishing. The pass is updated through the API when membership status changes. The owner sets up the issuer and service account when the live site is built, with the club's Google Cloud project, which the Gmail API needs anyway.
 - **The barcode** holds the same opaque card token as the in-app QR code. Keep it stable per member and revocable, because wallets cache it.

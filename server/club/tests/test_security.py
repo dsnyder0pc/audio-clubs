@@ -58,6 +58,16 @@ class HostileInputTests(Base):
         self.assertEqual(self.client.get("/api/finder").status_code, 401)
         self.assertEqual(self.post("/api/finder", {}).status_code, 405)
 
+    def test_contact_file_needs_sign_in_and_is_read_only(self):
+        # D41; the full checks are in test_contact_card.py.
+        url = f"/api/member/{self.bob.pk}/contact.vcf"
+        self.client.post("/api/auth/signout")
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.post(url, {"phone": "x"}).status_code, 405)
+        for odd in ["0", "-1", "99999999999999999999", "1%0d%0aX:1", "abc", "1/../2"]:
+            self.assertIn(self.client.get(f"/api/member/{odd}/contact.vcf").status_code, (403, 404), odd)
+
     def test_take_out_downloads_need_sign_in_and_are_read_only(self):
         # D40; the full checks are in test_takeout.py.
         for url in ["/api/sc/takeout/members.xlsx", "/api/sc/takeout/website.zip"]:

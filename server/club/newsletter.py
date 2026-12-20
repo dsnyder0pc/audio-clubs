@@ -223,10 +223,10 @@ def _report_failures(n):
     _tell(_people_with(sorted(OFFICERS)), f"The {MONTHS[n.month.month - 1]} newsletter didn't reach {len(failed)} "
           f"{'member' if len(failed) == 1 else 'members'}",
           [f"The club's email didn't accept the {month_name(n.month)} newsletter for: {names}.",
-           "Check their email addresses on the Membership tab of the Steering Committee app, and send them the "
+           "Check their email addresses on the Membership tab of Running the club, and send them the "
            "newsletter's link yourself:",
            url(n)],
-          ("Open the Steering Committee app", sc_link("members")))
+          ("Open Running the club", sc_link("members")))
 
 
 def counts(n):
@@ -289,13 +289,13 @@ def remind(now=None):
     days = settings.NEWSLETTER_REMIND_DAYS
     others = [o for o in officers if o not in editors]
     role_fix = ("If they can't do it this month, an officer can give the Newsletter editor role to someone who "
-                "can, on the Settings tab of the Steering Committee app.")
+                "can, on the Settings tab of Running the club.")
     if day in days and _once(f"nl-remind:{today}"):
         last = day == max(days)
         again = last and len(days) > 1
         _tell(editors, f"{'Another reminder' if again else 'Reminder'}: the {name} newsletter",
               [f"The {name} newsletter goes to members on {when} at {hour_text()}, and it hasn't been uploaded yet.",
-               "Upload the PDF on the Newsletter tab of the Steering Committee app, and it will go out on time."]
+               "Upload the PDF on the Newsletter tab of Running the club, and it will go out on time."]
               + (["The officers are getting a note about it today too."] if last and others else []),
               ("Open the Newsletter tab", sc_link()))
         if last or not editors:
@@ -305,14 +305,14 @@ def remind(now=None):
                    f"{who} has had {'reminders' if len(days) > 1 else 'a reminder'}. A call or text may help.", role_fix] if editors else
                   [f"The {name} newsletter is due to go to members on {when}, and it hasn't been uploaded. "
                    "No one has the Newsletter editor role, so no one has been reminded.",
-                   "An officer can give that role to someone on the Settings tab of the Steering Committee app."],
-                  ("Open the Steering Committee app", sc_link("settings")))
+                   "An officer can give that role to someone on the Settings tab of Running the club."],
+                  ("Open Running the club", sc_link("settings")))
     if day == settings.NEWSLETTER_DAY and _once(f"nl-missed:{month}"):
         lines = [f"The {name} newsletter wasn't sent today because it hasn't been uploaded.",
                  f"Once it is, it goes to members the next morning at {hour_text()}."]
         _tell(editors, f"The {name} newsletter didn't go out today", lines, ("Open the Newsletter tab", sc_link()))
         _tell(others, f"The {name} newsletter didn't go out today", lines + ([role_fix] if editors else []),
-              ("Open the Steering Committee app", sc_link("settings")))
+              ("Open Running the club", sc_link("settings")))
 
 
 def due(now=None):

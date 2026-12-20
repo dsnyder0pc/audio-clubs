@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
-<title>AZAVClub Members</title>
+<title>My club, AZAVClub</title>
 <link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
 <link rel="apple-touch-icon" href="../assets/azav-logo-256.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -30,7 +30,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../common/app.css?v=255b7e7bf8">
+<link rel="stylesheet" href="../common/app.css?v=57553e4662">
 <link rel="stylesheet" href="app.css?v=eb4004e53b">
 </head>
 <body>
@@ -75,6 +75,8 @@
       <img class="brand-logo" src="../assets/azav-logo-96.png" width="42" height="42" alt="">
       <span class="brand-name">AZAVClub</span>
     </a>
+    <!-- Which app this is; opens a panel about installing it (switch.js, D38). -->
+    <button type="button" class="here-btn" data-here hidden>My club</button>
   </header>
 
   <main id="main">
@@ -311,6 +313,8 @@
 
           <div class="card stack">
             <div class="section-title"><h2>Until then</h2></div>
+            <!-- Where the card is, which a tester couldn't find after joining (2026-12-20). -->
+            <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-card"/></svg></div><div><b>Your club card</b><p>It's on the Meetings tab, and the button at the bottom of this page opens it. Show it at the door, and the greeter checks you in.</p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></div><div><b>Come to any meeting</b><p><span data-next-meeting></span> We'll save you a seat.</p></div></div>
             <div class="benefit" data-zoom-welcome hidden><div class="icon"><svg aria-hidden="true"><use href="#i-people"/></svg></div><div><b>The club's Zoom call</b><p></p></div></div>
             <div class="benefit"><div class="icon"><svg aria-hidden="true"><use href="#i-mail"/></svg></div><div><b>Read the newsletter</b><p>The monthly newsletter comes to your email, starting with the next issue.</p></div></div>
@@ -327,11 +331,8 @@
             <div class="section-title"><h2>Sign in the easy way</h2><p class="muted">Next time you open the app, use your fingerprint or face. No email needed.</p></div>
             <button class="btn btn-primary" type="button" data-passkey-setup><svg aria-hidden="true"><use href="#i-finger"/></svg>Set up fingerprint or face</button>
           </div>
-          <div class="card stack" data-install-card hidden>
-            <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
-            <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
-          <p data-install-manual hidden></p>
-          </div>
+          <!-- One line pointing to the one place for installing: the name at the top right (owner, 2026-12-20, D38). -->
+          <p class="muted"><span data-tap>Tap</span> <b>My club</b> at the top right to put it on your <span data-device>device</span>.</p>
           <div class="btn-row">
             <button class="btn btn-secondary" type="button" data-goto="meetings">See my club card</button>
           </div>
@@ -472,6 +473,8 @@
             <div class="txt" id="s-texts-lbl"><b>My phone can get texts</b><span>Turn this on if your phone gets texts and you're happy to get them from members you share your number with.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="s-texts-lbl" id="s-texts"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
+          <!-- Sharing also lets them save it, with your name and picture, to their contacts (DESIGN.md D41). -->
+          <p class="muted">Members you share your email address or phone number with can save it, with your name and picture, to their own contacts.</p>
 
           <!-- Picking days or times shares them, like interests (DESIGN.md D34). -->
           <div class="stack" id="avail-fields">
@@ -487,13 +490,6 @@
         </div>
 
         <div class="card stack" id="security-card"></div>
-
-        <!-- Same place as the SC app's Settings: above Display (owner, 2026-12-11). Also on Meetings and after joining. -->
-        <div class="card stack" data-install-card hidden>
-          <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
-          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
-          <p data-install-manual hidden></p>
-        </div>
 
         <div class="card stack" id="display-card">
           <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Changes right away on this <span data-device>device</span>. Nothing to save.</p></div>
@@ -664,6 +660,8 @@
         <button class="btn btn-primary" type="button" data-goto="renew" id="card-renew" hidden>Renew now</button>
 
         <div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span><span id="wake-note"></span>If the scanner has trouble, turn your screen brightness up, or just tell the greeter your name. The code only checks you in. It doesn't hold your address or any other details.</span></div>
+        <!-- A former President's idea (2026-12-20), while Apple Wallet is on hold (D22). Not on a computer. -->
+        <p class="muted" id="card-shot" hidden>You can also take a screenshot of your card and keep it in your photos. The greeter can scan that too.</p>
 
         <!-- Club meetings (DESIGN.md D37): parked here until the Communications app owns them. -->
         <div class="card stack" id="meet-card" hidden>
@@ -675,12 +673,6 @@
             <a class="btn btn-secondary" id="meet-zoom-btn" target="_blank" rel="noopener" hidden><svg aria-hidden="true"><use href="#i-people"/></svg>Join the Zoom call</a>
             <p class="muted" id="meet-zoom-note" hidden></p>
           </div>
-        </div>
-
-        <div class="card stack" data-install-card hidden>
-          <div class="section-title"><h3>Put the club app on this <span data-device>device</span></h3><p class="muted">It gets its own icon and opens full screen, like any other app. No app store needed.</p></div>
-          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install the club app</button>
-          <p data-install-manual hidden></p>
         </div>
 
         <div class="card stack" id="wallet-card">
@@ -779,6 +771,8 @@
             <div class="txt" id="met-give-phone-lbl"><b></b><span>Other members still won't see it.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="met-give-phone-lbl" id="met-give-phone"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
           </div>
+          <!-- The same as on Profile (DESIGN.md D41). -->
+          <p class="muted">They can save what you share, with your name and picture, to their own contacts.</p>
         </div>
         <p class="muted" id="met-give-note" hidden></p>
         <p class="muted num" id="met-when"></p>
@@ -850,20 +844,20 @@
   })();
 </script>
 <script src="../vendor/qrcodejs-1.0.0.min.js"></script>
-<script src="../common/app.js?v=68e8d68b45"></script>
+<script src="../common/app.js?v=892a4031cb"></script>
 <script src="js/core.js?v=19ed89376d"></script>
 <script src="js/join.js?v=b252883784"></script>
 <script src="js/status.js?v=f8928df398"></script>
 <script src="js/profile.js?v=b74de3bac0"></script>
-<script src="js/member-card.js?v=1876592f0a"></script>
-<script src="js/card-scan.js?v=9c7e64b6d9"></script>
+<script src="js/member-card.js?v=d0019ba93b"></script>
+<script src="js/card-scan.js?v=d2151bc8f3"></script>
 <script src="js/members.js?v=470b32d671"></script>
 <script src="js/profile-preview.js?v=7c40ff2bef"></script>
-<script src="js/meetings.js?v=c7ff2010e1"></script>
+<script src="js/meetings.js?v=89a9cceb8b"></script>
 <script src="js/server.js?v=63bc258137"></script>
 <script src="js/profile-live.js?v=437e0ad32d"></script>
 <script src="js/signin.js?v=31b32f5c98"></script>
 <script src="../common/boot.js?v=fbb8bf120d"></script>
-<script src="/switch.js?v=a4aa60333c" defer></script>
+<script src="/switch.js?v=f5ffd5b51b" defer></script>
 </body>
 </html>

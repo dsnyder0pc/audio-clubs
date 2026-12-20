@@ -36,7 +36,7 @@ with sync_playwright() as p:
             check(f"{label}: Members app offers scanning", m_scan == cam, f"members {m_scan}")
             check(f"{label}: SC door offers scanning", s_scan == cam, f"sc {s_scan}")
             check(f"{label}: both apps agree", m_scan == s_scan)
-            check(f"{label}: Met someone? wording fits", ("open the Members app on your phone or tablet" in intro) != cam, intro[:80])
+            check(f"{label}: Met someone? wording fits", ("open My club on your phone or tablet" in intro) != cam, intro[:80])
             check(f"{label}: name search always there", pg.is_visible("#door-search"))
             if cam:
                 pg.click("#scan-start"); pg.wait_for_timeout(2000)

@@ -42,7 +42,7 @@
       case 'current': return ['Welcome in', `${throughText(m)}.`];
       case 'lifetime': return ['Welcome in', `Lifetime member since ${m.member_since}.`];
       case 'industry': return ['Welcome in', m.member_since ? `Industry member since ${m.member_since}.` : 'Industry member.'];
-      case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in the Members app.`];
+      case 'soon': return ['Welcome in', `Their renewal is due ${fmtLong(m.term_end)}. They can renew ${dayPart()}, or later in My club.`];
       case 'grace': return ['Welcome in, renewal due', `Their membership ended ${fmtLong(m.term_end)}. They're in the 60-day grace period, so they can come in, and ${dayPart()} is a good time to renew.`];
       case 'none': return ['Dues not paid', `There's no payment on file for them yet. They can pay ${dayPart()}: ${money(DUES)} by cash or check.`];
       default: return ['Renew to come in', `Their membership ended ${fmtLong(m.term_end)}. Members who have lapsed renew at the door: ${money(DUES)} by cash, check or PayPal.`];
@@ -86,7 +86,7 @@
       if (v.renew && payable) acts += `<button class="btn ${renewFirst ? 'btn-primary' : 'btn-secondary'}" type="button" data-act="renew">Renew now: ${money(DUES)}</button>`;
     } else if (r.kind === 'unknown') {
       tone = 'stop'; name = 'Card not recognized'; verdict = 'Find them by name';
-      line = 'This may be an old card that was replaced. Search for their name below. They can show the new card from the Meetings tab in the Members app.';
+      line = 'This may be an old card that was replaced. Search for their name below. They can show the new card from the Meetings tab in My club.';
     } else if (r.kind === 'guest') {
       tone = 'ok'; top = '<span class="badge wait"><span class="led"></span>Guest</span>'; name = r.name;
       verdict = 'Welcome in, first visit is free';
@@ -195,7 +195,7 @@
 
   /* ---------- Door: reading the card's code ----------
      The code holds only an opaque token (".../c/K7QD-2M9X"), never a name. The server looks it up. */
-  const SCAN_HINT = 'The member shows the code on the Meetings tab of their Members app. Hold it inside the frame.';
+  const SCAN_HINT = 'The member shows the code on the Meetings tab of My club. Hold it inside the frame.';
   const SAME_CARD = 'That card was just scanned. Show the next card.';
   const onCode = text => {
     scan.lastCode = text;

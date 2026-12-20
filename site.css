@@ -29,17 +29,18 @@ p { margin: 0; }
 a { color: var(--accent); }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
 .mock { background: var(--walnut); border-bottom: 1px solid var(--walnut-line); color: var(--text-2); font-size: 16px; padding: 10px 0; }
-/* Wraps on small phones: the Members app button drops below the name instead of running off the screen. */
+/* Wraps on small phones: the name at the top right drops below the logo instead of running off the screen. */
 header > .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; padding-bottom: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-family: "Newsreader", Georgia, serif; font-size: 28px; font-weight: 600; }
 .brand img { width: 48px; height: 48px; border-radius: 50%; }
+/* Small phones: a smaller logo picture and gaps (never smaller type), so the name at the top right stays beside it. */
+@media (max-width: 379px) { .wrap { padding: 0 16px; } header > .wrap { gap: 8px; } .brand { gap: 10px; } .brand img { width: 40px; height: 40px; } }
 nav { display: flex; gap: 4px 22px; flex-wrap: wrap; align-items: center; }
 nav a { color: var(--text); text-decoration: none; font-weight: 600; padding: 10px 0; }
 nav a:hover, nav a:focus-visible { color: var(--accent); }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 10px 24px; line-height: 1.25; text-align: center; border-radius: 14px; font-weight: 700; font-size: 18px; text-decoration: none; }
 .btn-primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 82%, #000)); color: var(--on-accent); }
 .btn-ghost { border: 1px solid var(--accent); color: var(--accent); }
-header .members { min-height: 48px; padding: 0 14px; flex: none; }
 nav a[aria-current="page"] { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; }
 /* Phones get a Menu button; wide screens show the links in a row. */
 details.menu { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

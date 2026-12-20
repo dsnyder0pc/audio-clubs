@@ -25,7 +25,7 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D19](docs/decisions/D19-names-after-welcome.md) | Names unlock after a welcome call or first check-in | Built. A joiner is a full member from payment. |
 | [D20](docs/decisions/D20-tablets.md) | Tablets keep one column | Decided, until the SC weighs in. Wider layouts are tabled. |
 | [D21](docs/decisions/D21-audit-log.md) | Audit log and least privilege | Log and hash chain built; database permissions still to do before production. |
-| [D22](docs/decisions/D22-wallet-passes.md) | Wallet passes for the club card | Google Wallet waits for the live site, its button hidden until then; Apple Wallet on hold (iPhones get a Home Screen tip). |
+| [D22](docs/decisions/D22-wallet-passes.md) | Wallet passes for the club card | Google Wallet waits for the live site, its button hidden until then; Apple Wallet on hold; installing is in the panel under the app's name (D38). |
 | [D23](docs/decisions/D23-panels.md) | Panels are whole cards | Built. Every edge on screen, at most 560px, content scrolls inside. |
 | [D24](docs/decisions/D24-officer-edits.md) | Officers edit a record the way the member does | Built. The SC record mirrors Profile, card for card. |
 | [D25](docs/decisions/D25-households.md) | Households: the leader adds their family | Built. One membership, one vote, own records; a joiner is never told who lives at an address. |
@@ -41,6 +41,7 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D35](docs/decisions/D35-phone-numbers.md) | Phone numbers written one way | Built. US numbers only, stored as 602-555-0123. |
 | [D36](docs/decisions/D36-member-count-and-industry.md) | Member count, and Industry members | Built. The SC Membership tab opens with the total; Industry members have no vote. |
 | [D37](docs/decisions/D37-meetings-and-zoom.md) | Club meetings and the Zoom call | Built. On the Meetings tab; the link only for welcomed members in good standing. |
-| [D38](docs/decisions/D38-tabs-and-logo.md) | Tab names, one Welcome tab, the logo's panel | Built. Meetings, Membership, Welcome; the logo goes to the website or an app. |
-| [D39](docs/decisions/D39-editing-the-website.md) | Editing the website | Site builder built; editing screens not yet. Our own screens at `/edit/` with Trix, not Wagtail; the Webmaster and a live music editor by role. |
+| [D38](docs/decisions/D38-tabs-and-logo.md) | Tab names, one Welcome tab, the logo's panel | Built. Meetings, Membership, Welcome; the logo goes to the website or an app; the apps are called My club and Running the club on screen, and that name, top right, opens the one place to install. |
+| [D39](docs/decisions/D39-editing-the-website.md) | Editing the website | Site builder built; editing screens not yet. Our own screens at `/edit/` with Trix, not Wagtail; the Webmaster and a live music editor by role; an Editor-in-chief approves, schedules or sends back every change, and members may contribute. |
 | [D40](docs/decisions/D40-takeout.md) | Take-out: the club can always take its records elsewhere | Built. Officers download the membership spreadsheet; officers and the Webmaster download the website. |
+| [D41](docs/decisions/D41-save-to-contacts.md) | Saving a fellow member to my contacts | Built. A contact file with the name, picture and only what they share with you; nothing for someone who shares no email or phone. |

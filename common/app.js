@@ -70,43 +70,7 @@
   new MutationObserver(applyRoom).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   applyRoom();
 
-  /* ---------- Install card: shown only when Chrome says this app can be installed ---------- */
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const installedHere = () => { try { return localStorage.getItem(window.azavInstalledKey) === '1'; } catch (e) { return false; } };
-  // Set by the SC app when it was opened from inside the installed Members app (?from=members-app).
-  let fromMembersApp = false;
-  const showInstall = () => {
-    const can = !!window.azavInstall && !standalone();
-    // No offer from Chrome a few seconds after loading (Chrome holds it back after an uninstall,
-    // or another browser): say where the browser's own Install is instead. iPhones have their own tip.
-    const inMembersApp = fromMembersApp && !can && !installedHere();
-    const manual = inMembersApp || (!can && installWaited && !installAsked && !standalone() && !installedHere()) && !/iPhone|iPad|iPod/.test(navigator.userAgent);
-    document.querySelectorAll('[data-install-card]').forEach(c => {
-      c.hidden = !can && !manual;
-      c.querySelector('[data-install]').hidden = !can;
-      const m = c.querySelector('[data-install-manual]');
-      m.hidden = !manual;
-      m.textContent = inMembersApp
-        ? `You opened this from inside the Members app, which can't install a second app. ${DEVICE === 'computer' ? 'Click' : 'Tap'} \u22EE at the top right and choose Open in Chrome. The Install button is there.`
-        : matchMedia('(pointer: coarse)').matches
-        ? "Your browser isn't offering it here right now. Tap its menu (\u22EE at the top right in Chrome), then Install app or Add to Home screen."
-        : "Your browser isn't offering it here right now. In Chrome, use the install icon at the right end of the address bar, or look for Install in the \u22EE menu.";
-    });
-  };
-  let installWaited = false, installAsked = false;  // asked: Chrome's install was shown; wait for a new offer
-  setTimeout(() => { installWaited = true; showInstall(); }, 4000);
-  document.addEventListener('azav-installable', () => { installAsked = false; showInstall(); });
-  addEventListener('appinstalled', () => { window.azavInstall = null; showInstall(); });
-  document.querySelectorAll('[data-install]').forEach(b => b.addEventListener('click', async () => {
-    const offer = window.azavInstall;
-    if (!offer) return showInstall();
-    window.azavInstall = null;  // Chrome's offer can be used once
-    installAsked = true;
-    showInstall();
-    offer.prompt();
-    try { await offer.userChoice; } catch (e) {}
-  }));
-  showInstall();
+  /* Installing the app is in the panel under the app's name at the top right (switch.js, D38). */
 
   /* ---------- The club's server ---------- */
   const csrfToken = () => decodeURIComponent((document.cookie.match(/(?:^|; )azav_csrf=([^;]*)/) || [])[1] || '');

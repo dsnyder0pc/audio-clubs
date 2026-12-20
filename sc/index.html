@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
 <meta name="robots" content="noindex, nofollow">
-<title>AZAVClub Steering Committee</title>
+<title>Running the club, AZAVClub</title>
 <link rel="icon" type="image/png" href="../assets/azav-logo-96.png">
 <link rel="apple-touch-icon" href="../assets/azav-sc-icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -31,8 +31,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../common/app.css?v=255b7e7bf8">
-<link rel="stylesheet" href="app.css?v=4574f3af5e">
+<link rel="stylesheet" href="../common/app.css?v=57553e4662">
+<link rel="stylesheet" href="app.css?v=ed31437d0e">
 </head>
 <body>
 
@@ -73,7 +73,8 @@
       <img class="brand-logo" src="../assets/azav-logo-96.png" width="42" height="42" alt="">
       <span class="brand-name">AZAVClub</span>
     </a>
-    <div class="topbar-app">Steering<br>Committee</div>
+    <!-- Which app this is; opens a panel about installing it (switch.js, D38). -->
+    <button type="button" class="here-btn" data-here hidden>Running the club</button>
   </header>
 
   <main id="main">
@@ -83,14 +84,14 @@
       <div class="stack-lg">
         <img class="hero-logo" src="../assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
         <div class="stack">
-          <h1 id="signin-title">Steering Committee</h1>
-          <p style="color:var(--text-2)" id="signin-why">Sign in with the same email, or fingerprint or face, that you use in the Members app.</p>
+          <h1 id="signin-title">Running the club</h1>
+          <p style="color:var(--text-2)" id="signin-why">Sign in with the same email, or fingerprint or face, that you use in My club.</p>
         </div>
         <div class="btn-row" id="signin-actions">
           <a class="btn btn-primary" href="/members/?next=/sc/#signin" style="text-decoration:none">Sign in</a>
         </div>
         <div class="btn-row" id="norole-actions" hidden>
-          <a class="btn btn-primary" href="/members/" style="text-decoration:none">Open the Members app</a>
+          <a class="btn btn-primary" href="/members/" style="text-decoration:none">Open My club</a>
           <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
         </div>
       </div>
@@ -118,7 +119,7 @@
             <video id="video" playsinline muted autoplay></video>
             <div class="aim" aria-hidden="true"></div>
           </div>
-          <p class="muted" id="scan-hint">The member shows the code on the Meetings tab of their Members app. Hold it inside the frame.</p>
+          <p class="muted" id="scan-hint">The member shows the code on the Meetings tab of My club. Hold it inside the frame.</p>
           <p class="scan-error" id="scan-error" role="alert" hidden></p>
           <div class="btn-row">
             <button class="btn btn-primary" type="button" id="scan-start"><svg aria-hidden="true"><use href="#i-scan"/></svg>Start the camera</button>
@@ -158,13 +159,6 @@
         <div class="card stack" id="checkin-card" hidden>
           <h3>Checked in <span id="checkin-when">today</span></h3>
           <ul class="rows" id="checkin-list"></ul>
-        </div>
-
-        <!-- Also here, not only in Settings: Settings can sit behind More (owner, 2026-12-11). -->
-        <div class="card stack" data-install-card hidden>
-          <div class="section-title"><h3>Put this app on this <span data-device>device</span></h3><p class="muted">The Steering Committee app gets its own brass icon, separate from the Members app, and opens full screen. No app store needed.</p></div>
-          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install this app</button>
-          <p data-install-manual hidden></p>
         </div>
 
         <div class="card stack" data-handoff-mine="door" hidden></div>
@@ -321,17 +315,11 @@
           </div>
           <button class="btn btn-secondary" type="button" data-signout>Sign out</button>
           <!-- Your own sign-ins are managed only in the Members app's Profile (D1, D3); other apps point there. -->
-          <p class="muted">To sign out on your other phones and computers, or to set up fingerprint or face, use <a href="/members/#profile">Profile in the Members app</a>.</p>
-        </div>
-
-        <div class="card stack" data-install-card hidden>
-          <div class="section-title"><h3>Put this app on this <span data-device>device</span></h3><p class="muted">The Steering Committee app gets its own brass icon, separate from the Members app, and opens full screen. No app store needed.</p></div>
-          <button class="btn btn-primary" type="button" data-install><svg aria-hidden="true"><use href="#i-phone"/></svg>Install this app</button>
-          <p data-install-manual hidden></p>
+          <p class="muted">To sign out on your other phones and computers, or to set up fingerprint or face, use <a href="/members/#profile">Profile in My club</a>.</p>
         </div>
 
         <div class="card stack">
-          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Shared with the Members app on this <span data-device>device</span>.</p></div>
+          <div class="section-title"><h3 id="display-title">Display</h3><p class="muted">Shared with My club on this <span data-device>device</span>.</p></div>
           <div class="seg-stack" role="radiogroup" aria-labelledby="display-title" id="display-choice">
             <button type="button" class="seg-option" role="radio" aria-checked="true" data-pref="auto"><span class="dot"></span><span><b>Match my <span data-device>device</span></b><span class="sub">Uses the light or dark setting on your device</span></span></button>
             <button type="button" class="seg-option" role="radio" aria-checked="false" data-pref="dim"><span class="dot"></span><span><b>Dim Room</b><span class="sub">Light text on a dark background, easy in a dim room</span></span></button>
@@ -403,7 +391,7 @@
       <div class="seg-stack" role="radiogroup" aria-label="How are they paying?" id="pay-how">
         <button type="button" class="seg-option" role="radio" aria-checked="true" data-how="cash"><span class="dot"></span><span><b>Cash</b></span></button>
         <button type="button" class="seg-option" role="radio" aria-checked="false" data-how="check"><span class="dot"></span><span><b>Check</b></span></button>
-        <button type="button" class="seg-option" role="radio" aria-checked="false" data-how="paypal"><span class="dot"></span><span><b>PayPal on their phone</b><span class="sub">They renew in the Members app on their own phone. Scan their card again afterward.</span></span></button>
+        <button type="button" class="seg-option" role="radio" aria-checked="false" data-how="paypal"><span class="dot"></span><span><b>PayPal on their phone</b><span class="sub">They renew in My club on their own phone. Scan their card again afterward.</span></span></button>
       </div>
       <div class="stack" id="join-fields" hidden>
         <div class="field">
@@ -562,17 +550,17 @@
     if (window.visualViewport) window.visualViewport.addEventListener('resize', soon);
   })();
 </script>
-<script src="../common/app.js?v=68e8d68b45"></script>
-<script src="js/core.js?v=6760090099"></script>
-<script src="js/door.js?v=6d89ffef33"></script>
-<script src="js/handoffs.js?v=1a91d84cb5"></script>
-<script src="js/membership.js?v=925ba4d390"></script>
-<script src="js/welcome-calls.js?v=573b3c27fc"></script>
-<script src="js/payments.js?v=0b08f3858c"></script>
+<script src="../common/app.js?v=892a4031cb"></script>
+<script src="js/core.js?v=b2af1a5b4d"></script>
+<script src="js/door.js?v=59770252dc"></script>
+<script src="js/handoffs.js?v=8f520ff3ae"></script>
+<script src="js/membership.js?v=48b19ceac2"></script>
+<script src="js/welcome-calls.js?v=04c4b1ae49"></script>
+<script src="js/payments.js?v=ebf8fa14e5"></script>
 <script src="js/settings.js?v=b024f81304"></script>
 <script src="js/newsletter.js?v=ef5193f69a"></script>
 <script src="js/roles.js?v=bd05e8ab17"></script>
 <script src="../common/boot.js?v=fbb8bf120d"></script>
-<script src="/switch.js?v=a4aa60333c" defer></script>
+<script src="/switch.js?v=f5ffd5b51b" defer></script>
 </body>
 </html>

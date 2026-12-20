@@ -16,7 +16,7 @@
         ${p.self ? '<p class="muted">This is you. Another welcome caller or officer will call you.</p>'
           : `<button class="btn btn-primary" type="button" data-q="call" data-id="${p.id}">Log a call</button>`}
       </article>`;
-    }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call. When someone joins in the Members app, they show here.</p></div>';
+    }).join('') : '<div class="card"><p class="empty">No one is waiting for a welcome call. When someone joins in My club, they show here.</p></div>';
     $('#approved-card').hidden = !r.approved_today.length;
     $('#approved-list').innerHTML = r.approved_today.map(p => `<li class="row-static">${face(p)}<div class="who"><b>${esc(p.name)}</b><span>${esc(statusLine(p.membership))}</span></div></li>`).join('');
   };

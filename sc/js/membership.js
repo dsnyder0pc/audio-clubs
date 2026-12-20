@@ -117,7 +117,7 @@
         const rows = canEdit ? [] : [...(w ? [[w[0], esc(w[1])]] : []), ['Member since', esc(p.since || 'New')]];
         const off = m.status === 'removed' ? `<div class="notice"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Off the roster since ${fmtLong(m.removed_on)}. ${esc(m.reason)}.${m.note ? ` ${esc(m.note)}${/[.!?]$/.test(m.note) ? '' : '.'}` : ''}${m.by ? ` Taken off by ${esc(m.by)}.` : ''}${m.erased ? ' Their details were erased.' : ' They can\'t sign in, and their old club card doesn\'t work.'}</span></div>` : '';
         return `<div>${badge(m)}</div>${p.portrait && !p.can_picture ? face(p, 'face-record') : ''}<h2 id="m-name">${esc(p.name)}</h2>${off}${rows.length && m.status !== 'removed' ? kv(rows) : ''}
-          ${ed && ed.self ? `<p class="muted">This is you. Change your own details in the Members app. Another officer changes your roles and status.${p.can_picture ? ' Your portrait is added here, in the Portrait card.' : ''}</p>` : ''}`;
+          ${ed && ed.self ? `<p class="muted">This is you. Change your own details in My club. Another officer changes your roles and status.${p.can_picture ? ' Your portrait is added here, in the Portrait card.' : ''}</p>` : ''}`;
       },
       // Only the portrait role (the Secretary for now) adds the drawing the member approved (DESIGN.md D27),
       // their own included. The server says who that is (can_picture).

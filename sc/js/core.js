@@ -16,9 +16,7 @@
       // Take it out of the address, so "Open in Chrome" opens plain /sc/ and Chrome's tab doesn't think it's in the app.
       history.replaceState(null, '', location.pathname + location.hash);
     }
-    fromMembersApp = sessionStorage.getItem('azav-from-members-app') === '1';
   } catch (e) {}
-  showInstall();  // now that this app knows whether it came from the Members app
   const toast = msg => {
     $('#toast-msg').textContent = msg;
     $('#toast').hidden = false;
@@ -172,8 +170,8 @@
     $('#signin-actions').hidden = !!noRole;
     $('#norole-actions').hidden = !noRole;
     $('#signin-why').textContent = noRole
-      ? "You're signed in, but your account doesn't have a Steering Committee role. Club officers give roles, so ask one if you need one. Everything about your own membership is in the Members app."
-      : 'Sign in with the same email, or fingerprint or face, that you use in the Members app.';
+      ? "You're signed in, but your account doesn't have a Steering Committee role. Club officers give roles, so ask one if you need one. Everything about your own membership is in My club."
+      : 'Sign in with the same email, or fingerprint or face, that you use in My club.';
   }
   $$('[data-signout]').forEach(b => b.addEventListener('click', async () => {
     try { await api('auth/signout', {}); } catch (e) {}
