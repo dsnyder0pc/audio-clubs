@@ -603,7 +603,7 @@
         </div>
 
         <div class="stack-lg" id="mf-finder">
-        <p style="color:var(--text-2)">Club members, nearest first. Drive times from your Arizona home are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
+        <p style="color:var(--text-2)"><span data-mf-order>Club members, nearest first.</span> Drive times from your Arizona home are rounded up to the next 5 minutes, and nobody's address or town is ever shown.</p>
 
         <!-- The list comes first; the filters open on request (ux-review 2026-12-09). Members at any
              distance can be listed (the President, 2026-12-12); under 45 minutes is the starting filter. -->
@@ -616,6 +616,13 @@
         <p class="muted" id="mf-count" aria-live="polite"></p>
         <button class="btn btn-secondary" type="button" id="mf-filter-btn" aria-expanded="false" aria-controls="mf-filter">Filters</button>
         <div class="card stack" id="mf-filter" hidden>
+          <!-- The order isn't a filter, so it doesn't count in "Filters (2 on)" (a former President, 2026-12-20). -->
+          <div class="section-title"><h3>List members</h3></div>
+          <div class="pills" data-sort-pills>
+            <button type="button" class="pill" data-sort="near" aria-pressed="true"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>Nearest first</button>
+            <button type="button" class="pill" data-sort="name" aria-pressed="false"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>By last name</button>
+            <button type="button" class="pill" data-sort="first" aria-pressed="false"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span>By first name</button>
+          </div>
           <div class="toggle-row" data-toggle-row>
             <div class="txt" id="mf-mine-lbl"><b>Only your people</b><span>Members you've met, kept a note on or shared with, marked with a star. The filters below still apply.</span></div>
             <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="mf-mine-lbl" id="mf-mine"><span class="state on" aria-hidden="true">ON</span><span class="state off" aria-hidden="true">OFF</span></button>
@@ -851,7 +858,7 @@
 <script src="js/profile.js?v=b74de3bac0"></script>
 <script src="js/member-card.js?v=d0019ba93b"></script>
 <script src="js/card-scan.js?v=d2151bc8f3"></script>
-<script src="js/members.js?v=470b32d671"></script>
+<script src="js/members.js?v=c90fe2095a"></script>
 <script src="js/profile-preview.js?v=7c40ff2bef"></script>
 <script src="js/meetings.js?v=89a9cceb8b"></script>
 <script src="js/server.js?v=63bc258137"></script>

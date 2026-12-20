@@ -22,6 +22,36 @@
     $$('[data-dist]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.dist) === maxMins)));
     renderFinder();
   });
+  // Order: nearest first (the server's order), by last name (a former President, 2026-12-20) or by
+  // first name, the name club members mostly know each other by (owner, 2026-12-20).
+  // Kept on this device, since someone who prefers names wants them every visit.
+  const SORT_KEY = 'azav-members-sort';
+  let sortBy = 'near';
+  try { const s = localStorage.getItem(SORT_KEY); if (s === 'name' || s === 'first') sortBy = s; } catch (e) {}
+  // The last word of the name, passing over Jr., Sr., II and the like: "Walt Brenner Jr." files under B.
+  const lastName = m => {
+    const w = m.name.trim().split(/\s+/);
+    while (w.length > 1 && /^(jr|sr|ii|iii|iv)\.?,?$/i.test(w[w.length - 1])) w.pop();
+    return w[w.length - 1];
+  };
+  const byName = (a, b) => lastName(a).localeCompare(lastName(b), undefined, {sensitivity: 'base'})
+    || a.name.localeCompare(b.name, undefined, {sensitivity: 'base'});
+  const byFirst = (a, b) => a.first.localeCompare(b.first, undefined, {sensitivity: 'base'}) || byName(a, b);
+  const ordered = list => sortBy === 'name' ? [...list].sort(byName) : sortBy === 'first' ? [...list].sort(byFirst) : list;
+  const orderWords = () => ({name: 'by last name', first: 'by first name'})[sortBy] || 'nearest first';
+  const renderSortPills = () => {
+    $$('[data-sort]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.sort === sortBy)));
+    $('[data-mf-order]').textContent = `Club members, ${orderWords()}.`;
+  };
+  $('[data-sort-pills]').addEventListener('click', e => {
+    const b = e.target.closest('[data-sort]');
+    if (!b || b.dataset.sort === sortBy) return;
+    sortBy = b.dataset.sort;
+    try { localStorage.setItem(SORT_KEY, sortBy); } catch (e) {}
+    renderSortPills();
+    renderFinder();
+  });
+  renderSortPills();
   // Each word typed must start a word of the member's name, or their nickname: "mi" finds Mike Brandt
   // and Jim Mitchell, "mike b" only Mike Brandt.
   const nameWords = m => `${m.name} ${m.first}`.toLowerCase().split(/[\s.'-]+/).filter(Boolean);
@@ -29,11 +59,11 @@
   const renderFinder = () => {
     const q = $('#mf-search').value.trim().toLowerCase().split(/[\s.'-]+/).filter(Boolean);
     if (q.length) {
-      const found = NEARBY_MEMBERS.filter(m => nameMatch(m, q));
+      const found = ordered(NEARBY_MEMBERS.filter(m => nameMatch(m, q)));
       filterLabel();
       $('#mf-list').innerHTML = found.map(m => `<li class="card">${finderCard(m, pillSel.profile, true)}</li>`).join('');
       $('#mf-count').textContent = !found.length ? 'No one by that name.'
-        : `${plural(found.length, 'member')} by that name, nearest first, at any distance. ${tapWord()} a member to see more.`;
+        : `${plural(found.length, 'member')} by that name, ${orderWords()}, at any distance. ${tapWord()} a member to see more.`;
       return;
     }
     // Every filter applies together: Only your people narrows what the others show (owner, 2026-12-16).
@@ -41,7 +71,7 @@
     const want = pillSel.finder;
     const within = NEARBY_MEMBERS.filter(m => !mineOnly || m.id).filter(m => maxMins == null || (m.mins != null && m.mins <= maxMins));
     const matches = within.filter(m => !want.size || m.interests.some(i => want.has(i)));
-    const shown = matches.filter(m => !isOn('#mf-az') || !m.away);
+    const shown = ordered(matches.filter(m => !isOn('#mf-az') || !m.away));
     const away = matches.length - shown.length;
     const highlight = want.size ? want : pillSel.profile;
     const where = maxMins ? ` within ${maxMins} minutes` : '';
