@@ -14,6 +14,17 @@
     $$('#contact-card [data-act="done-contact"], #address-card [data-act="done-addr"]').forEach(b => b.click());
     if (ME) flushSave();
   };
+  // A save sends only what changed here since the server's last copy (ME); the server keeps the rest.
+  // So a name an officer corrected meanwhile isn't put back by this member saving their note (owner,
+  // 2026-12-20, found while testing changes that show without a refresh).
+  const addrFields = ({ line1, line2, city, state, zip, season }) => ({ line1, line2, city, state, zip, season });
+  const changedOnly = all => {
+    const sh = ME.sharing || {};
+    const was = { name: ME.name, nickname: ME.nickname, email: ME.email, phone: ME.phone,
+                  addresses: (ME.addresses || []).map(addrFields), interests: ME.interests || [], system_note: ME.system_note || '',
+                  sharing: { email: !!sh.email, phone: !!sh.phone, days: sh.days || [], times: sh.times || [] }, texts: !!ME.texts };
+    return Object.fromEntries(Object.entries(all).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k])));
+  };
   const saveProfile = async say => {
     if (saving) { saveAgain = say || saveAgain || ''; return saving; }
     saving = sendProfile(say);
@@ -22,12 +33,12 @@
   };
   const sendProfile = async say => {
     try {
-      const r = await api('profile', {
-        ...profile.contact, addresses: profile.addresses.map(({ line1, line2, city, state, zip, season }) => ({ line1, line2, city, state, zip, season })),
+      const r = await api('profile', changedOnly({
+        ...profile.contact, addresses: profile.addresses.map(addrFields),
         interests: [...pillSel.profile], system_note: note.value,
         sharing: { email: isOn('#s-email'), phone: isOn('#s-phone'), days: [...pillSel.days], times: [...pillSel.times] },
         texts: isOn('#s-texts')
-      });
+      }));
       const askedNew = r.person.email_pending && r.person.email_pending !== (ME && ME.email_pending);
       ME = r.person;
       // Refused wording (DESIGN.md D31): the rest saved; what was typed stays in the box to fix.

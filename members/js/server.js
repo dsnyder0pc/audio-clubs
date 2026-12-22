@@ -77,26 +77,44 @@
     $$('[data-me-cardname]').forEach(el => el.textContent = `${p.first} ${p.name.split(' ').slice(1).join(' ')}`);
     $('#profile-title').textContent = `Hello, ${p.first}`;
   };
-  // Back to the app after a while (an installed app can stay open for days): if the membership or
-  // the Zoom link changed meanwhile, such as a welcome call or a renewal at the door, show it now.
-  let meAt = Date.now();
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible' || !ME || Date.now() - meAt < 5 * 60e3) return;
-    meAt = Date.now();
+  // Changes made elsewhere show without a refresh (owner, 2026-12-20): a welcome call logged in Running
+  // the club, a new portrait, a renewal at the door, an edit on another device. On every tab tap and on
+  // coming back to the app, if this copy is over 20 seconds old, ask the server again. Redraw only if
+  // something changed, and never while something here is being typed, edited or saved (D14): then the
+  // next tap tries again. No push from the server: too much to run for this (STATUS.md).
+  let meAt = Date.now(), checking = false;
+  const ME_FRESH_MS = 20e3;
+  const meSig = (person, site) => JSON.stringify([person, site.zoom_chat, site.zoom_chat_url, site.next_meeting, site.dues, site.pending]);
+  const busyHere = () => !!(dirty || saving || editing.contact || editing.addr.some(Boolean) || noteChanged() || MET.open
+    || (document.activeElement && document.activeElement.matches('input, textarea, select')));
+  const recheckMe = async () => {
+    if (!ME || checking || document.hidden || Date.now() - meAt < ME_FRESH_MS) return;
+    checking = true;
     try {
       const r = await api('me');
-      if (!r.person || r.person.id !== ME.id) return;
-      if (JSON.stringify(r.person.membership) + r.zoom_chat_url !== JSON.stringify(ME.membership) + (SITE.zoom_chat_url || '')) await refreshMe();
+      if (!r.person || r.person.id !== ME.id) return;  // signed out elsewhere: the next action says so
+      if (meSig(r.person, r) === meSig(ME, SITE)) { meAt = Date.now(); return; }
+      if (busyHere()) return;  // try again on the next tap
+      applyServer(r);
+      // Redraw the screen that's showing with what's new (the Members tab asks for its list again).
+      const here = views.find(v => !$('#view-' + v).hidden);
+      if (here) document.dispatchEvent(new CustomEvent('view', { detail: here }));
     } catch (e) { /* offline: try again next time */ }
-  });
-  const refreshMe = async () => {
+    finally { checking = false; }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheckMe(); });
+  $$('.tab').forEach(t => t.addEventListener('click', recheckMe));
+  const applyServer = r => {
     meAt = Date.now();
-    const r = await api('me');
     SITE = r; TODAY = isoDate(r.today); ME = r.person;
     duesAmount = r.dues || '';
     $$('[data-dues]').forEach(el => { el.textContent = dues(); });
     applyMe();
     Object.values(repaintAuto).forEach(f => f());
+  };
+  const refreshMe = async () => {
+    const r = await api('me');
+    applyServer(r);
     return r;
   };
 

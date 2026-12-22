@@ -85,5 +85,23 @@
     showTab(location.hash.slice(1) || 'door');
   };
 
+  // A role given or taken away elsewhere shows without a refresh (owner, 2026-12-20). Each tab already
+  // asks for its own lists when opened; this rechecks who the person is and what they may do, on a tab
+  // tap or on coming back, if the last look is over 20 seconds old and nothing is being typed.
+  let meAt = Date.now(), checking = false;
+  const checkRoles = async () => {
+    if (!ME || checking || document.hidden || Date.now() - meAt < 20e3) return;
+    if (document.activeElement && document.activeElement.matches('input, textarea, select')) return;
+    checking = true;
+    try {
+      const r = await api('sc/me');
+      meAt = Date.now();
+      if (JSON.stringify([r.roles, r.can]) !== JSON.stringify([ME.roles, ME.can])) await boot();
+    } catch (e) { if (e.status === 401) showSignIn(); }
+    finally { checking = false; }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkRoles(); });
+  $$('.tab').forEach(t => t.addEventListener('click', checkRoles));
+
   // SC app: the panels, the camera and typed text above cover it.
   const APP_BUSY = () => false;
