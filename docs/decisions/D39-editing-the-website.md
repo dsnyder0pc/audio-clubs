@@ -1,5 +1,7 @@
 # D39. Editing the website: our own screens, not a CMS
 
+> **D42 (proposed 2026-12-22) would change who approves and who may contribute.** This page holds until the owner approves it.
+
 - **Status:** decided (owner, 2026-12-17). The site builder is built; the editing screens are not. Needed for the Webmaster's February event, which goes on the site after the Jan 27 meeting.
 
 ## What holds
