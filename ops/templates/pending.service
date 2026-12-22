@@ -1,4 +1,5 @@
-# Managed by ops/provision.sh. Follows up bank payments PayPal is still holding, site "@SITE@".
+# Managed by ops/provision.sh. Settles payments PayPal never answered about, and bank payments it is
+# still holding, site "@SITE@".
 [Unit]
 Description=AZAVClub pending PayPal payments, site "@SITE@"
 After=network-online.target mariadb.service

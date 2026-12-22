@@ -1,5 +1,5 @@
   /* ---------- JOIN WIZARD ---------- */
-  const stepNames = { 1: 'Welcome', 2: 'Your details', 3: 'Dues & payment', 4: 'All set' };
+  const stepNames = { 1: 'Welcome', 2: 'Your details', 3: 'Dues & payment', 4: 'All set', 5: 'Payment on its way', 6: 'Checking your payment' };
   let step = 1;
   const goStep = n => {
     step = n;
@@ -46,6 +46,30 @@
     note.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     return false;
   };
+  // Already on file, or an earlier payment still open: say so here, before the dues.
+  let takenEmail = '';  // the last address the server said is on file, so it isn't asked (and counted) twice
+  const emailNow = () => $('#j-email').value.trim().toLowerCase();
+  const canJoin = async () => {
+    if (takenEmail && takenEmail === emailNow()) { showTaken(true); return false; }
+    try { await api('join', { ...joinData(), check: true }); return true; }
+    catch (e) {
+      if (!e.status || e.status >= 500) return true;  // can't check now: paying checks again
+      payError('join', e);
+      return false;
+    }
+  };
+  // As they leave the email box, before they type an address. It only shows the message: they're already
+  // on their way to the next box, so the cursor and the page stay put. Anything else waits for Continue.
+  $('#j-email').addEventListener('change', async () => {
+    const asked = emailNow();
+    if (!EMAIL_OK.test(asked) || asked === takenEmail) return;
+    try { await api('join', { email: asked, check: 'email' }); }
+    catch (e) { if (e.data && e.data.exists && asked === emailNow()) showTaken(false); }
+  });
+  $('#j-email').addEventListener('input', () => {
+    const same = !!takenEmail && takenEmail === emailNow();
+    $('#j-email-taken').hidden = !same; $('#j-email').setAttribute('aria-invalid', String(same));
+  });
   // A changed address: the map's note was about the old one.
   ['#j-a1', '#j-city', '#j-state', '#j-zip'].forEach(id => $(id).addEventListener('input', () => { $('#j-map-note').hidden = true; }));
   // A US number with its area code, or none: the same rule as the server (club/phones.py).
@@ -58,13 +82,15 @@
     return d.length === 10 && !(t[0] === '+' && !t.slice(1).trim().startsWith('1'));
   };
   const PHONE_PROBLEM = 'Please enter a US phone number with its area code, like 602-555-0123. Leave out any extension or note.';
+  const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const validateStep2 = () => {
     const name = $('#j-name'), email = $('#j-email'), phone = $('#j-phone');
     const nameOk = name.value.trim().split(/\s+/).length >= 2;
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    const emailOk = EMAIL_OK.test(email.value.trim());
     name.setAttribute('aria-invalid', String(!nameOk)); $('#j-name-err').hidden = nameOk;
     email.setAttribute('aria-invalid', String(!emailOk)); $('#j-email-err').hidden = emailOk; $('#j-email-taken').hidden = true;
-    const phOk = phoneOk(phone.value);
+    const noPhone = !phone.value.trim(), phOk = !noPhone && phoneOk(phone.value);
+    if (!phOk) $('#j-phone-err').textContent = noPhone ? 'Please enter your phone number.' : PHONE_PROBLEM;
     phone.setAttribute('aria-invalid', String(!phOk)); $('#j-phone-err').hidden = phOk;
     if (!nameOk) { name.focus(); return false; }
     if (!emailOk) { email.focus(); return false; }
@@ -102,9 +128,9 @@
     if (step === 2) {
       if (!validateStep2()) return;
       b.disabled = true;
-      const onMap = await checkOnMap();
+      const go = await canJoin() && await checkOnMap();
       b.disabled = false;
-      if (!onMap) return;
+      if (!go) return;
       fillSummary();
     }
     goStep(step + 1);
@@ -149,6 +175,6 @@
       await api('pay/pretend/' + ppCheckout, {});
       closePP();
       await paid(ppContext);
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, 'info'); }
     finally { b.disabled = false; }
   });

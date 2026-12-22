@@ -153,6 +153,9 @@ def person_edit(request, pk):
             pass  # still the leader's address they share (D25): nothing changed
         elif Person.objects.filter(email=email).exclude(pk=p.pk).exists():
             return err("Another member already uses that email address.")
+        elif email != p.email and "admin" in p.roles_now():
+            # Whoever reads the new address could sign in as the Site admin (pen test, 2026-12-21).
+            return err(f"{p.name} has the Site admin role, so only they can change their email address, on their Profile.", 403)
         else:
             changes["email"] = email
     if "phone" in data:
@@ -216,6 +219,11 @@ def person_edit(request, pk):
         if not isinstance(data.get("interests"), list):
             return err("Interests should be a list.")
         changes["interests"] = _clean_interests(data["interests"])
+    if p.pk == request.person.household_of_id and any((getattr(p, f) or None) != (changes[f] or None)
+                                                      for f in ("term_end", "lifetime", "industry") if f in changes):
+        # A leader's membership is their whole household's, so this would be your own status (D7).
+        return err(f"Your membership comes with {p.name}'s. Another officer has to change it.", 403)
+    old_inbox = p.inbox
     for field, value in changes.items():
         old = getattr(p, field)
         # Compare like with like: the form sends every field back, and a stored address may
@@ -239,8 +247,26 @@ def person_edit(request, pk):
         p.save()
         geo.refresh_home(p)
         audit(request, "sc", "member-edit", p, detail="; ".join(notes)[:200])
+        if "email" in notes:
+            _email_moved(p, old_inbox)
     # The whole record back, so the page redraws without opening it again (which is logged).
     return ok({"person": _record(request, p), "changed": len(notes)})
+
+
+def _email_moved(p, old):
+    """An officer changed where this person's sign-in codes go. Tell the old address, as the app does when
+    members change it themselves, so nobody can quietly take over an account; and codes and links
+    already sent to the old address stop working (pen test, 2026-12-21)."""
+    SignIn.objects.filter(person=p, used_at__isnull=True, replaced=False).update(replaced=True)
+    if not old or old == p.inbox:
+        return
+    try:
+        mail.send(old, "Your AZAVClub email address was changed", mail.Letter(p.first)
+                  .p(f"A club officer changed the email address the club has for {p.name}. The club will use {p.inbox} "
+                     "from now on, including for sign-in codes.")
+                  .p("If you didn't ask for this, please tell another club officer."))
+    except mail.MailError:
+        pass  # the change stands, and it's in the audit log
 
 
 # ---------- Off the roster (DESIGN.md D26) ----------

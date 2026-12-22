@@ -1,7 +1,7 @@
 """The nightly check (D4, OWASP A09): email the Site admin only when something needs a look.
 
 Run by azavclub-health-SITE.timer. It reads the last day's records and the server's own state and
-changes nothing. With nothing wrong it sends nothing, so an email from it always means something.
+changes nothing except its own note of which unfixed holes it has already mentioned. With nothing wrong it sends nothing, so an email from it always means something.
 
   python manage.py health_check --unit azavclub-SITE   # what the timer runs
   python manage.py health_check --dry-run              # print what it would say; send nothing
@@ -10,6 +10,7 @@ changes nothing. With nothing wrong it sends nothing, so an email from it always
 If it can't send (club email is the problem), it logs everything and exits with an error, so the
 timer shows as failed on the server.
 """
+import importlib.metadata
 import re
 import shutil
 import socket
@@ -18,19 +19,23 @@ import subprocess
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
+import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count, Sum
 from django.utils import timezone
 
 from club import mail
-from club.models import AuditEntry, Checkout, OutboxEmail, Person, SignIn
+from club.models import AuditEntry, Checkout, OutboxEmail, Person, Setting, SignIn
 
 # Thresholds: more than normal club life, well short of an attack going unnoticed.
 SERVER_ERRORS = 3            # 5xx replies in a day
 FAILED_EMAILS = 3            # emails Gmail refused in a day
 PAUSED_ADDRESSES = 2         # addresses whose code sign-in paused for the day (too many wrong codes)
 STRANGER_REQUESTS = 30       # sign-in requests for addresses not on file in a day
+ON_FILE_ASKS = 20            # times Join was asked about addresses already on file in a day
+UNSURE_HOURS = 1             # a payment PayPal still hasn't answered about after this long
+HOLES_TOLD = "holes_told"    # the Setting listing the unfixed holes already mentioned, so each is mentioned once
 PAYMENT_STUCK_DAYS = 10      # a bank payment PayPal still holds after this long
 DISK_FREE_PERCENT = 10
 CERT_DAYS = 14               # Certbot renews at 30 days left; under 14 means it isn't
@@ -46,6 +51,7 @@ class Command(BaseCommand):
         parser.add_argument("--always", action="store_true")
 
     def handle(self, *args, unit="", dry_run=False, always=False, **options):
+        self.told = None
         problems = self.find_problems(unit)
         if not problems and not always:
             self.stdout.write("All well; nothing sent.")
@@ -72,6 +78,8 @@ class Command(BaseCommand):
                 failed.append(f"{addr}: {e}")
         if failed:
             raise CommandError("Couldn't send the alert.\n" + "\n".join(failed + lines))
+        if self.told is not None:
+            Setting.objects.update_or_create(key=HOLES_TOLD, defaults={"value": self.told})
         self.stdout.write(f"Sent {len(problems)} problems to {len(to)} people.")
 
     def recipients(self):
@@ -118,8 +126,58 @@ class Command(BaseCommand):
             p.append(f"{stuck} bank {'payment has' if stuck == 1 else 'payments have'} waited at PayPal more than "
                      f"{PAYMENT_STUCK_DAYS} days. Check them in PayPal and on the SC app's Payments tab.")
 
-        # The server: failed jobs, errors, disk, certificate.
+        unsure = Checkout.unsure().filter(capture_started__lte=timezone.now() - timedelta(hours=UNSURE_HOURS)).count()
+        if unsure:
+            p.append(f"{unsure} {'payment has' if unsure == 1 else 'payments have'} no clear answer from PayPal after more "
+                     "than an hour (or PayPal took a different amount). Look in PayPal's Activity, then in the server's "
+                     "log. Until it's settled, the member is asked not to pay again.")
+
+        asks = AuditEntry.objects.filter(action="join-on-file", at__gte=since).count()
+        if asks >= ON_FILE_ASKS:
+            p.append(f"Someone asked the Join form about addresses already on file {asks} times in the last day. "
+                     "They may be checking who's a member. The audit log has where they came from.")
+
+        # The server: failed jobs, errors, disk, certificate; and the packages it runs.
         p += self.server(unit)
+        if unit:
+            p += self.packages()
+        return p
+
+    def packages(self):
+        """Known security holes in the Python packages this server runs, from PyPI, which is sent only
+        package names and versions. One with a fix is reported every night until it's in. One with no fix
+        yet is mentioned once: there's nothing to do but wait, and the fix is reported when it comes."""
+        fixed, waiting, unknown = [], {}, 0
+        for d in sorted(importlib.metadata.distributions(), key=lambda d: (d.metadata["Name"] or "").lower()):
+            name, version = d.metadata["Name"], d.version
+            try:
+                r = requests.get(f"https://pypi.org/pypi/{name}/{version}/json", timeout=10)
+                if r.status_code == 404:
+                    continue  # not from PyPI
+                r.raise_for_status()
+                holes = [v for v in r.json().get("vulnerabilities") or [] if not v.get("withdrawn")]
+            except (requests.RequestException, ValueError, AttributeError):
+                unknown += 1
+                continue
+            for v in holes:
+                label = next((a for a in v.get("aliases") or [] if a.startswith("CVE-")), v.get("id", "unnamed"))
+                if v.get("fixed_in"):
+                    fixed.append(f"{name} {version} has a known security hole ({label}), fixed in {', '.join(v['fixed_in'])}.")
+                else:
+                    waiting[f"{name} {label}"] = f"{name} {version} has a known security hole ({label}) with no fix yet."
+        p = []
+        if fixed:
+            p.append(" ".join(fixed) + " GitHub should have a pull request from Dependabot with the update. Try it, then "
+                     "deploy it (the maintenance skill, \"A known vulnerability\").")
+        before = Setting.get(HOLES_TOLD, []) or []
+        new = [text for key, text in waiting.items() if key not in before]
+        if new:
+            p.append(" ".join(new) + " Ask Claude or another agent whether the apps use the part it affects. You'll hear "
+                     "again when there's a fix.")
+        if new or set(before) - set(waiting):
+            self.told = sorted(waiting)
+        if unknown > 5:
+            p.append(f"Couldn't check {unknown} Python packages for security holes (pypi.org didn't answer).")
         return p
 
     def server(self, unit):

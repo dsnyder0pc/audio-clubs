@@ -17,7 +17,7 @@ from club.tests.base import Base
 PUBLIC = {
     "me", "auth/email", "auth/code", "auth/link/{s}", "auth/link/{s}/confirm", "auth/pick", "auth/signout",
     "passkey/login/options", "passkey/login/verify",
-    "join", "address-check", "renew", "pay/return", "pay/capture", "pay/cancel", "pay/pretend/{s}",
+    "join", "address-check", "renew", "pay/return", "pay/capture", "pay/check", "pay/cancel", "pay/pretend/{s}",
     "profile/email/confirm", "interest-counts", "nearby",
 }
 # Routes a signed-in member with no role may use; every other "sc/..." route must refuse them.

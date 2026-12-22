@@ -45,19 +45,21 @@ class Command(BaseCommand):
             raise CommandError("The file is empty or incomplete. Export again.")
         try:
             with transaction.atomic():
-                added, here = members_copy.load(data)
+                done = members_copy.load(data, pictures=apply)
                 if not apply:
                     raise _DryRun
-                audit(None, "sc", "members-import", detail=f"{len(added)} added, {len(here)} already here")
+                audit(None, "sc", "members-import", detail=f"{len(done['added'])} added, {len(done['here'])} already here")
         except _DryRun:
             pass
         except members_copy.CopyError as e:
             raise CommandError(f"{e} Nothing was saved.")
         w = self.stdout.write
-        for title, people in ((("Added" if apply else "Would add"), added), ("Already here, left as they are", here)):
+        for title, people in ((("Added" if apply else "Would add"), done["added"]), ("Already here, left as they are", done["here"])):
             w(f"{title}: {len(people)}")
             if names:
                 for n in people:
                     w(f"  {n}")
+        w(f"With a portrait: {done['portraits']}")
+        w(f"Sharing an email or phone number with one member: {done['shares']}")
         w("Saved. Next: import_roster with the club's latest workbook." if apply
           else "Nothing was saved. Run again with --apply to make these changes.")

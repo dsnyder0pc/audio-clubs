@@ -57,6 +57,7 @@ def _audit_text(e):
         "met-list": f"{who} looked at the people they've met",  # no longer written (D28); kept so older entries still read
         "met-scan-unknown": f"{who} scanned a card that isn't current",
         "door-scan-unknown": f"{who} scanned a card the app didn't recognize",
+        "join-on-file": f"Someone tried to join with {whom}'s email address",
         "door-checkin": f"{who} checked {whom} in at the door",
         "door-checkin-self": f"{who} checked in at the door",
         "door-checkin-undo": f"{who} undid the check-in of {whom or e.detail or 'a guest'} at the door",

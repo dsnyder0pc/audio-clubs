@@ -83,6 +83,21 @@ def _open(upload):
     return img
 
 
+def check(upload):
+    """Raises NotAPicture if store() would refuse this. Writes nothing."""
+    _open(upload)
+
+
+def original(person):
+    """The largest copy we keep, as a JPEG file's bytes. Raises OSError if it isn't there."""
+    return _file(person.portrait, "original").read_bytes()
+
+
+def discard(token):
+    """Delete a portrait's files, for a record that was never saved."""
+    _delete_files(token)
+
+
 def _write(img, f, **kw):
     tmp = f.with_name(f.name + ".tmp")
     img.save(tmp, **kw)  # no exif= argument: nothing from the original file is copied

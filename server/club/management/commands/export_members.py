@@ -5,15 +5,18 @@
     manage.py export_members --out FILE         # a new file only you can read; delete it afterward
     manage.py export_members | ...              # or straight into import_members, with no file
 
-What is copied and what stays behind: club/members_copy.py. It refuses while any record on the
-roster isn't sorted into test or real (manage.py test_accounts). The report goes to the error
-stream, so it never mixes with the members' details. It never changes a member's record."""
+What is copied and what stays behind: club/members_copy.py. When it can't tell whether a record is a
+test or a real member, it asks (in a terminal), and remembers the answer as manage.py test_accounts
+does; with no one to ask, it refuses. Questions and the report go to the error stream, so they never
+mix with the members' details. It changes nothing else in a member's record."""
 import json
 import os
+import sys
 
 from django.core.management.base import BaseCommand, CommandError
 
 from club import members_copy
+from club.management.commands.test_accounts import how, looks_fake
 from club.util import audit
 
 
@@ -26,8 +29,9 @@ class Command(BaseCommand):
         parser.add_argument("--out", metavar="FILE", help="write to a new file instead of standard output")
 
     def handle(self, *args, check=False, names=False, out=None, **_):
+        self.ask()
         try:
-            data, rep = members_copy.collect()
+            data, rep = members_copy.collect(pictures=not check)
         except members_copy.CopyError as e:
             raise CommandError(str(e))
         if not check:
@@ -49,6 +53,27 @@ class Command(BaseCommand):
                 self.stdout.write(text)
         self.report(data, rep, names, check, out)
 
+    def ask(self):
+        """Test or real? One question for each record nothing else can settle."""
+        w = lambda s, **kw: self.stderr.write(s, style_func=lambda x: x, **kw)
+        while sys.stdin and sys.stdin.isatty():
+            left = members_copy.unsorted()  # again after each answer: a household often follows its leader
+            if not left:
+                return
+            p = left[0]
+            why = looks_fake(p)
+            w(f"Can't tell whether this is a real member: {p.name}, {how(p)}." + (f" Looks made up: {why}." if why else ""))
+            w("Real member, test account, or stop? Type r, t or s: ", ending="")
+            self.stderr.flush()
+            line = sys.stdin.readline()
+            answer = line.strip().lower()
+            if answer in ("r", "real", "t", "test"):
+                p.test_account = answer.startswith("t")
+                p.save(update_fields=["test_account"])
+                w(f"  {p.name}: {'a test account, stays behind' if p.test_account else 'real, moves'}.")
+            elif answer in ("s", "stop") or not line:
+                raise CommandError("Stopped. Nothing was copied. The answers so far are kept.")
+
     def report(self, data, rep, names, check, out):
         w = lambda s: self.stderr.write(s, style_func=lambda x: x)
         w(f"{'Would copy' if check else 'Copied out'}: {data['count']}")
@@ -58,12 +83,14 @@ class Command(BaseCommand):
                             "it or remove them again after import_roster"),
                 ("free", "Lifetime or Industry here. Check each still is after import_roster"),
                 ("no_dues", "Not from the workbook. They have no membership until dues are recorded"),
-                ("portraits", "With a portrait, which is copied separately")):
+                ("portraits", "With a portrait, which moves with them")):
             if rep[key]:
                 w(f"{title}: {len(rep[key])}")
                 if names:
                     for n in rep[key]:
                         w(f"  {n}")
+        w(f"Emails or phone numbers shared with one member, between people who move: {rep['shares']}"
+          + (f" (left behind, with a test account or someone off the roster: {rep['shares_left']})" if rep["shares_left"] else ""))
         if rep["erased"]:
             w(f"Erased here as a test or duplicate, but loaded from the workbook: {rep['erased']}. "
               "import_roster will add them again if the workbook still lists them")

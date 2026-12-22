@@ -98,7 +98,7 @@ def letter(p, today):
 
 def waiting_ids():
     """Members whose renewal PayPal is still holding (a bank payment): they've paid."""
-    return set(Checkout.waiting().filter(person__isnull=False).values_list("person_id", flat=True))
+    return set(Checkout.unfinished().filter(person__isnull=False).values_list("person_id", flat=True))
 
 
 def send_due(today=None, only=None):

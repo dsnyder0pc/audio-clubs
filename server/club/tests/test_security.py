@@ -43,7 +43,7 @@ class HostileInputTests(Base):
     """Requests can come from anywhere, not just our pages. Odd shapes and
     values must get a polite 4xx (or a harmless 200), never a crash, and must
     never store anything outside the known choices."""
-    POSTS = ["auth/email", "auth/code", "auth/signout-others", "passkey/register/verify", "passkey/login/verify", "join", "renew", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
+    POSTS = ["auth/email", "auth/code", "auth/signout-others", "passkey/register/verify", "passkey/login/verify", "join", "renew", "pay/check", "sc/checkin-me", "sc/role/grant", "sc/role/end", "sc/person/1/edit",
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
@@ -87,7 +87,7 @@ class HostileInputTests(Base):
         from unittest import mock
         with override_settings(PAYPAL_MODE="sandbox"), \
                 mock.patch("club.paypal.create_button_order", return_value="ORD-REAL"):
-            r = self.post("/api/join", {"addresses": HOME, "name": "Hal Hostile", "email": "hal@example.org", "buttons": True}).json()
+            r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Hal Hostile", "email": "hal@example.org", "buttons": True}).json()
             for bad in [{"checkout": r["checkout"], "order_id": "ORD-OTHER"}, {"checkout": "nope", "order_id": "ORD-REAL"},
                         {"checkout": r["checkout"]}, {"checkout": ["x"] * 1000, "order_id": {"$ne": 1}}, {}]:
                 with mock.patch("club.paypal.capture") as cap:
@@ -107,13 +107,6 @@ class HostileInputTests(Base):
                 r = self.client.post(f"/api/{ep}", raw, content_type="application/json")
                 self.assertLess(r.status_code, 500, (ep, raw))
 
-    def test_odd_field_values_never_crash(self):
-        for ep in self.POSTS:
-            for k in self.KEYS:
-                for v in self.VALUES:
-                    r = self.post(f"/api/{ep}", {k: v})
-                    self.assertLess(r.status_code, 500, (ep, k, v))
-            self.sign_in_as(self.linda)  # a case may have signed us out
 
     def test_profile_keeps_only_known_choices(self):
         r = self.post("/api/profile", {"name": "Linda Park", "email": "linda.park@example.com",
@@ -240,3 +233,111 @@ class AuditLockTests(Base):
         self.assertTrue(Setting.objects.filter(key=AUDIT_LOCK).exists())
         n, broken, _ = AuditEntry.verify_chain()
         self.assertIsNone(broken)
+
+
+class AccountTakeoverTests(Base):
+    """An officer who changes an email address decides who can sign in as that person (pen test, 2026-12-21)."""
+    def setUp(self):
+        super().setUp()
+        self.officer = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.officer, role="secretary")
+
+    def edit(self, p, email):
+        return self.post(f"/api/sc/person/{p.pk}/edit", {"email": email})
+
+    def test_the_site_admins_address_cannot_be_changed(self):
+        Role.objects.create(person=self.bob, role="admin")
+        self.sign_in_as(self.officer)
+        self.assertEqual(self.edit(self.bob, "mine@example.org").status_code, 403)
+        self.assertEqual(self.edit(self.bob, self.bob.email).status_code, 200, "the form sends it back unchanged")
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.email, "robert.hennessey@example.com")
+
+    def test_the_old_address_is_told_and_its_codes_stop(self):
+        old = self.bob.email
+        self.post("/api/auth/email", {"email": old})
+        _, _, token = last_mail()
+        self.sign_in_as(self.officer)
+        self.assertEqual(self.edit(self.bob, "new@example.org").status_code, 200)
+        m = OutboxEmail.objects.order_by("-id").first()
+        self.assertEqual((m.to, m.subject), (old, "Your AZAVClub email address was changed"))
+        self.assertIn("new@example.org", m.body)
+        self.assertEqual(self.post(f"/api/auth/link/{token}/confirm").status_code, 410)
+
+    def test_other_edits_send_nothing(self):
+        self.sign_in_as(self.officer)
+        n = OutboxEmail.objects.count()
+        self.post(f"/api/sc/person/{self.bob.pk}/edit", {"email": self.bob.email, "nickname": "Rob"})
+        self.assertEqual(OutboxEmail.objects.count(), n)
+
+
+class SharedAddressLimitTests(Base):
+    """Limits by internet address: a roomful on one Wi-Fi fits; trying a list of addresses doesn't."""
+    def test_a_full_meeting_can_ask_for_codes(self):
+        for i in range(60):
+            Person.objects.create(name=f"Member {i}", email=f"m{i}@example.org")
+            self.assertEqual(self.post("/api/auth/email", {"email": f"m{i}@example.org"}).status_code, 200, i)
+
+    def ask(self, email, ip="203.0.113.9"):
+        return self.post("/api/join", {"phone": "602-555-0142", "name": "A Person", "email": email, "addresses": HOME}, REMOTE_ADDR=ip).status_code
+
+    def test_checking_before_the_dues_starts_nothing_and_counts_too(self):
+        from club.models import Checkout
+        from club.member_views.payments import ON_FILE_PER_HOUR
+        ask = lambda email: self.post("/api/join", {"phone": "602-555-0142", "name": "A Person", "email": email, "addresses": HOME, "check": True})
+        r = ask("stranger@example.org")
+        self.assertEqual((r.status_code, r.json()), (200, {}))
+        only = lambda email: self.post("/api/join", {"email": email, "check": "email"})
+        self.assertEqual((only("stranger@example.org").status_code, only("nonsense").status_code), (200, 400))
+        self.assertEqual((only(self.bob.email).status_code, only(self.bob.email).json()["exists"]), (409, True))
+        for _ in range(ON_FILE_PER_HOUR - 2):
+            r = ask(self.bob.email)
+            self.assertEqual((r.status_code, r.json()["exists"]), (409, True))
+        self.assertEqual((ask(self.bob.email).status_code, ask("stranger@example.org").status_code), (429, 429))
+        self.assertEqual(only("stranger@example.org").status_code, 429)
+        self.assertFalse(Checkout.objects.exists())
+
+    def test_join_stops_saying_who_is_on_file(self):
+        from club.member_views.payments import ON_FILE_PER_HOUR
+        self.assertEqual({self.ask(self.bob.email) for _ in range(ON_FILE_PER_HOUR)}, {409})
+        self.assertEqual(self.ask(self.bob.email), 429)
+        self.assertEqual(self.ask("tom.reyes@example.com"), 429)
+        self.assertEqual(self.ask("stranger@example.org"), 429, "or the answer would still say who's on file")
+        self.assertEqual(self.ask(self.bob.email, ip="203.0.113.10"), 409, "other places aren't affected")
+
+
+class OddValues:
+    """Every odd value in every field of every POST. The longest test by far, so it's in four parts that can
+    run at the same time; together they cover all of HostileInputTests.POSTS."""
+    POSTS, VALUES, KEYS = HostileInputTests.POSTS, HostileInputTests.VALUES, HostileInputTests.KEYS
+    PART = None
+
+    def setUp(self):
+        super().setUp()
+        self.linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=self.linda, role="admin")
+        self.sign_in_as(self.linda)
+
+    def test_odd_field_values_never_crash(self):
+        for ep in self.POSTS[self.PART::4]:
+            for k in self.KEYS:
+                for v in self.VALUES:
+                    r = self.post(f"/api/{ep}", {k: v})
+                    self.assertLess(r.status_code, 500, (ep, k, v))
+            self.sign_in_as(self.linda)  # a case may have signed us out
+
+
+class OddValues1Tests(OddValues, Base):
+    PART = 0
+
+
+class OddValues2Tests(OddValues, Base):
+    PART = 1
+
+
+class OddValues3Tests(OddValues, Base):
+    PART = 2
+
+
+class OddValues4Tests(OddValues, Base):
+    PART = 3

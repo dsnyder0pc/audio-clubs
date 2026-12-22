@@ -4,10 +4,10 @@ in the qa-test skill (it changes data, so reseed before running it again):
 
   python tools/qa_share.py
 """
-import json, pathlib, re, subprocess, sys
+import json, os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 
-B = "http://localhost:8765"
+B = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 UA_TAB = "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"

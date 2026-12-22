@@ -311,5 +311,5 @@
       fromCamera = false;
       if (r.member) showResult({ kind: 'member', data: r.member });
       else showResult({ ...r, kind: r.kind === 'speaker' ? 'speaker' : r.kind === 'guest-again' ? 'guest-again' : 'guest', email: r.email || email });
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(err.message, 'info'); }
   });

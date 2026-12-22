@@ -1,10 +1,10 @@
 """QA 2026-12-16: scanning a club card is offered in both apps or in neither, by whether the device has a camera
 (D28): the SC app's door and the Members app's Met someone?, on a computer and a phone, with Chromium's fake camera
 and without one. Run against the local server, freshly seeded, with Hal holding an SC role (see ux-review)."""
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
-B = "http://localhost:8765"
+B = os.environ.get("QA_BASE", "http://localhost:8765")
 ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 R = []
 def check(n, ok, d=""):

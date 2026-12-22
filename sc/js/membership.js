@@ -576,7 +576,7 @@
           const r = await api('sc/send-link', { person_id: p.id, purpose: b.dataset.purpose || '' });
           closeSheets();
           toast(`Emailed to ${r.sent_to}. The code and link work once, for ${r.days} days.`);
-        } catch (err) { toast(err.message); b.disabled = false; }
+        } catch (err) { toast(err.message, 'info'); b.disabled = false; }
       }
       if (act === 'grant' && pick) {
         try { await api('sc/role/grant', { person_id: p.id, role: pick }); toast(`${p.name} now has the ${ROLE_NAMES[pick]} role.`); loadRoles(); openMember(p.id); }

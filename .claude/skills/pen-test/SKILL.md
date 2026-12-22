@@ -25,9 +25,8 @@ is still true. A claim the code doesn't back is a finding, even if nothing is ex
 ## 1. Automated checks (every time)
 
 ```
+tools/run_tests.sh --mariadb club.tests.test_every_route club.tests.test_security club.tests.test_races
 cd server
-env DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 \
-  python manage.py test club.tests.test_every_route club.tests.test_security
 pip install pip-audit   # once, if it's missing
 pip-audit --require-hashes --disable-pip -r requirements.txt
 env DB_ENGINE=sqlite POC=1 DJANGO_DEBUG=0 SITE_URL=https://example.org DJANGO_SECRET_KEY=throwaway-for-the-check-only-0123456789abcdef \
@@ -65,12 +64,30 @@ or untouched, not just hidden on screen. Repeat as a greeter, a welcome caller a
 editor for the SC routes their role doesn't cover. Repeat as a person taken off the roster
 (D26) with a session that was valid before.
 
+**From a small role to a big one.** List everything an officer, a greeter and each other role can change
+on someone else's record, and ask of each: does it let me become them? An email address is a key,
+because a code goes to it: an officer must not be able to move a Site admin's, and the old address
+must hear about any change. Try it in two steps and through a household (add, remove, make leader).
+Found 2026-12-21: an officer could change anyone's address, ask for a code and sign in as them.
+
+**Acting on your own record.** For each thing that gives a member something (dues, dates, Lifetime,
+Industry, a role, a welcome, a portrait), try to give it to yourself, to your household's leader and to
+someone who shares your membership, in every role. Each must be refused or be listed as allowed in D7.
+
+**At the same moment.** Send the same request twice at once, and two different ones that touch the same
+record: dues, joining, check-ins, hand-offs, single-use codes and links, daily limits. Each must count
+once. Test on MariaDB (`tools/run_tests.sh --mariadb club.tests.test_races`): SQLite hides it.
+
 **Privacy leaks in the API, not just on screen.** For each stage of D13 (visitor, paid but
 not yet welcomed, welcomed), call every GET the Members app uses and read the raw JSON:
 no names before welcome, no address or city next to a name, no map point ever, drive times
 rounded, email and phone only as shared (D33). Check error messages too: "no such member"
 versus "not allowed" tells an attacker who's a member. Sign-in by email must answer the
-same for a stranger as for a member.
+same for a stranger as for a member. Then line up **every form anyone can use signed out** (Join, sign-in,
+the address check, a scanned card, a portrait's address) and send each a member's details and a
+stranger's: compare the words, the status code and the time taken. A difference is allowed only if it's
+on purpose and limited, as Join's "already on file" is (10 an hour from one internet address).
+Check what the limit itself answers too: a refusal only members get is the same leak.
 
 **Sign-in and sessions (D1).** Codes: guess limits per address, per IP and site-wide; a
 used code or link never works twice; a self-requested link dies after 30 minutes; a new
@@ -93,7 +110,14 @@ They must be refused or stored under a server-chosen name and served with a fixe
 
 **Payments (D10).** Tamper with amounts, currencies, order ids and checkout ids; capture
 someone else's order; replay a capture; return from PayPal in another browser. Only a
-COMPLETED capture in USD for the configured `DUES` may change a membership.
+COMPLETED capture in USD for the configured `DUES` may change a membership. Then lose the answer: time
+out the capture after PayPal took the money, and kill the server between asking and saving. Nobody may
+pay for nothing, pay twice, or get a year free (D8).
+
+**Commands and scripts that carry members' details.** `export_members`, `import_members`,
+`import_roster`, `ops/migrate.sh`, both `deploy.sh`: what's left behind in a file, a log, the process list
+or the shell's history? Feed the importers a tampered file (extra fields, a wrong index, a picture that
+isn't one, someone else's id): it must be refused whole. Nothing may go into a public log.
 
 **Server-side requests.** Anything that makes the server fetch a URL (geocoding, routing,
 PayPal, the site build) must only reach its fixed host. An address can't steer it.
@@ -104,7 +128,9 @@ readable on purpose). Note anything in the CSP that weakens it, such as `'unsafe
 in `script-src`.
 
 **Resource abuse.** Very long bodies, thousands of query parameters, many sign-in emails:
-each must be capped politely (429 or 400), with nothing slow behind it.
+each must be capped politely (429 or 400), with nothing slow behind it. Then check the caps the other way:
+a meeting of 50 on one Wi-Fi address must not be locked out, and one person must not be able to lock out
+another.
 
 ## 4. Report and fix
 

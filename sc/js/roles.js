@@ -53,7 +53,7 @@
   const ROLE_NAMES = { admin: 'Site admin', president: 'President', vice_president: 'Vice President', sc_member: 'Steering Committee member', webmaster: 'Webmaster', treasurer: 'Treasurer', secretary: 'Secretary', greeter: 'Greeter', welcome_caller: 'Welcome caller', editor: 'Newsletter editor' };
   const boot = async () => {
     try { ME = await api('sc/me'); }
-    catch (e) { if (e.status !== 401) toast(e.message); return showSignIn(); }
+    catch (e) { if (e.status !== 401) toast(e.message, 'info'); return showSignIn(); }
     if (!ME.roles.length) return showSignIn(true);
     try { localStorage.setItem('azav-sc', '1'); } catch (e) {}
     DUES = ME.dues;

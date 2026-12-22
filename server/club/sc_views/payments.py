@@ -3,7 +3,7 @@ import re
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
@@ -28,6 +28,8 @@ def payment(request):
         return err("Please enter the check number.", field="check_number")
     if not (can(request.person, "payments") or can(request.person, "door")):
         return err("Your role doesn't include this.", 403)
+    if not data.get("join") and _own_dues(request.person, as_id(data.get("person_id"))):
+        return err(OWN_DUES, 403)
     # Never a second payment by mistake: a bank payment still clearing, or the same renewal
     # recorded twice (two people at the door, or a retry on bad Wi-Fi). qa-test 2026-12-09.
     if data.get("join"):
@@ -39,15 +41,30 @@ def payment(request):
         c = who and _bank_pending(who)
         if c:
             return err(_pending_text(who.name, c), 409)
-        start = timezone.make_aware(datetime.combine(rules.today(), time.min))
-        done = who and who.payments.filter(paid_at__gte=start).select_related("recorded_by").order_by("-paid_at").first()
-        if done and data.get("again") is not True:
-            how = "PayPal" if done.method not in ("cash", "check") else done.get_method_display().lower()
-            by = f", by {done.recorded_by.name}" if done.recorded_by else ""
-            return err(f"{who.name}'s dues were already recorded today: ${done.amount} {how}{by} at {clock(done.paid_at)}. "
-                       "Recording another payment adds a second year.", 409, again=True)
+    try:
+        return _record(request, data, method)
+    except IntegrityError:
+        # Someone else added the same new member a moment ago.
+        return err("That email address is already on file. Find them by name instead.", 409, field="email")
+
+
+OWN_DUES = "Someone else on the Steering Committee has to record your own dues."
+
+
+def _own_dues(me, pk):
+    """Whether these are my own dues: mine, or my household leader's, since theirs cover me. Nobody
+    records their own, whatever their role (owner, 2026-12-21)."""
+    return pk is not None and pk in (me.pk, me.household_of_id)
+
+
+def _record(request, data, method):
     now = timezone.now()
     with transaction.atomic():
+        # Both records are locked, always in the same order: the payer's, so a second person recording the
+        # same dues waits and then finds them recorded, and the collector's, so two payments at once
+        # share one hand-off (pen test, 2026-12-21).
+        list(Person.objects.select_for_update().order_by("pk")
+             .filter(pk__in=[x for x in (as_id(data.get("person_id")), request.person.pk) if x]))
         if data.get("join"):
             j = data["join"] if isinstance(data["join"], dict) else {}
             name = re.sub(r"\s+", " ", str(j.get("name", "")).strip())[:120]
@@ -64,9 +81,16 @@ def payment(request):
             # The guest visit they just used isn't a guest visit anymore.
             CheckIn.objects.filter(day=rules.today(), person__isnull=True, guest_name__iexact=name).delete()
         else:
-            p = Person.objects.select_for_update().filter(pk=as_id(data.get("person_id")), removed_on__isnull=True).first()
+            p = Person.objects.filter(pk=as_id(data.get("person_id")), removed_on__isnull=True).first()
             if not p:
                 return err("Not found.", 404)
+            start = timezone.make_aware(datetime.combine(rules.today(), time.min))
+            done = p.payments.filter(paid_at__gte=start).select_related("recorded_by").order_by("-paid_at").first()
+            if done and data.get("again") is not True:
+                how = "PayPal" if done.method not in ("cash", "check") else done.get_method_display().lower()
+                by = f", by {done.recorded_by.name}" if done.recorded_by else ""
+                return err(f"{p.name}'s dues were already recorded today: ${done.amount} {how}{by} at {clock(done.paid_at)}. "
+                           "Recording another payment adds a second year.", 409, again=True)
             lead = rules.leader(p)
             if lead:
                 return err(f"{p.name}'s membership comes with {lead.name}'s. Record the payment on {lead.first}'s record.")
@@ -186,12 +210,14 @@ def payments(request):
     start = timezone.make_aware(datetime.combine(day, time.min))
     rows = (Payment.objects.filter(paid_at__gte=start, paid_at__lt=start + timedelta(days=1))
             .select_related("person", "recorded_by").order_by("-paid_at"))
-    pending = Checkout.waiting().select_related("person").order_by("pending_since")
+    pending = Checkout.unfinished().select_related("person").order_by("pending_since", "capture_started")
     audit(request, "sc", "payments-list", detail=day.isoformat())
     return ok({"payments": [{"name": x.person.name, "purpose": x.purpose, "method": x.method, "amount": str(x.amount),
                              "check_number": x.check_number, "at": clock(x.paid_at),
                              "by": x.recorded_by.name if x.recorded_by else "PayPal"} for x in rows],
-               # Bank payments PayPal is still holding. They finish by themselves when they clear.
+               # Bank payments PayPal is still holding, and payments it hasn't answered about ("checking").
+               # Both finish by themselves.
                "pending": [{"name": c.join_data["name"] if c.purpose == "join" else c.person.name, "purpose": c.purpose,
-                            "amount": str(c.amount), "since": timezone.localtime(c.pending_since).date().isoformat()}
+                            "amount": str(c.amount), "since": timezone.localtime(c.since).date().isoformat(),
+                            "checking": not c.pending_since}
                            for c in pending]})

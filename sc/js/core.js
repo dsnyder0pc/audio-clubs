@@ -17,11 +17,12 @@
       history.replaceState(null, '', location.pathname + location.hash);
     }
   } catch (e) {}
-  const toast = msg => {
+  const toast = (msg, kind) => {
     $('#toast-msg').textContent = msg;
+    $('#toast use').setAttribute('href', kind === 'info' ? '#i-info' : '#i-check');
     $('#toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('#toast').hidden = true, 4500);
+    toastTimer = setTimeout(() => $('#toast').hidden = true, Math.max(4500, msg.split(' ').length * 350));
   };
   const radio = (group, el) => $$('[role="radio"]', group).forEach(b => b.setAttribute('aria-checked', String(b === el)));
   const picked = group => $('[aria-checked="true"]', group);
@@ -31,7 +32,7 @@
 
   /* ---------- The club's server ---------- */
   const onSignedOut = () => showSignIn();  // used by api() in common/app.js
-  const fail = e => toast(e.message);
+  const fail = e => toast(e.message, 'info');
 
   /* ---------- Sheets ---------- */
   let lastFocus = null;

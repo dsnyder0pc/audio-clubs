@@ -17,7 +17,7 @@
     $('#toast use').setAttribute('href', kind === 'info' ? '#i-info' : '#i-check');
     $('#toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('#toast').hidden = true, 2800);
+    toastTimer = setTimeout(() => $('#toast').hidden = true, Math.max(2800, msg.split(' ').length * 350));
     toastAt = Date.now();
   };
   let toastAt = 0;

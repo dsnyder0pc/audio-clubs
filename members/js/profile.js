@@ -148,7 +148,7 @@
     }
     if (act === 'hh-remove-yes') {
       try { const r = await api('household/remove', { id: Number(b.dataset.id) }); ME.household = r.household; hh.confirm = null; toast('Removed. We let them know by email.'); }
-      catch (err) { toast(err.message); }
+      catch (err) { toast(err.message, 'info'); }
     }
     renderHousehold();
   });
@@ -239,7 +239,7 @@
           : act === 'email-cancel' ? `Kept ${ME.email}. The code we sent won't work now.`
           : `We sent a new code to ${to}.`);
         if (act === 'email-resend') $('#pc-code')?.focus();
-      } catch (err) { toast(err.message); b.disabled = false; }
+      } catch (err) { toast(err.message, 'info'); b.disabled = false; }
       return;
     }
     if (act === 'edit-contact') editing.contact = true;
@@ -278,7 +278,7 @@
         const picked = $('[data-season-group="p"] [aria-checked="true"]')?.dataset.season || a.season;
         a.season = picked; a.tag = seasonTag(picked);
       }
-      if (!a.line1 || !a.city) { toast('Your address isn\'t saved yet. Please add at least a street and city.'); return; }
+      if (!a.line1 || !a.city) { toast('Your address isn\'t saved yet. Please add at least a street and city.', 'info'); return; }
       delete a._new; editing.addr[i] = false; saveNow('address');
     }
     if (act === 'remove-addr') editing.confirmRemove = true;

@@ -188,7 +188,7 @@
       renderEmailCard(email);
       $('#si-code').focus();
     } catch (e) {
-      if (sentTo) { toast(e.message); } else renderEmailCard(null, e.message);
+      if (sentTo) { toast(e.message, 'info'); } else renderEmailCard(null, e.message);
     }
   };
   const syncEmailButtons = () => {
@@ -272,7 +272,7 @@
       linkToken = null;
       const done = r.pick ? await whoPick(r) : r;
       if (done) await afterSignIn(done.next || linkNext);
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, 'info'); }
     finally { b.disabled = false; }
   });
   $('#link-new').addEventListener('click', () => { auth.after = 'profile'; renderEmailCard(null); showTab('signin', true); });
@@ -330,7 +330,7 @@
         removingKey = null;
         await refreshMe();
         toast(`Removed ${k && k.device ? k.device : 'that device'}. You can set up fingerprint or face again any time.`);
-      } catch (err) { btn.disabled = false; toast(err.message); }
+      } catch (err) { btn.disabled = false; toast(err.message, 'info'); }
       return;
     }
     if (act === 'out-others') {
@@ -338,7 +338,7 @@
       try {
         await api('auth/signout-others', {});
         toast(`Signed out everywhere else. This ${DEVICE} stays signed in.`);
-      } catch (err) { toast(err.message); }
+      } catch (err) { toast(err.message, 'info'); }
       btn.disabled = false;
       return;
     }
@@ -371,21 +371,26 @@
     if (h === 'renew-done') { history.replaceState(null, '', '#renew'); return paid('renew'); }
     if (h === 'join-cancelled') {
       history.replaceState(null, '', '#join'); showTab('join'); goStep(3);
-      return toast(restoreDraft() ? 'Payment cancelled. Nothing was charged. Your details are still here.' : 'Payment cancelled. Nothing was charged.');
+      return toast(restoreDraft() ? 'Payment cancelled. Nothing was charged. Your details are still here.' : 'Payment cancelled. Nothing was charged.', 'info');
     }
     if (h === 'pay-problem') {
       history.replaceState(null, '', '#join');
       if (auth.signedIn) showTab('renew');
       else { showTab('join'); goStep(3); restoreDraft(); }
-      return toast("PayPal didn't finish the payment. Please try again, or ask any club officer for help.");
+      return toast("PayPal didn't finish the payment. Please try again, or ask any club officer for help.", 'info');
     }
     if (h === 'join-pending') { clearDraft(); history.replaceState(null, '', '#join'); showTab('join', false, true); return goStep(5); }
+    if (h === 'join-checking' || h === 'renew-checking') {
+      const ctx = h.split('-')[0];
+      history.replaceState(null, '', '#' + ctx);
+      return watchPayment(ctx);
+    }
     if (h === 'renew-pending') { history.replaceState(null, '', '#renew'); return showTab(auth.signedIn ? 'renew' : 'signin'); }
     showTab(h || (auth.signedIn ? 'meetings' : 'join'));
   };
   const boot = async () => {
     try { await refreshMe(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message, 'info'); }
     if (NEXT === '/sc/' && !location.hash) { auth.after = 'sc'; location.hash = auth.signedIn ? '' : 'signin'; if (auth.signedIn) { location.href = '/sc/'; return; } }
     route();
   };

@@ -15,7 +15,8 @@ cd "$(dirname "$0")"
 PYVER=$(cat ../ops/python-version)
 
 stage=$(ssh "$DEPLOY_HOST" mktemp -d)
-rsync -a --delete --exclude '__pycache__' --exclude '*.sqlite3' --exclude 'deploy.sh' ./ "$DEPLOY_HOST:$stage/server/"
+# media/ here is only what local runs and tests wrote; a server keeps its own under MEDIA_ROOT.
+rsync -a --delete --exclude '__pycache__' --exclude '*.sqlite3' --exclude 'deploy.sh' --exclude '/media/' ./ "$DEPLOY_HOST:$stage/server/"
 ssh "$DEPLOY_HOST" bash -s -- "$stage" "$APP" "$VENV" "$SERVICE" "$ENV_FILE" "$PYVER" <<'REMOTE'
 set -euo pipefail
 stage=$1 app=$2 venv=$3 service=$4 env_file=$5 pyver=$6

@@ -213,6 +213,14 @@ class Checkout(models.Model):
     paypal_capture_id = models.CharField(max_length=40, blank=True)
     pending_since = models.DateTimeField(null=True, blank=True)
     failed = models.DateTimeField(null=True, blank=True)
+    # When we asked PayPal to take the money. Saved before asking and cleared if PayPal says no, so if the
+    # answer never comes (a timeout, a restart), someone goes back to PayPal to find out (pen test, 2026-12-21).
+    capture_started = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def since(self):
+        """When the member paid, as far as we know."""
+        return self.pending_since or self.capture_started
 
     @property
     def email(self):
@@ -228,6 +236,17 @@ class Checkout(models.Model):
     def waiting(cls):
         """Payments PayPal is still holding."""
         return cls.objects.filter(pending_since__isnull=False, completed__isnull=True, failed__isnull=True)
+
+    @classmethod
+    def unsure(cls):
+        """Payments we asked PayPal to take without hearing back. The money may or may not have moved."""
+        return cls.objects.filter(capture_started__isnull=False, pending_since__isnull=True,
+                                  completed__isnull=True, failed__isnull=True)
+
+    @classmethod
+    def unfinished(cls):
+        """Both kinds: nobody with one of these should be asked to pay again."""
+        return cls.waiting() | cls.unsure()
 
 
 class SignIn(models.Model):

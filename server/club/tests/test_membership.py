@@ -12,8 +12,15 @@ from club.tests.base import HOME, Base, last_mail
 
 
 class MembershipTests(Base):
+    def test_joining_needs_a_phone_number(self):
+        # The welcome call needs it (owner, 2026-12-21). Someone already on file may still have none.
+        for blank in ({}, {"phone": ""}, {"phone": "   "}):
+            r = self.post("/api/join", {"addresses": HOME, "name": "Nell Nophone", "email": "nell@example.org", **blank})
+            self.assertEqual((r.status_code, r.json()["field"], r.json()["error"]), (400, "phone", "Please enter your phone number."))
+        self.assertEqual(self.post("/api/join", {"check": "email", "email": "nell@example.org"}).status_code, 200)
+
     def test_join_pretend_paypal(self):
-        r = self.post("/api/join", {"addresses": HOME, "name": "Margaret Ellison", "nickname": "Peggy", "email": "peggy@example.org",
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Margaret Ellison", "nickname": "Peggy", "email": "peggy@example.org",
                                     "interests": ["Vinyl Collecting", "Nonsense"], "auto_renew": True})
         cid = r.json()["checkout"]
         self.assertFalse(Person.objects.filter(email="peggy@example.org").exists(), "no record before payment")
@@ -34,7 +41,7 @@ class MembershipTests(Base):
         self.assertTrue(code, "welcome email carries a sign-in code")
 
     def test_join_existing_email(self):
-        r = self.post("/api/join", {"addresses": HOME, "name": "Bob Hennessey", "email": self.bob.email})
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Bob Hennessey", "email": self.bob.email})
         self.assertEqual(r.status_code, 409)
 
     def test_renew_keeps_anniversary(self):
@@ -257,7 +264,7 @@ class TestAccountTests(Base):
         return out.getvalue()
 
     def test_join_on_the_test_site_is_a_test_account(self):
-        cid = self.post("/api/join", {"addresses": HOME, "name": "Margaret Ellison", "email": "peggy@example.org"}).json()["checkout"]
+        cid = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Margaret Ellison", "email": "peggy@example.org"}).json()["checkout"]
         self.post(f"/api/pay/pretend/{cid}")
         self.assertIs(Person.objects.get(email="peggy@example.org").test_account, True)
 

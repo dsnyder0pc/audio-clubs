@@ -11,10 +11,10 @@ server, freshly seeded, with these roles (as in the qa-test skill):
 It changes the local data (a new member joins, Mike is welcomed, Tom is checked in and undone), so
 reseed before running it again.
 """
-import pathlib, re, subprocess, sys, time
+import os, pathlib, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8765"
+BASE = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 DEVICES = {"phone": dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, user_agent=ANDROID),

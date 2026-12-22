@@ -2,19 +2,29 @@
 import io
 import json
 import os
+import pathlib
 import stat
 import tempfile
 from datetime import date, datetime
 from unittest import mock
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 
-from club import members_copy, rules
+from PIL import Image
+
+from club import members_copy, portraits, rules
 from club.models import AuditEntry, CheckIn, Met, OutboxEmail, Payment, Person, Role
 
 from .test_roster_import import roster_book, zoe
+
+def picture():
+    out = io.BytesIO()
+    Image.new("RGB", (600, 600), (120, 80, 40)).save(out, format="JPEG")
+    return SimpleUploadedFile("p.jpg", out.getvalue(), content_type="image/jpeg")
+
 
 AZ = {"line1": "9 Sample Rd", "line2": "", "city": "Sun City West", "state": "AZ", "zip": "85375", "season": ""}
 
@@ -57,7 +67,7 @@ class MembersCopyTests(TestCase):
         self.zoe.addresses, self.zoe.interests = [AZ], ["Vinyl"]
         self.zoe.system_note, self.zoe.sharing = "Klipsch La Scala", {"email": True, "days": ["Mon"]}
         self.zoe.home_lat, self.zoe.home_lon, self.zoe.home_key, self.zoe.home_manual = 33.6, -112.3, "k", True
-        self.zoe.portrait, self.zoe.auto_renew, self.zoe.lifetime = "abc", True, True
+        self.zoe.auto_renew, self.zoe.lifetime = True, True
         self.zoe.save()
         kim = self.household()
         Role.objects.create(person=self.zoe, role="president")
@@ -67,6 +77,7 @@ class MembersCopyTests(TestCase):
         card, handle = self.zoe.card_token, bytes(self.zoe.user_handle)
         data, report = self.export()
         self.assertNotIn("private", json.dumps(data))
+        self.assertEqual(data["shares"], [], "a note or a scan alone shares nothing")
         self.assertIn("Lifetime or Industry here. Check each still is after import_roster: 1", report)
         self.empty()
         self.load(data, "--apply")
@@ -181,10 +192,98 @@ class MembersCopyTests(TestCase):
                     json.dumps({**data, "people": data["people"][:-1]}),
                     json.dumps({**data, "people": [{**p, "lifetime": True} for p in data["people"]]}),
                     json.dumps({**data, "people": [{**p, "leader": 2} for p in data["people"]]}),
-                    json.dumps({**data, "people": [data["people"][0]] * data["count"]})):
+                    json.dumps({**data, "people": [data["people"][0]] * data["count"]}),
+                    json.dumps({**data, "people": [{**p, "portrait": "bm90IGEgcGljdHVyZQ=="} for p in data["people"]]}),
+                    *(json.dumps({**data, "shares": bad}) for bad in (
+                        None, [{"from": 0, "to": 9, "email": True, "phone": False}],
+                        [{"from": 0, "to": 0, "email": True, "phone": False}],
+                        [{"from": 0, "to": 1, "email": "yes", "phone": False}],
+                        [{"from": 0, "to": 1, "email": True, "phone": False, "note": "x"}]))):
             with self.assertRaises(CommandError):
                 self.load(bad, "--apply")
         self.assertFalse(Person.objects.exists())
+
+    def test_approved_portraits_move_with_a_new_name(self):
+        with tempfile.TemporaryDirectory() as media, self.settings(MEDIA_ROOT=pathlib.Path(media)):
+            portraits.store(self.zoe, picture())
+            old = self.zoe.portrait
+            data, report = self.export()
+            self.assertIn("With a portrait, which moves with them: 1", report)
+            self.assertNotIn(old, json.dumps(data))
+            self.empty()
+            portraits.discard(old)
+            self.load(data)
+            self.assertEqual(list(portraits.folder().iterdir()), [], "a dry run writes no file")
+            self.assertIn("With a portrait: 1", self.load(data, "--apply"))
+            z = Person.objects.get(email="zoe.quill@example.com")
+            self.assertNotIn(z.portrait, ("", old))
+            for size in portraits.SIZES:
+                self.assertIsNotNone(portraits.path(z.portrait, size))
+            self.assertEqual(Person.objects.exclude(portrait="").count(), 1, "nobody else gets one")
+
+    def test_a_failed_import_leaves_no_pictures_behind(self):
+        with tempfile.TemporaryDirectory() as media, self.settings(MEDIA_ROOT=pathlib.Path(media)):
+            portraits.store(self.zoe, picture())
+            data, _ = self.export()
+            portraits.discard(self.zoe.portrait)
+            self.empty()
+            data["people"][-1]["phone"] = "9" * 60
+            with self.assertRaises(CommandError):
+                self.load(data, "--apply")
+            self.assertEqual(list(portraits.folder().iterdir()), [])
+
+    def test_a_missing_portrait_file_stops_the_export(self):
+        with tempfile.TemporaryDirectory() as media, self.settings(MEDIA_ROOT=pathlib.Path(media)):
+            Person.objects.filter(pk=self.zoe.pk).update(portrait="A" * 24)
+            with self.assertRaisesMessage(CommandError, "Zoë Quill's portrait"):
+                self.export("--check")
+
+    def test_sharing_with_one_member_moves_only_between_people_who_move(self):
+        kim = self.household()
+        gone = Person.objects.get(email="gone@example.com")
+        test = Person.objects.create(name="App Joiner", email="joiner@example.org", test_account=True)
+        Met.objects.create(owner=self.zoe, person=kim, share_email=True, note="private")
+        Met.objects.create(owner=kim, person=gone, share_phone=True)
+        Met.objects.create(owner=self.zoe, person=test, share_email=True)
+        Met.objects.create(owner=test, person=self.zoe, share_phone=True)
+        gone.removed_on, gone.removed_reason = date(2026, 12, 1), "moved"
+        gone.save()
+        data, report = self.export()
+        self.assertIn("between people who move: 1 (left behind, with a test account or someone off the roster: 3)", report)
+        self.assertNotIn("private", json.dumps(data))
+        self.empty()
+        self.assertIn("one member: 1", self.load(data, "--apply"))
+        m = Met.objects.get()
+        self.assertEqual((m.owner.name, m.person.name, m.share_email, m.share_phone, m.note, m.scanned),
+                         ("Zoë Quill", "Kim Quill", True, False, "", False))
+        # She changes her mind on production: running the copy again must not share it again.
+        m.delete()
+        self.load(data, "--apply")
+        self.assertFalse(Met.objects.exists())
+
+    def ask(self, answers, *args):
+        tty = io.StringIO(answers)
+        tty.isatty = lambda: True
+        with mock.patch("sys.stdin", tty):
+            return self.export(*args)
+
+    def test_it_asks_when_it_cannot_tell(self):
+        a = Person.objects.create(name="Ann Real", email="ann@member.example")
+        Person.objects.create(name="Ann Home", email="home@member.example", household_of=a)  # follows Ann
+        b = Person.objects.create(name="Bo Tester", email="bo@member.example")
+        data, report = self.ask("r\nwhat\nt\n")
+        self.assertEqual({p["name"] for p in data["people"]}, {"Zoë Quill", "Al Quill", "Gone Member", "Ann Real", "Ann Home"})
+        self.assertNotIn("Can't tell whether this is a real member: Ann Home", report)
+        self.assertEqual(report.count("Can't tell whether this is a real member: Bo Tester"), 2, "asked again after nonsense")
+        b.refresh_from_db()
+        self.assertIs(b.test_account, True)
+        self.assertNotIn("Can't tell", self.ask("")[1], "answers are remembered")
+
+    def test_stopping_the_questions_copies_nothing(self):
+        Person.objects.create(name="Bo Tester", email="bo@member.example")
+        for answers in ("s\n", ""):
+            with self.assertRaisesMessage(CommandError, "Nothing was copied"):
+                self.ask(answers)
 
     @override_settings(POC=True)
     def test_never_into_the_test_site(self):

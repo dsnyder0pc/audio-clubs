@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .. import rules
 from ..auth_views import norm_email
 from ..models import AuditEntry, Checkout, CheckIn, Person, WelcomeCall
-from ..util import SC_ROLES, as_id, audit, body, err, needs, ok, signed_in
+from ..util import SC_ROLES, as_id, audit, body, err, needs, ok, signed_in, taking_turns
 from .common import TOKEN_RE, brief, clock
 from .welcome_calls import TALKED
 
@@ -17,19 +17,31 @@ from .welcome_calls import TALKED
 # ---------- Door ----------
 
 def _bank_pending(p=None, email=None):
-    """A bank payment PayPal is still holding for this member (or this joiner's email), or None."""
-    qs = Checkout.waiting()
-    c = (qs.filter(person=p) if p else qs.filter(purpose="join", join_data__email=email)).order_by("pending_since").first()
+    """A payment PayPal is still holding, or hasn't answered about, for this member (or this joiner's
+    email), or None."""
+    qs = Checkout.unfinished()
+    c = (qs.filter(person=p) if p else qs.filter(purpose="join", join_data__email=email)).order_by("pending_since", "capture_started").first()
     return c
 
 
 def _pending_text(name, c):
-    d = timezone.localtime(c.pending_since).date()
+    d = timezone.localtime(c.since).date()
+    if not c.pending_since:
+        return (f"{name} paid with PayPal on {d:%B} {d.day}, and PayPal hasn't confirmed it yet. We're checking, and they'll "
+                "get an email. Please don't take another payment. Let them in.")
     return (f"PayPal is still processing a bank payment from {name}, made {d:%B} {d.day}. It finishes by itself "
             "in a few business days, so please don't take another payment. Let them in.")
 
 
+DOOR_LOCK = "door_lock"  # two greeters checking in the same person at the same moment take turns
+
+
 def _checkin_json(p, request):
+    with taking_turns(DOOR_LOCK):
+        return _check_in(p, request)
+
+
+def _check_in(p, request):
     today = rules.today()
     v = rules.door_verdict(p)
     if _bank_pending(p) and not p.lifetime:
@@ -162,6 +174,11 @@ def guest(request):
     if match:
         audit(request, "sc", "door-checkin", match, "via someone new")
         return ok({"member": _checkin_json(match, request)})
+    with taking_turns(DOOR_LOCK):
+        return _guest_in(request, name, email, kind)
+
+
+def _guest_in(request, name, email, kind):
     today = rules.today()
     tonight = CheckIn.objects.filter(day=today, person__isnull=True).filter(
         Q(guest_name__iexact=name) | (Q(guest_email=email) if email else Q(pk__in=[]))).first()

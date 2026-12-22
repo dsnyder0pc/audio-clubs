@@ -132,3 +132,50 @@ class HealthCheckCommandLineTests(Base):
         with mock.patch(f"{CMD}.server", return_value=[]), mock.patch.object(sys, "stdout", out):
             ManagementUtility(["manage.py", "health_check", "--dry-run"]).execute()
         self.assertIn("All well", out.getvalue())
+
+
+class HealthCheckPackagesTests(Base):
+    """Security holes in the packages the server runs, from PyPI (owner, 2026-12-21)."""
+    HOLE = {"id": "GHSA-x", "aliases": ["CVE-2026-1"], "fixed_in": []}
+
+    def setUp(self):
+        super().setUp()
+        Role.objects.create(person=Person.objects.get(email="linda.park@example.com"), role="admin")
+
+    def nightly(self, holes, *args, ok=True):
+        def get(url, **kw):
+            if not ok:
+                raise __import__("requests").ConnectionError()
+            r = mock.Mock(status_code=200)
+            r.json.return_value = {"vulnerabilities": holes if url.startswith("https://pypi.org/pypi/pillow/") else []}
+            return r
+        dists = [mock.Mock(metadata={"Name": n}, version="1.0") for n in ("django", "pillow", "a", "b", "c", "d")]
+        before = OutboxEmail.objects.count()
+        cmd = "club.management.commands.health_check"
+        with mock.patch(f"{CMD}.server", return_value=[]), mock.patch(f"{cmd}.requests.get", side_effect=get), \
+                mock.patch(f"{cmd}.importlib.metadata.distributions", return_value=dists):
+            call_command("health_check", "--unit", "azavclub-prod", *args, stdout=StringIO())
+        return [m.body for m in OutboxEmail.objects.order_by("id")[before:]]
+
+    def test_no_fix_yet_is_said_once_and_the_fix_every_night(self):
+        self.assertEqual(self.nightly([]), [])
+        self.nightly([self.HOLE], "--dry-run")
+        self.assertIn("CVE-2026-1) with no fix yet", self.nightly([self.HOLE])[0], "a dry run doesn't count as telling")
+        self.assertEqual(self.nightly([self.HOLE]), [])
+        for _ in range(2):
+            self.assertIn("fixed in 13.0.1", self.nightly([{**self.HOLE, "fixed_in": ["13.0.1"]}])[0])
+
+    def test_a_withdrawn_report_says_nothing(self):
+        self.assertEqual(self.nightly([{**self.HOLE, "withdrawn": "2026-12-20T00:00:00Z"}]), [])
+
+    def test_no_answer_from_pypi_is_reported(self):
+        self.assertIn("Couldn't check 6", self.nightly([], ok=False)[0])
+
+
+class HealthCheckPaymentTests(Base):
+    def test_an_unanswered_payment_is_reported_after_an_hour(self):
+        from club.management.commands.health_check import Command
+        c = Checkout.objects.create(purpose="renew", person=self.bob, amount=35, capture_started=timezone.now())
+        self.assertFalse(any("no clear answer" in x for x in Command().find_problems("")))
+        Checkout.objects.filter(pk=c.pk).update(capture_started=timezone.now() - timedelta(hours=2))
+        self.assertTrue(any("no clear answer" in x for x in Command().find_problems("")))

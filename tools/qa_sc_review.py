@@ -12,10 +12,10 @@ totals. Run against the local server, freshly seeded, with these roles given:
 It changes the local data (welcomes the first new member waiting, ends Gary's role, records a payment), so
 reseed before running it again.
 """
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8765"
+BASE = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 results = []
 

@@ -24,6 +24,7 @@ urlpatterns = [
     path("renew", m.renew),
     path("pay/return", m.pay_return),
     path("pay/capture", m.pay_capture),
+    path("pay/check", m.pay_check),
     path("pay/cancel", m.pay_cancel),
     path("pay/pretend/<str:checkout_id>", m.pay_pretend),
     path("profile", m.profile_save),

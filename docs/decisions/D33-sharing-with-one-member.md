@@ -23,4 +23,4 @@
 
 ## Where it applies
 
-`Met.share_email` and `Met.share_phone` (migration `0024`); `met_share_for` (`/api/met/person/<id>/share`) and `_drop_if_empty` in `server/club/member_views/card_scan.py`; `_grants_to`, `_member_card` (`personal`, `give_*`) and `_met_json` in `members.py`. Pages: `#met-give`, `metGivePaint` and `metApply` in `members/js/card-scan.js`; `.fc-star` and `.fc-personal` in `member-card.js`; `#mf-mine` in `members.js`. Tests: `ShareWithOneMemberTests` in `server/club/tests/test_sharing.py`, and the endpoint in `HostileInputTests`.
+`Met.share_email` and `Met.share_phone` (migration `0024`); `met_share_for` (`/api/met/person/<id>/share`) and `_drop_if_empty` in `server/club/member_views/card_scan.py`; `_grants_to`, `_member_card` (`personal`, `give_*`) and `_met_json` in `members.py`. Pages: `#met-give`, `metGivePaint` and `metApply` in `members/js/card-scan.js`; `.fc-star` and `.fc-personal` in `member-card.js`; `#mf-mine` in `members.js`. Tests: At the move to production, sharing between two real members is copied (D15). `ShareWithOneMemberTests` in `server/club/tests/test_sharing.py`, and the endpoint in `HostileInputTests`.

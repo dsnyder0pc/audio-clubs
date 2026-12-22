@@ -3,6 +3,7 @@ role checks and the audit log."""
 import hashlib
 import json
 import time
+from contextlib import contextmanager
 from functools import wraps
 
 from django.db import IntegrityError, transaction
@@ -140,6 +141,22 @@ def pace(service, seconds):
         time.sleep(slot - now)
 
 
+@contextmanager
+def taking_turns(key):
+    """A transaction that only one request at a time can be in, for each key: a second waits for the
+    first to finish, then sees what it saved. For "look, then add" steps, where two requests at once
+    would both look before either had added."""
+    if not Setting.objects.filter(key=key).exists():
+        try:
+            with transaction.atomic():
+                Setting.objects.create(key=key, value=0)
+        except IntegrityError:
+            pass  # another request made it first
+    with transaction.atomic():
+        Setting.objects.select_for_update().get(key=key)
+        yield
+
+
 def audit(request, app, action, subject=None, detail=""):
     """Append one hash-chained entry. Appends take turns on one fixed lock row, so two
     requests can't both chain to the same predecessor.
@@ -147,13 +164,7 @@ def audit(request, app, action, subject=None, detail=""):
     Locking the last entry instead isn't enough on MariaDB: a request waiting on that row
     still gets it back as "the last entry" once the other request has added a newer one.
     That broke the test site's chain on 2026-12-09 (two entries 1.3 ms apart)."""
-    if not Setting.objects.filter(key=AUDIT_LOCK).exists():
-        try:
-            Setting.objects.create(key=AUDIT_LOCK, value=0)
-        except IntegrityError:
-            pass  # another request made it first
-    with transaction.atomic():
-        Setting.objects.select_for_update().get(key=AUDIT_LOCK)
+    with taking_turns(AUDIT_LOCK):
         last = AuditEntry.objects.select_for_update().order_by("-id").first()
         # request is None for a management command run on the server (import_roster).
         sk = (request.session.session_key or "") if request else ""

@@ -13,7 +13,12 @@ EnvironmentFile=/etc/azavclub/@SITE@.env
 RuntimeDirectory=azavclub-@SITE@
 ExecStart=@VENV@/bin/uwsgi --ini /etc/azavclub/@SITE@.uwsgi.ini
 Restart=on-failure
-KillSignal=SIGQUIT
+# Stopping lets requests in progress finish (a payment, say), which takes a second or so, and at most
+# uWSGI's 30-second limit. Never SIGQUIT: with die-on-term, uWSGI takes that as "reload", so every restart
+# waited out 90 seconds with the apps down (found 2026-12-21).
+ExecStop=/bin/sh -c 'p=/run/azavclub-@SITE@/ctl; [ -p $p ] || exit 0; echo q > $p; while kill -0 $MAINPID 2>/dev/null; do sleep 0.2; done'
+KillSignal=SIGTERM
+TimeoutStopSec=40
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

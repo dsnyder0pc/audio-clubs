@@ -4,10 +4,10 @@ skill, using the Python that has Django and Playwright:
 
   python tools/qa_profile_autosave.py
 """
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8765"
+BASE = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 results = []
 

@@ -9,10 +9,10 @@ phone, a tablet and a computer. Run against the local server, freshly seeded, wi
 The Treasurer opens a member's record, then the Secretary looks for everything the Treasurer did.
 It only reads records and the log (each look adds audit entries), so it can run again without reseeding.
 """
-import argparse, pathlib, re, subprocess, sys
+import argparse, os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8765"
+BASE = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 TABLET = "Mozilla/5.0 (Linux; Android 15; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"

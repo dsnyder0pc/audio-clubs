@@ -11,6 +11,7 @@ Run it against the local server only, from a fresh seed (it changes the sample d
 """
 import os, re, subprocess, sys, pathlib
 from playwright.sync_api import sync_playwright
+BASE = os.environ.get("QA_BASE", "http://localhost:8765")
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
 AND = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 def manage(*a, stdin=None):
@@ -26,9 +27,9 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"))
     c = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, user_agent=AND)
     pg = c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(f"http://localhost:8765/members/#link:{token('tom.reyes@example.com')}"); pg.click("#link-signin"); pg.wait_for_load_state("networkidle")
+    pg.goto(f"{BASE}/members/#link:{token('tom.reyes@example.com')}"); pg.click("#link-signin"); pg.wait_for_load_state("networkidle")
     if pg.is_visible("#view-passkey"): pg.click("#passkey-no")
-    pg.goto("http://localhost:8765/members/#members"); pg.wait_for_timeout(1200)
+    pg.goto(f"{BASE}/members/#members"); pg.wait_for_timeout(1200)
     check("new member sees counts, not names", pg.is_visible("#mf-candidate") and not pg.is_visible("#mf-finder"))
     pg.evaluate("window.__views = 0; document.addEventListener('view', () => window.__views++)")
     # Nothing changed: a tap asks, finds nothing new, and doesn't redraw twice.
@@ -62,8 +63,8 @@ with sync_playwright() as p:
     manage("grant_role", "robert.hennessey@example.com", "greeter")
     c2 = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, user_agent=AND)
     sc = c2.new_page(); e2 = []; sc.on("pageerror", lambda e: e2.append(str(e)))
-    sc.goto(f"http://localhost:8765/members/#link:{token('robert.hennessey@example.com')}"); sc.click("#link-signin"); sc.wait_for_load_state("networkidle")
-    sc.goto("http://localhost:8765/sc/"); sc.wait_for_timeout(1500)
+    sc.goto(f"{BASE}/members/#link:{token('robert.hennessey@example.com')}"); sc.click("#link-signin"); sc.wait_for_load_state("networkidle")
+    sc.goto(f"{BASE}/sc/"); sc.wait_for_timeout(1500)
     check("greeter: no Payments tab", not sc.is_visible(".tab[data-tab=payments]"))
     manage("grant_role", "robert.hennessey@example.com", "treasurer")
     sc.evaluate("meAt = 0"); sc.click(".tab[data-tab=settings]"); sc.wait_for_timeout(1500)

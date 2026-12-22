@@ -1,9 +1,9 @@
 """QA of the sign-in order and fingerprint failure messages (2026-12-12). Run against the local server,
 freshly seeded (see ux-review). It sets up and removes a fingerprint for Robert, so reseed before running again."""
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
-B = "http://localhost:8765"
+B = os.environ.get("QA_BASE", "http://localhost:8765")
 ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 results = []

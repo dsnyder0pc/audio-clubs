@@ -62,6 +62,6 @@
     } catch (e) {
       // Reopen a card whose details the server refused, with what the member typed still in it.
       if (e.data && ['name', 'email', 'phone'].includes(e.data.field)) { editing.contact = true; renderContact(); }
-      toast(e.message);
+      toast(e.message, 'info');
     }
   };

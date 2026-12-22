@@ -80,8 +80,10 @@
   const renderPendingStatus = () => {
     // A renewal paid from a bank account: PayPal holds it for a few days. Don't ask for another.
     const end = membership.end;
-    const line = `Thank you for renewing. PayPal is still processing your payment of $${Number(SITE.pending.amount).toFixed(2)} from ${fmtLong(isoDate(SITE.pending.since))}. Bank payments usually take 3 to 5 business days. We'll email you when it clears. There's no need to pay again.`;
-    $$('[data-status-badge]').forEach(el => el.innerHTML = '<span class="badge wait"><span class="led"></span>Payment on its way</span>');
+    const line = SITE.pending.checking
+      ? `PayPal hasn't told us yet whether your payment of $${Number(SITE.pending.amount).toFixed(2)} went through. We're checking, and we'll email you as soon as we know. Please don't pay again.`
+      : `Thank you for renewing. PayPal is still processing your payment of $${Number(SITE.pending.amount).toFixed(2)} from ${fmtLong(isoDate(SITE.pending.since))}. Bank payments usually take 3 to 5 business days. We'll email you when it clears. There's no need to pay again.`;
+    $$('[data-status-badge]').forEach(el => el.innerHTML = '<span class="badge wait"><span class="led"></span>' + (SITE.pending.checking ? 'Checking your payment' : 'Payment on its way') + '</span>');
     $('[data-status-date]').textContent = end ? fmtLong(end) : 'None';
     $('[data-status-when]').textContent = '';
     $('[data-status-note]').hidden = true;

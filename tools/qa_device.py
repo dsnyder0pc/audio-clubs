@@ -1,10 +1,10 @@
 """QA 2026-12-12 afternoon: fingerprint offered only where the device can do it, wallet card nowhere until
 Google Wallet is ready, reminder month with its year, lifetime heading. Run against the local server,
 freshly seeded (see ux-review)."""
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 from playwright.sync_api import sync_playwright
 SERVER = pathlib.Path(__file__).resolve().parent.parent / "server"
-B = "http://localhost:8765"
+B = os.environ.get("QA_BASE", "http://localhost:8765")
 ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 LINUX_FF = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"

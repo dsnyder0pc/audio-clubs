@@ -252,7 +252,7 @@ class EmailChangeTests(Base):
 class WelcomeCodeTests(Base):
     """The code in a welcome email works on its own, typed on the Sign in screen ("I already have a code")."""
     def test_welcome_code_signs_in(self):
-        self.post("/api/join", {"addresses": HOME, "name": "Wendy Welcome", "email": "wendy.welcome@example.org"})
+        self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Wendy Welcome", "email": "wendy.welcome@example.org"})
         from club.models import Checkout
         c = Checkout.objects.order_by("-created").first()
         self.post(f"/api/pay/pretend/{c.pk}")

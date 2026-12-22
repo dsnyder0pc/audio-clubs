@@ -36,6 +36,17 @@ ranges hold back, whether each server runs exactly the pinned packages, Python, 
 warnings our code triggers, newer releases of the QR libraries in `vendor/`, a server's waiting
 updates and reboot, and the certificate. Run it against each server (staging and production).
 
+On each server, also (read-only, except the restart, which needs the owner's OK):
+
+- `journalctl -u 'azavclub-*' --since -90d | grep -iE "timed out|killed|failed|SIGKILL|harakiri"`. Anything
+  that failed to stop, was killed or gave up is a finding, even if everything works now.
+- **Time a restart** at a quiet hour: `time sudo systemctl restart azavclub-SITE`. A second or two is right.
+  Until 2026-12-21 each one took 90 seconds, in plain sight in that log.
+- `systemctl list-timers 'azavclub-*'`: every timer the site should have is there and ran when it should.
+- The nightly check has something to say: run it with `--dry-run` (`ops/README.md`).
+- **A restore test:** last night's backup into a scratch database on a computer or staging, then
+  `manage.py data_check`. A backup nobody has restored isn't a backup yet.
+
 Also look at GitHub: the last few runs of the Checks workflow, open Dependabot pull requests, and
 the repository's security alerts.
 
@@ -52,11 +63,12 @@ the repository's security alerts.
 
   Then step 4 in full. A quarter's minor and patch releases are small enough to try together;
   if something breaks, `pip-compile --upgrade-package NAME` takes them one at a time.
-- **A known vulnerability** (pip-audit, a Dependabot alert or pull request): fix it now, even
+- **A known vulnerability** (pip-audit, the nightly check's email, a Dependabot alert or pull request): fix it now, even
   outside the quarter. A Dependabot security pull request already changes the pin, and the Checks
   run its tests; otherwise `pip-compile --upgrade-package NAME --generate-hashes --strip-extras
   requirements.in`. If our range blocks the fix, widen it in `requirements.in` (read the
-  changelog's breaking changes first). If the fix needs a newer Python, change
+  changelog's breaking changes first). With no fix out yet, find out whether the apps use the part it affects
+  (`git grep`), write that in `STATUS.md`, and wait: the nightly check emails when a fix comes. If the fix needs a newer Python, change
   `ops/python-version` (below). Then step 4, the same day if it can be.
 - **A patch release of Python** (3.14.10 to 3.14.11): change `ops/python-version`, run
   `ops/provision.sh` on each server (it builds the new Python: about 30 minutes on a 1 GB
@@ -89,13 +101,22 @@ retires something we use. Search the code for what each service is called with.
 Also: the Gmail token still works (an email arrives), PayPal's sandbox and live credentials
 haven't expired, and the browsers' release notes for Chrome on Android don't retire anything above.
 
+**What we wrote down is still true.** Notes go stale faster than code:
+
+- For each claim in `STATUS.md` that something is broken, waiting or out of date, run it or look. Example
+  (2026-12-21): a script listed as out of date had been fixed, and passed.
+- Run every command the four skills and `ops/README.md` give, as written, where that's safe (not the ones
+  that change a server). Fix any that fail, and any screen, button or file they name that's gone.
+- `server/club/urls.py` against `test_security.py`'s lists, and `ops/templates/` against what each
+  server really has (`diff`, with the placeholders filled in).
+
 ## 4. Before calling it done
 
 ```
-cd server && DB_ENGINE=sqlite DJANGO_DEBUG=1 POC=1 SITE_URL=http://localhost:8765 python manage.py test club
+tools/run_tests.sh && tools/run_tests.sh --mariadb && python tools/qa_all.py
 ```
 
-Then the `qa-test` skill's scripts, and the `pen-test` skill's automated checks (its step 1).
+Then the `pen-test` skill's automated checks (its step 1).
 After an upgrade of Django, Pillow, webauthn or Python, run the whole pen test. Deploy to the
 test site or staging and give the owner a short list of what to try. Record the date of this
 maintenance in `STATUS.md` so the next one knows where to start.

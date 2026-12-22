@@ -349,7 +349,7 @@ class RosterRemovalTests(Base):
         self.assertEqual(o("/api/sc/send-link", {"person_id": self.bob.pk}).status_code, 409)
         self.assertEqual(o("/api/sc/role/grant", {"person_id": self.bob.pk, "role": "greeter"}).status_code, 409)
         # Joining again with the same address sends them to an officer, not round in circles.
-        r = self.post("/api/join", {"addresses": HOME, "name": "Robert Hennessey", "email": self.bob.email})
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Robert Hennessey", "email": self.bob.email})
         self.assertEqual(r.status_code, 409)
         self.assertIn("ended", r.json()["error"])
 

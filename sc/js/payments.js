@@ -16,11 +16,11 @@
       : '<li class="row-static empty">No payments yet today. Cash, checks and PayPal payments show here as they come in.</li>';
     const pending = r.pending || [];
     $('#pending-card').hidden = !pending.length;
-    $('#pending-list').innerHTML = pending.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joining' : 'Renewing'}, ${money(x.amount)} by bank payment through PayPal.</span></div><span class="when num">Since ${esc(fmtShort(x.since))}</span></li>`).join('');
+    $('#pending-list').innerHTML = pending.map(x => `<li class="row-static"><div class="who"><b>${esc(x.name)}</b><span>${x.purpose === 'join' ? 'Joining' : 'Renewing'}, ${money(x.amount)} ${x.checking ? 'through PayPal. PayPal hasn\'t confirmed it yet, and the app is checking' : 'by bank payment through PayPal'}.</span></div><span class="when num">Since ${esc(fmtShort(x.since))}</span></li>`).join('');
   };
   wireSearch($('#pay-search'), $('#pay-results'), p => {
     const s = p.membership.status;
-    if (s === 'lifetime') { toast(`${p.name} is a lifetime member and pays no dues.`); return; }
-    if (s === 'industry') { toast(`${p.name} is an Industry member and pays no dues.`); return; }
+    if (s === 'lifetime') { toast(`${p.name} is a lifetime member and pays no dues.`, 'info'); return; }
+    if (s === 'industry') { toast(`${p.name} is an Industry member and pays no dues.`, 'info'); return; }
     openPay({ person: p });
   }, 'No one by that name.');

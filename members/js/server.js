@@ -137,12 +137,48 @@
     } catch (e) { payError(ctx, e); }
     finally { btn.disabled = false; }
   };
+  // "Already on file" under the Join form's email box; go: also take them there.
+  const showTaken = go => {
+    const box = $('#j-email');
+    takenEmail = emailNow();
+    box.setAttribute('aria-invalid', 'true'); $('#j-email-taken').hidden = false;
+    if (!go) return;
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const payError = (ctx, e) => {
     if (ctx === 'join' && e.data && e.data.exists) {
-      goStep(2);
-      $('#j-email').setAttribute('aria-invalid', 'true'); $('#j-email-taken').hidden = false; $('#j-email').focus();
+      if (step !== 2) goStep(2);
+      showTaken(true);
     } else if (e.status === 401) { auth.after = ctx; showTab('signin', true); }
-    else toast(e.message);
+    else {
+      if (e.data && e.data.paid && ctx === 'renew') refreshMe().catch(() => {});  // it went through after all
+      toast(e.message, 'info');
+    }
+  };
+
+  /* ---------- No answer about a payment (a timeout, a dropped connection) ----------
+     The server asks PayPal what happened; it never charges twice. Ask it every few seconds while this
+     page is open. If it takes longer, the member gets an email. */
+  let payWatch = 0;
+  const watchPayment = async (ctx, again) => {
+    const mine = ++payWatch;
+    if (ctx === 'join') { showTab('join', false, true); goStep(6); }
+    else {
+      showTab('renew', true);
+      if (ME) { SITE.pending = SITE.pending || { amount: SITE.dues, since: `${TODAY.getFullYear()}-${TODAY.getMonth() + 1}-${TODAY.getDate()}`, checking: true }; renderStatus(); }
+    }
+    for (let i = 0; i < 40; i++) {
+      await new Promise(done => setTimeout(done, i < 24 ? 5000 : 15000));
+      if (mine !== payWatch) return;
+      let r;
+      try { r = await (again ? api('pay/capture', again) : api('pay/check', {})); } catch (e) { continue; }
+      if (r.next === ctx + '-checking') continue;
+      try { await refreshMe(); } catch (e) { continue; }
+      payWatch++;
+      if (r.next || auth.signedIn) location.hash = r.next || ctx + '-done';
+      return;
+    }
   };
 
   /* ---------- PayPal's own buttons on our page: a PayPal account, or a card with no account ----------
@@ -184,11 +220,16 @@
         try {
           const r = await api('pay/capture', { checkout, order_id: data.orderID });
           await refreshMe();
+          if (r.next === ctx + '-checking') return watchPayment(ctx, { checkout, order_id: data.orderID });
           location.hash = r.next;  // join-done, renew-done, join-pending, renew-pending or pay-problem
-        } catch (e) { toast(e.message); }
+        } catch (e) {
+          // No answer from our server either: the payment may still have gone through.
+          if (!e.status || e.status >= 500) return watchPayment(ctx, { checkout, order_id: data.orderID });
+          toast(e.message, 'info');
+        }
       },
       onCancel: () => toast('Payment cancelled. Nothing was charged.'),
-      onError: () => { if (!ppQuiet.delete(ctx)) toast("PayPal couldn't finish that. Please try again, or ask any club officer for help."); }
+      onError: () => { if (!ppQuiet.delete(ctx)) toast("PayPal couldn't finish that. Please try again, or ask any club officer for help.", 'info'); }
     });
     panel.hidden = false;  // PayPal sizes its buttons to the space they're drawn in
     let drawn = 0;

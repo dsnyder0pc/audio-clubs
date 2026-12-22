@@ -17,4 +17,4 @@
 
 ## Where it applies
 
-`AuditEntry` and `util.audit`; `audit_log`, `AUDIT_VIEWS`, `AUDIT_CHECKINS`, `_audit_text` and `_member` in `server/club/sc_views/audit.py`; `loadAudit` and `drawWho` in `sc/js/settings.js`; `tools/qa_audit_person.py`; `AuditLockTests` and `SCJobsAndAuditTests` in `server/club/tests/`.
+`AuditEntry` and `util.audit`; `audit_log`, `AUDIT_VIEWS`, `AUDIT_CHECKINS`, `_audit_text` and `_member` in `server/club/sc_views/audit.py`; `loadAudit` and `drawWho` in `sc/js/settings.js`; `tools/qa_audit_person.py`; `AuditLockTests`, `RaceTests` and `SCJobsAndAuditTests` in `server/club/tests/`.

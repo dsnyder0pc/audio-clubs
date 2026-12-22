@@ -35,7 +35,7 @@ def full(p):
 def sc_me(request):
     p = request.person
     roles = p.roles_now()
-    return ok({"name": p.name, "first": p.first, "roles": roles,
+    return ok({"id": p.pk, "name": p.name, "first": p.first, "roles": roles,
                "can": {area: can(p, area) for area in CAN},
                "today": rules.today().isoformat(), "dues": str(rules.dues()), "poc": settings.POC,
                "renew_window": settings.RENEW_WINDOW_DAYS,

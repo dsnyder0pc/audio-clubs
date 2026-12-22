@@ -195,12 +195,13 @@
               <label for="j-email">Email address</label>
               <input class="input" id="j-email" type="email" name="email" autocomplete="email" inputmode="email" value="">
               <p class="error" id="j-email-err" hidden>Please enter a valid email address.</p>
-              <p class="error" id="j-email-taken" hidden>That email address is already on file. <a href="#signin" data-signin-renew>Sign in to renew instead</a>.</p>
+              <p class="error" id="j-email-taken" role="alert" hidden>That email address is already on file. <a href="#signin" data-signin-renew>Sign in to renew instead</a>.</p>
             </div>
             <div class="field">
               <label for="j-phone">Phone number</label>
-              <input class="input" id="j-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" value="" aria-describedby="j-phone-err">
-              <p class="error" id="j-phone-err" hidden>Please enter a US phone number with its area code, like 602-555-0123.</p>
+              <input class="input" id="j-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" value="" required aria-describedby="j-phone-help j-phone-err">
+              <p class="error" id="j-phone-err" hidden>Please enter your phone number.</p>
+              <p class="help" id="j-phone-help">So we can call to welcome you. Other members won't see it unless you choose to share it.</p>
             </div>
           </fieldset>
 
@@ -348,6 +349,18 @@
             <p>PayPal is still processing your payment. Payments from a bank account usually take 3 to 5 business days to clear.</p>
             <p>When it clears, we'll send your welcome email. It has a code that opens the club app on any phone or computer.</p>
             <p><b>There's no need to pay again.</b> We've also sent you an email saying your payment is on its way.</p>
+          </div>
+        </div>
+
+        <!-- PayPal hasn't told us how the payment ended -->
+        <div class="stack-lg" data-step="6" hidden>
+          <div class="stack">
+            <img class="hero-logo" src="../assets/azav-logo-256.png" width="112" height="112" alt="Arizona Audio/Video Club logo">
+            <h1>We're checking on your payment.</h1>
+          </div>
+          <div class="card stack" role="status">
+            <p>PayPal hasn't told us yet whether your payment went through. This usually takes a minute or two, and this page changes by itself when we know.</p>
+            <p><b>Please don't pay again.</b> You can close this page. We'll email you either way.</p>
           </div>
         </div>
       </div>
@@ -852,18 +865,18 @@
 </script>
 <script src="../vendor/qrcodejs-1.0.0.min.js"></script>
 <script src="../common/app.js?v=892a4031cb"></script>
-<script src="js/core.js?v=19ed89376d"></script>
-<script src="js/join.js?v=b252883784"></script>
-<script src="js/status.js?v=f8928df398"></script>
-<script src="js/profile.js?v=b74de3bac0"></script>
+<script src="js/core.js?v=7409986c4b"></script>
+<script src="js/join.js?v=b01a04fee1"></script>
+<script src="js/status.js?v=3a19500d21"></script>
+<script src="js/profile.js?v=85d75bf2ff"></script>
 <script src="js/member-card.js?v=d0019ba93b"></script>
 <script src="js/card-scan.js?v=d2151bc8f3"></script>
 <script src="js/members.js?v=c90fe2095a"></script>
 <script src="js/profile-preview.js?v=7c40ff2bef"></script>
 <script src="js/meetings.js?v=89a9cceb8b"></script>
-<script src="js/server.js?v=bac88984ff"></script>
-<script src="js/profile-live.js?v=54d7164192"></script>
-<script src="js/signin.js?v=31b32f5c98"></script>
+<script src="js/server.js?v=25d4908db2"></script>
+<script src="js/profile-live.js?v=d1dfa323aa"></script>
+<script src="js/signin.js?v=40d6c5e709"></script>
 <script src="../common/boot.js?v=fbb8bf120d"></script>
 <script src="/switch.js?v=85db994dc3" defer></script>
 </body>

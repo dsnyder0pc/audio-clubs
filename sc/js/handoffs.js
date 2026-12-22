@@ -101,6 +101,8 @@
   };
   $('#pay-how').addEventListener('change', payLabel);
   const openPay = opts => {
+    // Nobody records their own dues, whatever their role. The server refuses it too.
+    if (opts.person && ME && opts.person.id === ME.id) { toast('Someone else on the Steering Committee has to record your own dues.', 'info'); return; }
     pay = opts;
     radio($('#pay-how'), $('#pay-how [data-how="cash"]'));
     $('#check-no').value = ''; $('#pay-err').hidden = true; $('#handoff-on').value = '';
@@ -120,7 +122,7 @@
   };
   $('#pay-ok').addEventListener('click', async () => {
     const how = picked($('#pay-how')).dataset.how;
-    if (how === 'paypal') { closeSheets(); toast('When they finish in My club, scan their card again.'); return; }
+    if (how === 'paypal') { closeSheets(); toast('When they finish in My club, scan their card again.', 'info'); return; }
     const no = $('#check-no').value.trim();
     if (how === 'check' && !no) { $('#check-no').setAttribute('aria-invalid', 'true'); $('#check-no').focus(); return; }
     $('#check-no').removeAttribute('aria-invalid');

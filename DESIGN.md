@@ -10,8 +10,8 @@ One line or two per decision: what holds today. The full record of each one (why
 | [D4](docs/decisions/D04-security.md) | Every request is treated as hostile | Built. The server checks everything; each new endpoint gets a `HostileInputTests` case. |
 | [D5](docs/decisions/D05-paths.md) | One domain, a path per app | Built. `/` public site, `/members/`, `/sc/`, `/api/`. Old links are forwarded. |
 | [D6](docs/decisions/D06-sc-self-check-in.md) | SC members check themselves in | Built. Check myself in at the top of the SC app's Welcome tab. |
-| [D7](docs/decisions/D07-roles.md) | Only officers assign roles, never their own | Built. Roles card in SC Settings; every SC role can check people in. |
-| [D8](docs/decisions/D08-bank-payments.md) | Bank payments wait at PayPal | Built, except refunds. No membership until the payment clears; a late clear counts as another year. |
+| [D7](docs/decisions/D07-roles.md) | Only officers assign roles, never their own | Built. Roles card in SC Settings; every SC role can check people in. Nobody records their own dues. |
+| [D8](docs/decisions/D08-bank-payments.md) | Bank payments wait at PayPal | Built, except refunds. No membership until the payment clears; a late clear counts as another year; if PayPal doesn't answer, the app keeps asking and takes no second payment. |
 | [D9](docs/decisions/D09-app-health.md) | App health monitoring | Proposed, not started. |
 | [D10](docs/decisions/D10-paypal-buttons.md) | Pay on our page with PayPal's own buttons | Built. PayPal or a card with no account; the server creates and captures orders. |
 | [D11](docs/decisions/D11-auto-renew.md) | Auto-renew only for PayPal-account payers | Decided, not built (hidden by `AUTO_RENEW_READY`); due within 2027. Everyone else gets email reminders. |

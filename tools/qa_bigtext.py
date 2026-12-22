@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IPHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
           "Version/18.0 Mobile/15E148 Safari/604.1")
-TEST_ENV = {"DB_ENGINE": "sqlite", "DJANGO_DEBUG": "1", "POC": "1", "SITE_URL": "http://localhost:8765"}
+TEST_ENV = {"DB_ENGINE": "sqlite", "DJANGO_DEBUG": "1", "POC": "1", "SITE_URL": os.environ.get("QA_BASE", "http://localhost:8765")}
 
 VISITOR = [("members", "join"), ("members", "signin"), ("site", "")]
 MEMBER = [("members", r) for r in ("renew", "members", "meetings", "profile")]
@@ -119,7 +119,7 @@ def signin_token(email):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--as", dest="email", help="also check the signed-in Members and SC screens as this sample member")
-    ap.add_argument("--base", default="http://localhost:8765")
+    ap.add_argument("--base", default=os.environ.get("QA_BASE", "http://localhost:8765"))
     ap.add_argument("--cases", default="430x1,360x1,288x1,250x1,430x1.35,390x1.35,360x1.35,430x2,390x2",
                     help="screen width in CSS pixels x text factor, comma separated")
     ap.add_argument("--room", default="dim", choices=["dim", "light"])

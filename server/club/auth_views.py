@@ -132,10 +132,12 @@ def _household(p):
 
 
 def _pending(p):
-    """A renewal PayPal is still holding (a bank payment), so the app doesn't ask for another."""
+    """A renewal PayPal is still holding (a bank payment) or hasn't answered about ("checking"), so the
+    app doesn't ask for another."""
     from .models import Checkout
-    c = Checkout.waiting().filter(person=p).first() if p else None
-    return {"amount": str(c.amount), "since": timezone.localtime(c.pending_since).date().isoformat()} if c else None
+    c = Checkout.unfinished().filter(person=p).first() if p else None
+    return {"amount": str(c.amount), "since": timezone.localtime(c.since).date().isoformat(),
+            "checking": not c.pending_since} if c else None
 
 
 @require_GET

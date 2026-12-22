@@ -43,6 +43,10 @@ Cover the **persona matrix**. A screen that's right for one person is often wron
 | In grace (term ended under 60 days ago) | `denise.rowan@example.com` |
 | Lapsed | `frank.delgado@example.com` |
 | Lifetime | `walt.brenner@example.com` |
+| Industry (D36: no dues, no vote) | mark one in the SC app, then sign in as them |
+| In a household, not its leader (D25) | add one from a leader's Profile, then sign in as them |
+| Payment on its way (a bank payment, D8) | a `Checkout` with `pending_since` set |
+| Payment being checked (PayPal didn't answer, D8) | a `Checkout` with `capture_started` set, or open `/members/#renew-checking` |
 | SC roles (`--app sc`) | give one with `grant_role`, then sign in as that member |
 | First time on this device, arriving from an email button | no `--as`, empty localStorage, open the link the email uses (such as `/members/#renew`) |
 | Back on a device they've used before, signed out | no `--as`, with the localStorage a past sign-in leaves (such as `azav-passkey`) |
@@ -50,6 +54,12 @@ Cover the **persona matrix**. A screen that's right for one person is often wron
 The first-timer matters most and is the easiest to miss, because the developer's browser
 always remembers something. Walk every sign-in and payment flow as that person, starting
 from the email, and actually press the button the screen puts first.
+
+**When a payment goes wrong** is the most worrying moment in the apps. Walk it once in every review,
+joining and renewing: declined, closed before paying, held by the bank, and no answer from PayPal
+(`tools/qa_payment_lost.py` with `SHOTS=DIR` takes the pictures). At each step the person must be able to
+answer three things from the screen alone: was I charged, am I a member, and what do I do now? Then
+look at the same person from the door and from the Treasurer's side.
 
 Also look at each screen as a **computer** user (1280 wide, no touch) and a **tablet** user,
 not only a phone: the words, the layout and what's offered should fit each one.
@@ -102,7 +112,7 @@ Then check:
    private and correct, and useless. It was removed.
 3. **Feedback where the action happened.** When a person saves or submits something
    and it went wrong or partly wrong, they hear it right there, not on another tab later.
-   Example: Dobby saved an address the map couldn't find, got "Profile saved", and only
+   Example: a member saved an address the map couldn't find, got "Profile saved", and only
    learned of it as a line at the bottom of the Members tab.
 4. **No dead ends.** Every problem message says what to do and links to where to do it.
    Every empty state says why it's empty and what will fill it. An empty card is a flaw.
@@ -112,8 +122,8 @@ Then check:
    shrunk to fit, 54px controls, real contrast in both rooms (check text and links against
    their actual background; 4.5:1 or better), no default browser blue or purple links.
 7. **Calm.** Nothing jumps, nothing moves without the person asking, reduced motion respected.
-8. **Plain words.** "Fingerprint or face", not "passkey". No jargon, no internal terms (A6,
-   candidate, geocode) in member-facing copy.
+8. **Plain words.** "Fingerprint or face", not "passkey". No jargon, no internal terms ("checkout",
+   "pending", "geocode", a decision's number) in member-facing copy.
 9. **The style rules.** No em or en dashes, no " · ", no all-caps eyebrows, no mixed fonts in
    a name, captions as plain sentences.
 10. **Privacy rules.** More at each step, never less. No name joined to a city. Nothing a
@@ -127,9 +137,9 @@ Then check:
     place in each: the Members app's Profile matches the SC app's Settings, and the order
     of cards there matches too. Make a table of every such item and where it sits in each
     app, and flag any row that differs. Something added to one app's settings screen
-    belongs in the other's at the same time. Example (2026-12-11): the Install card was
-    on SC Settings, but only on My Card in the Members app; the owner looked in Profile,
-    didn't find it, and called it "very confusing".
+    belongs in the other's at the same time. Example (2026-12-11): how to install was on
+    SC Settings in one app and on the club card's screen in the other; the owner looked in Profile, didn't
+    find it, and called it "very confusing". It's now under the name at the top right in both (D38).
 14. **Reachable from where the person is.** Check every way into a screen, not just the
     tab bar: signed out, from a link in an email, from inside another installed app (the
     Members app's Profile opens the SC app in its own window, where installing isn't

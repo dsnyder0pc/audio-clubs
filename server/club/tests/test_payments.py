@@ -21,7 +21,7 @@ class PretendSwitchTests(Base):
         self.assertEqual(self.post("/api/sc/poc/pretend-pay", {"on": True}).json()["paypal"], "pretend")
         self.assertEqual(paypal.mode(), "pretend")
         self.assertEqual(paypal.configured_mode(), "sandbox")  # orders already at PayPal still finish there
-        r = self.post("/api/join", {"addresses": HOME, "name": "Pat Switch", "email": "pat.switch@example.org"}).json()
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Pat Switch", "email": "pat.switch@example.org"}).json()
         self.assertTrue(r["pretend"])
         self.assertEqual(self.post(f"/api/pay/pretend/{r['checkout']}").status_code, 200)
         self.sign_in_as(self.admin)  # paying signed this browser in as the new member
@@ -63,8 +63,8 @@ class TodaysPaymentsTests(Base):
         treasurer = Person.objects.get(email="linda.park@example.com")
         Role.objects.create(person=treasurer, role="treasurer")
         self.sign_in_as(treasurer)
-        for when, who in [(datetime(2026, 12, 8, 17, 30, tzinfo=az), "today, after 5 PM"),
-                          (datetime(2026, 12, 8, 0, 5, tzinfo=az), "today, just after midnight"),
+        for when, who in [(datetime(2026, 12, 8, 17, 30, tzinfo=az), "after 5 PM"),
+                          (datetime(2026, 12, 8, 0, 5, tzinfo=az), "after midnight"),
                           (datetime(2026, 12, 7, 23, 55, tzinfo=az), "yesterday")]:
             Payment.objects.create(person=self.bob, purpose="renew", amount=35, method="paypal", paid_at=when,
                                    check_number=who)
@@ -72,7 +72,7 @@ class TodaysPaymentsTests(Base):
             r = self.client.get("/api/sc/payments")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(sorted(x["check_number"] for x in r.json()["payments"]),
-                         ["today, after 5 PM", "today, just after midnight"])
+                         ["after 5 PM", "after midnight"])
 
 
 
@@ -91,7 +91,7 @@ class PendingPaymentTests(Base):
     def return_with(self, status, purpose="join", email="sally.test@example.org"):
         from club.models import Checkout
         if purpose == "join":
-            self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": email})
+            self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Sally Test", "email": email})
         else:
             self.post("/api/renew", {})
         c = Checkout.objects.order_by("-created").first()
@@ -116,7 +116,7 @@ class PendingPaymentTests(Base):
         self.assertEqual(m.subject, "Your AZAVClub payment is on its way")
         self.assertIn("no need to pay again", m.body)
         # Trying again is refused instead of taking a second payment.
-        r = self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"})
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"})
         self.assertEqual(r.status_code, 409)
         self.assertIn("still processing", r.json()["error"])
         self.assertEqual(self.clear("PENDING"), {"completed": 0, "failed": 0, "waiting": 1})
@@ -137,7 +137,7 @@ class PendingPaymentTests(Base):
         self.assertEqual(m.subject, "Your AZAVClub payment didn't go through")
         self.assertFalse(Person.objects.filter(email="sally.test@example.org").exists())
         self.assertEqual(self.clear_none(), 0)
-        self.assertEqual(self.post("/api/join", {"addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"}).status_code, 200)
+        self.assertEqual(self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Sally Test", "email": "sally.test@example.org"}).status_code, 200)
 
     def clear_none(self):
         from club.models import Checkout
@@ -204,7 +204,7 @@ class PayButtonsTests(Base):
         self.addCleanup(patch.stop)
 
     def start_join(self):
-        r = self.post("/api/join", {"addresses": HOME, "name": "Bea Buttons", "email": "bea.buttons@example.org", "buttons": True,
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Bea Buttons", "email": "bea.buttons@example.org", "buttons": True,
                                     "addresses": [{"line1": "1 Main St", "city": "Peoria", "state": "AZ", "zip": "85383"}]})
         self.assertEqual(r.status_code, 200)
         return r.json()
@@ -237,9 +237,9 @@ class PayButtonsTests(Base):
     def test_a_card_never_turns_auto_renew_on(self):
         from club.models import Checkout
         base = {"addresses": HOME, "name": "Cara Card", "email": "cara@example.org", "buttons": True, "auto_renew": True}
-        r = self.post("/api/join", {"addresses": HOME, **base, "source": "card"}).json()
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, **base, "source": "card"}).json()
         self.assertFalse(Checkout.objects.get(pk=r["checkout"]).auto_renew)
-        r = self.post("/api/join", {"addresses": HOME, **base, "source": "paypal"}).json()
+        r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, **base, "source": "paypal"}).json()
         self.assertTrue(Checkout.objects.get(pk=r["checkout"]).auto_renew)
 
     def test_bank_payment_through_buttons_waits(self):
@@ -257,7 +257,7 @@ class PayButtonsTests(Base):
 
     def test_without_buttons_it_still_goes_to_paypal(self):
         with self.mock.patch("club.paypal.create_order", return_value=("ORD-R", "https://paypal.test/go")):
-            r = self.post("/api/join", {"addresses": HOME, "name": "Rex Redirect", "email": "rex@example.org"}).json()
+            r = self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Rex Redirect", "email": "rex@example.org"}).json()
         self.assertEqual(r, {"redirect": "https://paypal.test/go"})
 
 
@@ -379,3 +379,194 @@ class HandoffTests(Base):
         self.assertNotIn("receiving", mine)
         self.client.post("/api/auth/signout")
         self.assertEqual(self.client.get("/api/sc/handoffs").status_code, 401)
+
+
+@override_settings(MAIL_BACKEND="outbox", PAYPAL_MODE="sandbox", PAYPAL_CLIENT_ID="public-client-id", POC=True)
+class LostAnswerTests(Base):
+    """PayPal may take the money without us hearing (a timeout, a restart). Nobody pays twice, and nobody
+    pays for nothing (pen test, 2026-12-21)."""
+    EMAIL = "sally.test@example.org"
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        self.mock = mock
+        for p in (mock.patch("club.paypal.create_button_order", side_effect=lambda cid, *a: f"ORD-{cid}"),
+                  mock.patch("club.paypal._access_token", return_value="t"), mock.patch("club.paypal.pace")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def join(self):
+        return self.post("/api/join", {"phone": "602-555-0142", "addresses": HOME, "name": "Sally Test", "email": self.EMAIL, "buttons": True})
+
+    def paypal(self, *answers):
+        """What PayPal answers, in order: an exception, or (status code, JSON)."""
+        def reply(a):
+            if isinstance(a, Exception):
+                return a
+            r = self.mock.Mock(status_code=a[0], text=str(a[1]), content=b"x")
+            r.json.return_value = a[1]
+            return r
+        return self.mock.patch("club.paypal.requests.request", side_effect=[reply(a) for a in answers])
+
+    def order(self, status="COMPLETED", amount="35.00"):
+        return (200, {"status": "COMPLETED", "purchase_units": [{"payments": {"captures": [
+            {"id": "CAP-9", "status": status, "amount": {"value": amount, "currency_code": "USD"}}]}}]})
+
+    def capture(self, r, *answers):
+        with self.paypal(*answers):
+            return self.post("/api/pay/capture", {"checkout": r["checkout"], "order_id": r["order_id"]})
+
+    def lost(self, *answers):
+        import requests
+        from club.models import Checkout
+        r = self.join().json()
+        got = self.capture(r, *(answers or [requests.ReadTimeout()]))
+        self.assertEqual((got.status_code, got.json()["next"]), (200, "join-checking"))
+        return r, Checkout.objects.get(pk=r["checkout"])
+
+    def sweep(self, *answers, minutes=5):
+        from club.member_views import check_unsure
+        from club.models import Checkout
+        for c in Checkout.unsure():
+            Checkout.objects.filter(pk=c.pk).update(capture_started=c.capture_started - timedelta(minutes=minutes))
+        with self.paypal(*answers):
+            return check_unsure()
+
+    def test_money_taken_without_an_answer_still_makes_a_member(self):
+        self.lost()
+        self.assertFalse(Person.objects.filter(email=self.EMAIL).exists())
+        self.assertEqual(self.sweep(self.order())["completed"], 1)
+        p = Payment.objects.get(person__email=self.EMAIL)
+        self.assertEqual(p.paypal_capture_id, "CAP-9")
+        self.assertEqual(last_mail()[0].subject, "Welcome to the Arizona Audio/Video Club")
+
+    def test_the_open_page_finds_out_and_signs_them_in(self):
+        self.lost()
+        with self.paypal(self.order()):
+            self.assertEqual(self.post("/api/pay/check").json()["next"], "join-done")
+        self.assertEqual(self.client.get("/api/me").json()["person"]["name"], "Sally Test")
+
+    def test_paying_again_first_looks_up_the_last_try(self):
+        import requests
+        self.lost()
+        with self.paypal(requests.ConnectionError()):
+            r = self.join()
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Please don't pay again", r.json()["error"])
+        with self.paypal(self.order()):
+            r = self.join()
+        self.assertEqual((r.status_code, r.json()["paid"]), (409, True))
+        self.assertEqual(Payment.objects.filter(person__email=self.EMAIL).count(), 1)
+
+    def test_nothing_taken_says_so_and_lets_them_try_again(self):
+        self.lost()
+        approved = (200, {"status": "APPROVED", "purchase_units": [{}]})
+        with self.paypal(approved):
+            self.assertEqual(self.post("/api/pay/check").json()["next"], "join-checking", "too soon to be sure")
+        self.assertEqual(self.sweep(approved)["failed"], 1)
+        self.assertIn("nothing was charged", last_mail()[0].body)
+        self.assertEqual(self.join().status_code, 200)
+
+    def test_trouble_at_paypal_and_nonsense_count_as_no_answer(self):
+        for answer in ((503, {}), (200, []), self.order(amount="1.00")):
+            with self.subTest(answer):
+                from club.models import Checkout
+                Checkout.objects.all().delete()
+                self.lost(answer)
+
+    def test_a_restart_in_the_middle_is_followed_up(self):
+        from club.models import Checkout
+        r = self.join().json()
+        with self.mock.patch("club.paypal.capture", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.post("/api/pay/capture", {"checkout": r["checkout"], "order_id": r["order_id"]})
+        self.assertEqual(Checkout.unsure().count(), 1)
+
+    def test_a_plain_no_lets_them_try_the_same_order_again(self):
+        r = self.join().json()
+        self.assertEqual(self.capture(r, (422, {"name": "INSTRUMENT_DECLINED"})).json()["next"], "pay-problem")
+        self.assertEqual(self.capture(r, self.order()).json()["next"], "join-done")
+
+    def test_a_second_request_never_captures_too(self):
+        r, _ = self.lost()
+        with self.mock.patch("club.paypal.capture") as cap:
+            got = self.capture(r, self.order())
+        cap.assert_not_called()
+        self.assertEqual(got.json()["next"], "join-done")
+
+    def test_a_bank_payment_found_later_waits_like_any_other(self):
+        from club.models import Checkout
+        self.lost()
+        self.assertEqual(self.sweep(self.order("PENDING"))["pending"], 1)
+        self.assertEqual(Checkout.waiting().get().paypal_capture_id, "CAP-9")
+
+    def test_starting_a_payment_without_an_answer_is_a_polite_error(self):
+        from club import paypal
+        with self.mock.patch("club.paypal.create_button_order", side_effect=paypal.PayPalUnsure("x")):
+            self.assertEqual(self.join().status_code, 502)
+
+    def test_one_timeout_does_not_stop_the_other_checks(self):
+        import requests
+        from django.utils import timezone
+        from club.member_views import check_pending
+        from club.models import Checkout
+        for i in range(2):
+            Checkout.objects.create(purpose="renew", person=self.bob, amount=35, pending_since=timezone.now(), paypal_capture_id=f"C{i}")
+        with self.paypal(requests.ReadTimeout(), (200, {"status": "PENDING"})):
+            self.assertEqual(check_pending()["waiting"], 2)
+
+    def test_the_member_and_the_door_know(self):
+        from django.utils import timezone
+        from club.models import Checkout
+        Checkout.objects.create(purpose="renew", person=self.bob, amount=35, capture_started=timezone.now(), paypal_order_id="O")
+        self.sign_in_as(self.bob)
+        self.assertIs(self.client.get("/api/me").json()["pending"]["checking"], True)
+        linda = Person.objects.get(email="linda.park@example.com")
+        Role.objects.create(person=linda, role="treasurer")
+        self.sign_in_as(linda)
+        r = self.post("/api/sc/payment", {"person_id": self.bob.pk, "method": "cash"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("hasn't confirmed it yet", r.json()["error"])
+        self.assertIs(self.client.get("/api/sc/payments").json()["pending"][0]["checking"], True)
+
+    def test_bank_payments_are_checked_in_the_daytime_only(self):
+        from datetime import datetime
+        from io import StringIO
+        from zoneinfo import ZoneInfo
+        from django.core.management import call_command
+        cmd = "club.management.commands.check_pending_payments"
+        with self.mock.patch(f"{cmd}.check_unsure", return_value={"completed": 0}) as unsure, \
+                self.mock.patch(f"{cmd}.check_pending", return_value={"completed": 0, "failed": 0, "waiting": 0}) as bank:
+            for hour, minute, expected in ((3, 0, 0), (8, 5, 1), (8, 10, 1), (11, 10, 2), (19, 0, 2)):
+                at = datetime(2027, 1, 11, hour, minute, tzinfo=ZoneInfo("America/Phoenix"))
+                with self.mock.patch(f"{cmd}.timezone.now", return_value=at):
+                    call_command("check_pending_payments", stdout=StringIO())
+                self.assertEqual(bank.call_count, expected, (hour, minute))
+        self.assertEqual(unsure.call_count, 5)
+
+
+class OwnDuesTests(Base):
+    """Nobody records their own dues, whatever their role (owner, 2026-12-21)."""
+    def test_every_role_is_refused(self):
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.get("/api/sc/me").json()["id"], self.bob.pk, "the page needs it to say so up front")
+        for role in ("greeter", "sc_member", "editor", "webmaster", "welcome_caller", "secretary", "vice_president",
+                     "president", "treasurer", "admin"):
+            Role.objects.filter(person=self.bob).delete()
+            Role.objects.create(person=self.bob, role=role)
+            self.sign_in_as(self.bob)
+            for method in ({"method": "cash"}, {"method": "check", "check_number": "9"}):
+                r = self.post("/api/sc/payment", {"person_id": self.bob.pk, "again": True, **method})
+                self.assertEqual(r.status_code, 403, role)
+        self.assertFalse(Payment.objects.filter(person=self.bob).filter(method__in=("cash", "check")).exists())
+
+    def test_nor_their_household_leaders(self):
+        kim = Person.objects.create(name="Kim Hennessey", email="kim@example.org", household_of=self.bob)
+        Role.objects.create(person=kim, role="secretary")
+        self.sign_in_as(kim)
+        self.assertEqual(self.post("/api/sc/payment", {"person_id": self.bob.pk, "method": "cash"}).status_code, 403)
+        # The same year another way: changing the leader's dates or class.
+        for change in ({"term_end": "2029-01-01"}, {"lifetime": True}, {"industry": True}):
+            self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", change).status_code, 403, change)
+        same = {"term_end": self.bob.term_end.isoformat(), "nickname": "Rob"}
+        self.assertEqual(self.post(f"/api/sc/person/{self.bob.pk}/edit", same).status_code, 200)

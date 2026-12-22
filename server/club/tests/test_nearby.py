@@ -217,17 +217,17 @@ class JoinAddressTests(Base):
     """A tester at the party: a made-up address went through with no word (owner, 2026-12-13)."""
 
     def join(self, **a):
-        return self.post("/api/join", {"name": "Pat Joiner", "email": "pat.joiner@example.org",
+        return self.post("/api/join", {"phone": "602-555-0142", "name": "Pat Joiner", "email": "pat.joiner@example.org",
                                        "addresses": [{**HOME[0], **a}]})
 
     def test_an_incomplete_address_is_refused_at_the_field(self):
-        self.assertEqual(self.post("/api/join", {"name": "Pat Joiner", "email": "p@example.org"}).json()["field"], "j-a1")
+        self.assertEqual(self.post("/api/join", {"phone": "602-555-0142", "name": "Pat Joiner", "email": "p@example.org"}).json()["field"], "j-a1")
         self.assertEqual(self.join(line1="Main Street").json()["field"], "j-a1", "no house number")
         self.assertEqual(self.join(line1="PO Box 12").status_code, 200)
         self.assertEqual(self.join(city="").json()["field"], "j-city")
         self.assertEqual(self.join(zip="853").json()["field"], "j-zip")
         self.assertEqual(self.join(zip="85375-1234").status_code, 200, "ZIP+4 is fine")
-        r = self.post("/api/join", {"name": "Pat Two", "email": "pat2@example.org",
+        r = self.post("/api/join", {"phone": "602-555-0142", "name": "Pat Two", "email": "pat2@example.org",
                                     "addresses": [HOME[0], {"line1": "9 Lake Rd", "city": "Duluth", "state": "MN", "zip": "x"}]})
         self.assertEqual(r.json()["field"], "j-bzip")
 

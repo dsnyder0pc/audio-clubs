@@ -18,7 +18,33 @@ _token = {"value": None, "expires": 0}
 
 
 class PayPalError(Exception):
-    pass
+    """PayPal said no, or can't be used. No money moved."""
+
+
+class PayPalUnsure(PayPalError):
+    """No answer, or one that makes no sense: whatever was asked may still have happened."""
+
+
+def _send(method, url, **kw):
+    """One request to PayPal. A lost connection, a timeout or trouble at PayPal's end is PayPalUnsure,
+    never an exception the caller didn't expect (pen test, 2026-12-21)."""
+    try:
+        r = requests.request(method, url, **kw)
+    except requests.RequestException as e:
+        raise PayPalUnsure(f"No answer from PayPal ({e.__class__.__name__})")
+    if r.status_code >= 500:
+        raise PayPalUnsure(f"PayPal had a problem ({r.status_code})")
+    return r
+
+
+def _json(r):
+    try:
+        data = r.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise PayPalUnsure("PayPal's answer made no sense")
+    return data
 
 
 def configured_mode():
@@ -45,11 +71,11 @@ def _access_token():
     if _token["value"] and _token["expires"] > time.time() + 60:
         return _token["value"]
     pace("paypal", 0.5)
-    r = requests.post(f"{_base()}/v1/oauth2/token", timeout=15, data={"grant_type": "client_credentials"},
+    r = _send("POST", f"{_base()}/v1/oauth2/token", timeout=8, data={"grant_type": "client_credentials"},
                       auth=(settings.PAYPAL_CLIENT_ID, settings.PAYPAL_SECRET))
     if r.status_code != 200:
         raise PayPalError(f"PayPal sign-in failed ({r.status_code})")
-    data = r.json()
+    data = _json(r)
     _token.update(value=data["access_token"], expires=time.time() + int(data.get("expires_in", 3000)))
     return _token["value"]
 
@@ -57,7 +83,7 @@ def _access_token():
 def create_order(checkout_id, amount, description, return_url, cancel_url):
     """Returns (order_id, approve_url)."""
     pace("paypal", 0.5)
-    r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20,
+    r = _send("POST", f"{_base()}/v2/checkout/orders", timeout=20,
                       headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id},
                       json={
                           "intent": "CAPTURE",
@@ -69,7 +95,7 @@ def create_order(checkout_id, amount, description, return_url, cancel_url):
                       })
     if r.status_code not in (200, 201):
         raise PayPalError(f"PayPal didn't create the order ({r.status_code}): {r.text[:300]}")
-    data = r.json()
+    data = _json(r)
     link = next((l["href"] for l in data.get("links", []) if l.get("rel") in ("payer-action", "approve")), None)
     if not link:
         raise PayPalError("PayPal returned no checkout link")
@@ -97,46 +123,78 @@ def create_button_order(checkout_id, amount, description, payer):
     if prefill:
         order["payer"] = prefill
     pace("paypal", 0.5)
-    r = requests.post(f"{_base()}/v2/checkout/orders", timeout=20, json=order,
+    r = _send("POST", f"{_base()}/v2/checkout/orders", timeout=20, json=order,
                       headers={"Authorization": f"Bearer {_access_token()}", "PayPal-Request-Id": checkout_id})
     if r.status_code not in (200, 201):
         raise PayPalError(f"PayPal didn't create the order ({r.status_code}): {r.text[:300]}")
-    return r.json()["id"]
+    return _json(r)["id"]
 
 
 def capture(order_id):
-    """Capture an approved order. Returns (capture_id, amount, status) or raises.
+    """Capture an approved order. Returns (capture_id, amount, status) or raises: PayPalError if
+    PayPal said no, PayPalUnsure if it may have taken the money without telling us (look_up() finds out).
     status is COMPLETED, or PENDING while PayPal holds the money (a bank payment, an eCheck,
     takes a few business days to clear). check_capture() follows a pending one up."""
+    try:
+        token = _access_token()
+    except PayPalUnsure as e:
+        raise PayPalError(f"{e}, before asking for the payment")  # so nothing was taken
     pace("paypal", 0.5)
-    r = requests.post(f"{_base()}/v2/checkout/orders/{order_id}/capture", timeout=20,
-                      headers={"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json",
-                               "PayPal-Request-Id": f"cap-{order_id}"})
-    data = r.json() if r.content else {}
+    # Token and capture together stay under uWSGI's 30-second limit (ops/templates/uwsgi.ini).
+    r = _send("POST", f"{_base()}/v2/checkout/orders/{order_id}/capture", timeout=18,
+              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                       "PayPal-Request-Id": f"cap-{order_id}"})
     if r.status_code == 422 and "ORDER_ALREADY_CAPTURED" in r.text:
-        pace("paypal", 0.5)
-        r = requests.get(f"{_base()}/v2/checkout/orders/{order_id}", timeout=20,
-                         headers={"Authorization": f"Bearer {_access_token()}"})
-        data = r.json()
+        found = look_up(order_id)
+        if not found:
+            raise PayPalUnsure("PayPal says the order was paid but shows no payment")
     elif r.status_code not in (200, 201):
         raise PayPalError(f"PayPal didn't take the payment ({r.status_code}): {r.text[:300]}")
-    if data.get("status") != "COMPLETED":
-        raise PayPalError(f"PayPal order status is {data.get('status')}")
-    cap = data["purchase_units"][0]["payments"]["captures"][0]
-    if cap.get("status") not in ("COMPLETED", "PENDING"):
-        raise PayPalError(f"PayPal capture status is {cap.get('status')}")
-    return cap["id"], _usd(cap), cap["status"]
+    else:
+        data = _json(r)
+        found = _captured(data)
+        if not found:
+            raise PayPalError(f"PayPal order status is {data.get('status')}")
+    if found[2] not in ("COMPLETED", "PENDING"):
+        raise PayPalError(f"PayPal capture status is {found[2]}")
+    return found
+
+
+def _captured(order):
+    """(capture_id, amount, status) of the payment in an order, or None if there isn't one."""
+    try:
+        cap = order["purchase_units"][0]["payments"]["captures"][0]
+        return cap["id"], _usd(cap), cap.get("status", "")
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def look_up(order_id):
+    """What became of an order we asked PayPal to capture: (capture_id, amount, status), or None if
+    PayPal took nothing. Raises PayPalError if PayPal can't say. It never moves money."""
+    pace("paypal", 0.5)
+    r = _send("GET", f"{_base()}/v2/checkout/orders/{order_id}", timeout=8,
+              headers={"Authorization": f"Bearer {_access_token()}"})
+    if r.status_code == 404:
+        return None  # an order nobody paid for, expired and gone
+    if r.status_code != 200:
+        raise PayPalError(f"PayPal didn't find the order ({r.status_code}): {r.text[:300]}")
+    data = _json(r)
+    found = _captured(data)
+    if not found and data.get("status") == "COMPLETED":
+        raise PayPalUnsure("PayPal says the order is complete but shows no payment")
+    return found
 
 
 def check_capture(capture_id):
     """Where a captured payment stands now: (status, amount). status is COMPLETED, PENDING,
     DECLINED, FAILED, REFUNDED, PARTIALLY_REFUNDED or REVERSED."""
     pace("paypal", 0.5)
-    r = requests.get(f"{_base()}/v2/payments/captures/{capture_id}", timeout=20,
+    r = _send("GET", f"{_base()}/v2/payments/captures/{capture_id}", timeout=20,
                      headers={"Authorization": f"Bearer {_access_token()}"})
     if r.status_code != 200:
         raise PayPalError(f"PayPal didn't find the payment ({r.status_code}): {r.text[:300]}")
-    cap = r.json()
+    cap = _json(r)
     return cap.get("status", ""), _usd(cap)
 
 
@@ -152,7 +210,7 @@ def _call(method, path, json=None, request_id=None):
     headers = {"Authorization": f"Bearer {_access_token()}", "Content-Type": "application/json"}
     if request_id:
         headers["PayPal-Request-Id"] = request_id
-    r = requests.request(method, f"{_base()}{path}", json=json, headers=headers, timeout=20)
+    r = _send(method, f"{_base()}{path}", json=json, headers=headers, timeout=20)
     if r.status_code >= 300:
         raise PayPalError(f"PayPal {method} {path.split('?')[0]} failed ({r.status_code}): {r.text[:300]}")
     return r.json() if r.content else {}
