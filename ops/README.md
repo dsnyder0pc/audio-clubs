@@ -187,7 +187,16 @@ The steps above, with these differences:
    - `DUES` as the SC approves, `NEXT_MEETING`, and `ZOOM_CHAT` with `ZOOM_CHAT_URL` (the club's Zoom link with its password; private, members only, `DESIGN.md` D37)
    - `NEWSLETTER_START` as the first month the app sends the newsletter (such as `2027-01`), so the editor and officers get reminders on production only (`DESIGN.md` D16). Give the editor the Newsletter editor role, and tell them to stop sending from their own Gmail from that month.
    - `RENEWAL_REMINDERS=off` until the dues records are loaded and the SC is ready for members to get renewal reminder emails (`DESIGN.md` D11); then remove the line and restart. The first morning after, everyone within 30 days of their date gets one.
-   - Bring over members' names and contact details from staging: the tool for this isn't built yet (it should copy name, nickname, email, phone, addresses, interests and sharing choices, and the sheet values `import_roster` compares against, for spreadsheet members and records `manage.py test_accounts` counts as real only, never test accounts, payments or terms; it must refuse while `test_accounts --count` shows any to check).
+   - **Copy the members from staging**, before the dues and before anyone gets a role (`DESIGN.md` D15; what moves and what doesn't is at the top of `server/club/members_copy.py`). Deploy the same version to both sites first. On staging, `manage.py test_accounts` must have nobody left to check. Then, as root on the droplet:
+     ```sh
+     run() { site=$1; shift; systemd-run --quiet --wait --pipe -p User=azavclub -p EnvironmentFile=/etc/azavclub/$site.env \
+       -p WorkingDirectory=/srv/azavclub/$site/app/server /srv/azavclub/$site/venv/bin/python manage.py "$@"; }
+     set -o pipefail
+     run staging export_members --check                          # the numbers; add --names to see who to look at
+     run staging export_members | run prod import_members -      # a dry run
+     run staging export_members | run prod import_members - --apply
+     ```
+     The pipe leaves no file of members' details behind. Nobody is emailed, and running it again only adds people who aren't there yet. Keep the `--check --names` list: people taken off the roster on staging come back with the dues if the workbook still lists them, and each Lifetime and Industry member needs checking afterward. Erase staging's real members only after production has been checked.
    - Load the dues records: copy the club's latest membership workbook to the server, run `manage.py import_roster SHEET` and read the report, then again with `--apply` (`DESIGN.md` D15). Delete the copy afterward. Run it again whenever the club sends a newer sheet, until the app is the club's only record.
    - Restart (`sudo systemctl restart azavclub-prod`), deploy with `migrate.sh`'s settings or `server/deploy.sh` and `deploy.sh` pointed at `prod`, then give the officers their roles with `manage.py grant_role`. Set up nightly backups and do a restore test (below) before the first real payment.
    - Before members use production, take the test-only code out of the apps (owner, 2026-12-15): the Pretend PayPal panel in the Members app, the Proof of concept card in SC Settings (Pretend payments and Emails the app sent) with its `sc/poc/` endpoints, the Preview a role card, and the Site admin role. `PAYPAL_MODE=live` and no `POC` already keep them unreachable; removing them is so nothing fake ships at all.

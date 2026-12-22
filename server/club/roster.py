@@ -451,7 +451,10 @@ def _household_member(email, r, lead_name, report):
         report.skipped.append((r.name, f"{r.year} tab row {r.line}: shares {lead_name}'s email, but "
                                        f"{lead_name} wasn't imported, so there's no membership to add them to"))
         return None
-    p = lead.household.filter(name__iexact=r.name.strip()).first()
+    # By name, or by the name the sheet gave last time: a name corrected in the app since then must
+    # not bring in the same person twice.
+    p = (lead.household.filter(name__iexact=r.name.strip()).first()
+         or next((h for h in lead.household.exclude(sheet_row={}) if _same_name(h.sheet_row.get("name", ""), r.name)), None))
     created = not p
     if created:
         p = Person(name=r.name.strip(), household_of=lead, addresses=lead.addresses, home_lat=lead.home_lat,
