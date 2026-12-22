@@ -204,3 +204,65 @@ class PortraitTests(Base):
         self.add_for_bob()
         self.sign_in_as(self.bob)  # with a portrait: whom to ask to change it
         self.assertEqual(self.client.get("/api/me").json()["portrait_contact"]["first"], self.friend.first)
+
+    # ---------- Sending a selfie from Profile ----------
+
+    def selfie(self, f=None):
+        return self.client.post("/api/selfie", {"file": f or self.picture((3000, 4000))})
+
+    def test_a_selfie_goes_to_the_role_holder_and_is_not_kept(self):
+        from unittest import mock
+        self.assertEqual(self.selfie().status_code, 401)
+        self.sign_in_as(self.bob)
+        with mock.patch("club.mail.send") as send:
+            r = self.selfie()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(send.call_args.args[0], self.officer.email)
+        self.assertEqual(send.call_args.kwargs["reply_to"], self.bob.email)
+        from PIL import Image
+        img = Image.open(io.BytesIO(send.call_args.kwargs["jpeg"]))
+        self.assertEqual((img.format, img.size), ("JPEG", (1536, 2048)))  # whole, only smaller
+        self.assertFalse(img.getexif(), "where it was taken must not travel with it")
+        self.assertEqual(list(Path(self.media).rglob("*.*")), [])
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.portrait, "")
+        self.assertEqual(self.client.get("/api/me").json()["selfie_sent"], r.json()["sent"])
+        self.add_for_bob()
+        self.sign_in_as(self.bob)
+        self.assertIsNone(self.client.get("/api/me").json()["selfie_sent"])
+        self.assertEqual(self.selfie().status_code, 409)
+
+    def test_the_email_carries_the_picture(self):
+        import base64
+        from email import message_from_bytes
+        from unittest import mock
+        self.sign_in_as(self.bob)
+        with override_settings(MAIL_BACKEND="gmail", MAIL_FROM="Club <club@example.com>"), \
+                mock.patch("club.mail._gmail_access_token", return_value="t"), mock.patch("club.mail.pace"), \
+                mock.patch("club.mail.requests.post", return_value=mock.Mock(status_code=200)) as post:
+            self.assertEqual(self.selfie().status_code, 200)
+        m = message_from_bytes(base64.urlsafe_b64decode(post.call_args.kwargs["json"]["raw"]))
+        self.assertEqual(m["Reply-To"], self.bob.email)
+        self.assertEqual([p.get_content_type() for p in m.walk() if not p.is_multipart()], ["text/plain", "text/html", "image/jpeg"])
+
+    def test_selfies_that_cannot_be_sent(self):
+        from unittest import mock
+        from club import mail
+        from club.member_views import SELFIES_PER_DAY
+        self.sign_in_as(self.bob)
+        self.assertEqual(self.client.post("/api/selfie").status_code, 400)
+        for bad in (b"<svg onload=alert(1)>", b"%PDF-1.7", b"\xff\xd8\xff" + b"0" * 500):
+            f = io.BytesIO(bad)
+            f.name = "selfie.jpg"
+            self.assertEqual(self.selfie(f).status_code, 400)
+        with mock.patch("club.mail.send", side_effect=mail.MailError("x")):
+            r = self.selfie()
+        self.assertEqual(r.status_code, 502)
+        self.assertIsNone(self.client.get("/api/me").json()["selfie_sent"])
+        with override_settings(MAIL_ONLY_TO=["someone@example.org"]):  # held, so never "sent"
+            self.assertEqual(self.selfie().status_code, 502)
+        for _ in range(SELFIES_PER_DAY):
+            self.assertEqual(self.selfie(self.picture()).status_code, 200)
+        self.assertEqual(self.selfie(self.picture()).status_code, 429)
+        Role.objects.filter(role="secretary").delete()
+        self.assertEqual(self.selfie(self.picture()).status_code, 409)

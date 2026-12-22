@@ -171,8 +171,8 @@ def mail_scope():
     return "members" if settings.MAIL_ALSO_RECORDS_UP_TO or settings.MAIL_ALSO_HOUSEHOLDS else "testers"
 
 
-def send(to, subject, body, bulk=False):
-    """Send an email. body is a Letter (text and HTML) or plain text.
+def send(to, subject, body, bulk=False, reply_to=None, jpeg=None):
+    """Send an email. body is a Letter (text and HTML) or plain text. jpeg is a picture's bytes, to attach.
     Raises MailError if the provider refuses it. On the test site, mail to anyone but its
     testers is held: recorded as "held" and never sent (DESIGN.md D15)."""
     letter = body if isinstance(body, Letter) else None
@@ -193,6 +193,10 @@ def send(to, subject, body, bulk=False):
     msg.set_content(text)
     if letter:
         msg.add_alternative(letter.html(), subtype="html")
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    if jpeg:
+        msg.add_attachment(jpeg, maintype="image", subtype="jpeg", filename="selfie.jpg")
     try:
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
         pace("gmail", 0.5)

@@ -41,6 +41,7 @@ urlpatterns = [
     path("met/person/<int:pid>/note", m.met_note_for),
     path("met/person/<int:pid>/share", m.met_share_for),
     path("member/<int:pid>/contact.vcf", m.contact_card),
+    path("selfie", m.selfie),
     path("portrait/<str:token>/<str:size>", m.portrait),
 
     path("sc/me", s.sc_me),

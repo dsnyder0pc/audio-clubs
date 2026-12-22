@@ -73,6 +73,7 @@ def _audit_text(e):
         "newsletter-remove": f"{who} removed a newsletter",
         "email-changed": f"{who} changed their own email address",
         "household-add": f"{who} added {whom} to their household",
+        "selfie-sent": f"{who} sent a selfie for a portrait",
         "home-move": f"{who} changed their home address",
         "signout-others": f"{who} signed out on their other phones and computers",
         "passkey-add": f"{who} set up fingerprint or face sign-in",

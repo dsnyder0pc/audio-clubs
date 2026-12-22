@@ -126,6 +126,11 @@ def _portrait_contact(p):
     return contact() if p else None
 
 
+def _selfie_sent(p):
+    from .member_views import selfie_sent
+    return selfie_sent(p)
+
+
 def _household(p):
     from .member_views import household_json
     return household_json(p)
@@ -159,7 +164,7 @@ def me(request):
         "zoom_chat_url": settings.ZOOM_CHAT_URL if settings.ZOOM_CHAT and p and rules.named(p) else "",
         "renew_window": settings.RENEW_WINDOW_DAYS,
         # Who members send a selfie to for their portrait (DESIGN.md D27), or about changing one.
-        "portrait_contact": _portrait_contact(p),
+        "portrait_contact": _portrait_contact(p), "selfie_sent": _selfie_sent(p),
         # Public by design: PayPal's script on the page needs it to show its buttons.
         "paypal_client_id": settings.PAYPAL_CLIENT_ID if paypal.mode() in ("sandbox", "live") else "",
     })

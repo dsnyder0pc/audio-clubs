@@ -42,4 +42,6 @@ jobs:
         run: python manage.py test club
       - name: Known vulnerabilities
         # Exactly the pinned versions, the same ones the servers run.
-        run: pip-audit --require-hashes --disable-pip -r server/requirements.txt
+        # Skipped: a Pillow hole in ImageMath, which the apps don't use, with no fix out (2026-12-21).
+        # The servers' nightly check emails when there is one; then update Pillow and delete the skip.
+        run: pip-audit --require-hashes --disable-pip --ignore-vuln CVE-2026-137940 -r server/requirements.txt

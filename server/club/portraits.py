@@ -49,7 +49,7 @@ def path(token, size):
     return f if f.is_file() else None
 
 
-def _open(upload):
+def _open(upload, square=True):
     if upload.size > MAX_MB * 1048576:
         raise NotAPicture(f"That file is larger than {MAX_MB} MB. Please choose a smaller picture.")
     data = upload.read()
@@ -76,11 +76,21 @@ def _open(upload):
     w, h = img.size
     if min(w, h) < 256:
         raise NotAPicture("That picture is too small. Please choose one at least 256 pixels across.")
-    if w != h:  # the portraits are square; centre a crop on the face, which sits high in the frame
+    if square and w != h:  # the portraits are square; centre a crop on the face, which sits high in the frame
         side = min(w, h)
         left, top = (w - side) // 2, (h - side) // 4
         img = img.crop((left, top, left + side, top + side))
     return img
+
+
+def selfie(upload):
+    """A member's photo as a clean JPEG to email to the role holder: checked, turned upright, and without
+    what a phone hides in the file, such as where it was taken. Nothing is stored. Raises NotAPicture."""
+    img = _open(upload, square=False)
+    img.thumbnail((ORIGINAL_MAX, ORIGINAL_MAX), Image.LANCZOS)
+    out = BytesIO()
+    img.save(out, format="JPEG", quality=90, optimize=True)
+    return out.getvalue()
 
 
 def check(upload):

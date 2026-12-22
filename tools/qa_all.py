@@ -22,6 +22,7 @@ ROLES = {
     "camera": [("hal.simmons@example.com", "greeter")],
     "sc_review": [("gary.morales@example.com", "greeter"), ("linda.park@example.com", "welcome_caller"),
                   ("hal.simmons@example.com", "treasurer"), ("ray.lindqvist@example.com", "president")],
+    "selfie": [("hal.simmons@example.com", "secretary")],
     "welcome": [("gary.morales@example.com", "greeter"), ("linda.park@example.com", "welcome_caller"),
                 ("hal.simmons@example.com", "secretary")],
 }

@@ -11,6 +11,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 button.face { cursor: pointer; min-height: 0; }
 .face-me { width: 128px; height: 128px; }
 .picture-row { display: flex; gap: 18px; align-items: center; }
+#picture-card { scroll-margin-top: 92px; }  /* clear of the header when a step brings it into view */
+/* The selfie just taken, whole, to look at before sending it (D27). */
+.selfie { display: block; width: 100%; max-height: 60vh; max-width: 100%; object-fit: contain; border-radius: 14px; background: #1a1816; }
 /* Meetings tab: the face sits beside the name, so the name and status stay in view on a phone
    (ux-review 2026-12-15: stacked above, they slid under the tab bar). */
 .card-who { display: flex; align-items: center; justify-content: center; gap: 16px; }

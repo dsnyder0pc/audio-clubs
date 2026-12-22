@@ -84,7 +84,7 @@
   // next tap tries again. No push from the server: too much to run for this (STATUS.md).
   let meAt = Date.now(), checking = false;
   const ME_FRESH_MS = 20e3;
-  const meSig = (person, site) => JSON.stringify([person, site.zoom_chat, site.zoom_chat_url, site.next_meeting, site.dues, site.pending]);
+  const meSig = (person, site) => JSON.stringify([person, site.zoom_chat, site.zoom_chat_url, site.next_meeting, site.dues, site.pending, site.selfie_sent]);
   const busyHere = () => !!(dirty || saving || editing.contact || editing.addr.some(Boolean) || noteChanged() || MET.open
     || (document.activeElement && document.activeElement.matches('input, textarea, select')));
   const recheckMe = async () => {

@@ -39,7 +39,7 @@
   });
 
   /* ---------- YOUR PICTURE (DESIGN.md D27) ---------- */
-  // Members email a selfie to whoever holds the PORTRAIT_ROLE role (the Secretary for now), who sends
+  // Members send a selfie to whoever holds the PORTRAIT_ROLE role (the Secretary for now), who sends
   // back a drawing to approve. An officer adds it in the SC app. With no one in that role, the card
   // says nothing about getting one, so it never promises what nobody will do.
   const PICTURE_SUBJECT = 'My picture for the club app';
@@ -64,11 +64,97 @@
     }
     card.hidden = !c;
     if (!c) return;
-    card.innerHTML = `<div class="section-title"><h3>Would you like a drawn portrait?</h3><p class="muted">A portrait beside your name helps members put a face to it. Portraits are appreciated, but entirely optional. ${esc(c.first)} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
+    const first = esc(c.first), write = `<span class="num email">${esc(c.email)}</span>`;
+    if (shot) {
+      card.innerHTML = `<div class="section-title"><h3 tabindex="-1">Is this a good one?</h3><p class="muted">Your whole head should show, with your face clear and evenly lit. The room behind you won't be in the drawing.</p></div>
+        <img class="selfie" src="${shot.url}" alt="The selfie you just took">
+        <p class="error" id="selfie-err" role="alert" hidden></p>
+        <button class="btn btn-primary" type="button" data-selfie="send"><svg aria-hidden="true"><use href="#i-mail"/></svg>Send to ${first}</button>
+        <button class="btn btn-secondary" type="button" data-selfie="take"><svg aria-hidden="true"><use href="#i-camera"/></svg>Take another</button>
+        <button class="btn btn-secondary" type="button" data-selfie="drop">Never mind</button>`;
+      return;
+    }
+    if (SITE.selfie_sent) {
+      card.innerHTML = `<div class="section-title"><h3 tabindex="-1">Your selfie is on its way</h3></div>
+        <p>You sent it to ${first} on ${fmtLong(isoDate(SITE.selfie_sent))}. ${first} will send you the drawing to approve before anyone sees it.</p>
+        <p class="muted">Changed your mind, or have a better picture? Write to ${first} at ${write}.</p>`;
+      return;
+    }
+    const take = selfieCamera && deviceKind() !== 'computer';
+    card.innerHTML = `<div class="section-title"><h3 tabindex="-1">Would you like a drawn portrait?</h3><p class="muted">A portrait beside your name helps members put a face to it. Portraits are appreciated, but entirely optional. ${first} turns a selfie into a drawing in the club's style, with nothing from the room behind you.</p></div>
       <p>Stand three or four feet back from a window (north-facing, if possible) that doesn't get direct sun, facing it. ${deviceKind() === 'computer' ? "A computer's camera is too low and too wide for this, so use a phone or tablet. Hold it" : `Hold your ${deviceKind()}`} at arm's length, straight in front of your eyes, and zoom in until your head is about half the width of the screen.</p>
-      <a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${esc(c.first)}</a>
-      <p>Or write to ${esc(c.first)} at <span class="num email">${esc(c.email)}</span>. ${esc(c.first)} will send you the drawing to approve before anyone sees it.</p>`;
+      ${take ? `<button class="btn btn-primary" type="button" data-selfie="take"><svg aria-hidden="true"><use href="#i-camera"/></svg>Take a selfie</button>
+      <p class="error" id="selfie-err" role="alert" hidden></p>
+      <p>You'll see the picture first, and nothing is sent until you say so. ${first} will send you the drawing to approve before anyone else sees it. Or email a picture you already have to ${first} at <a class="email" href="${mailto}">${esc(c.email)}</a>.</p>`
+      : `<a class="btn btn-primary" href="${mailto}"><svg aria-hidden="true"><use href="#i-mail"/></svg>Email your selfie to ${first}</a>
+      <p>Or write to ${first} at ${write}. ${first} will send you the drawing to approve before anyone sees it.</p>`}`;
   };
+
+  /* ---------- Taking the selfie here (owner, 2026-12-21) ----------
+     The phone's own camera app opens, asked for the front camera. The picture stays on the phone until
+     they tap Send. Then the server emails it to the role holder and doesn't store it. */
+  let shot = null, selfieCamera = false;  // shot: { blob, url }, waiting to be looked at
+  onCamera(yes => { selfieCamera = yes; if (ME && !shot) renderPicture(); });
+  const dropShot = () => { if (shot) URL.revokeObjectURL(shot.url); shot = null; };
+  // Make it small before showing or sending it: phone photos are 3 to 12 MB, and a meeting's Wi-Fi is slow.
+  const shrink = async file => {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url; await img.decode();
+      const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return await new Promise(done => cv.toBlob(done, 'image/jpeg', 0.9)) || file;
+    } finally { URL.revokeObjectURL(url); }
+  };
+  const selfieErr = text => { const e = $('#selfie-err'); if (e) { e.textContent = text; e.hidden = !text; } };
+  const selfieShow = () => {
+    renderPicture();
+    const h = $('#picture-card h3');
+    h.focus({ preventScroll: true });
+    $('#picture-card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  const selfieTake = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.setAttribute('capture', 'user');
+    input.onchange = async () => {
+      const f = input.files[0];
+      if (!f) return;
+      try { const blob = await shrink(f); dropShot(); shot = { blob, url: URL.createObjectURL(blob) }; }
+      catch (e) { return selfieErr("That picture couldn't be opened. Please take another."); }
+      selfieShow();
+    };
+    input.click();
+  };
+  const selfieSend = async b => {
+    const label = b.innerHTML;
+    $$('#picture-card button').forEach(x => { x.disabled = true; });
+    b.textContent = 'Sending, please wait'; selfieErr('');
+    const fd = new FormData();
+    fd.append('file', shot.blob, 'selfie.jpg');
+    try {
+      const r = await fetch('/api/selfie', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': csrfToken() }, body: fd });
+      let j = {};
+      try { j = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error(j.error || "The picture didn't send. Please try again.");
+      dropShot(); SITE.selfie_sent = j.sent;
+      selfieShow();
+      toast('Sent.');
+    } catch (e) {
+      $$('#picture-card button').forEach(x => { x.disabled = false; });
+      b.innerHTML = label;
+      selfieErr(e instanceof TypeError ? "We couldn't reach the club's server. Check your connection and try again." : e.message);
+    }
+  };
+  $('#picture-card').addEventListener('click', e => {
+    const b = e.target.closest('[data-selfie]');
+    if (!b) return;
+    if (b.dataset.selfie === 'take') selfieTake();
+    if (b.dataset.selfie === 'send') selfieSend(b);
+    if (b.dataset.selfie === 'drop') { dropShot(); selfieShow(); }
+  });
   // The whole picture, opened from a round one.
   let faceFrom = null;
   const closeFace = () => { $('#face-scrim').hidden = true; $('#face-img').removeAttribute('src'); if (faceFrom) faceFrom.focus(); faceFrom = null; };

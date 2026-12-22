@@ -47,7 +47,7 @@ class HostileInputTests(Base):
              "profile", "profile/email/confirm", "profile/email/cancel", "sc/checkin", "sc/guest", "sc/payment", "sc/call", "sc/approve", "sc/send-link", "sc/person/1/map-point", "sc/newsletter/upload", "sc/newsletter/test", "sc/newsletter/send-now", "sc/newsletter/remove",
              "household/add", "household/remove", "sc/person/1/household", "auth/pick", "address-check",
              "sc/person/1/remove", "sc/person/1/restore", "sc/person/1/portrait", "sc/person/1/portrait/remove",
-             "met/scan", "met/1/note", "met/1/forget", "met/person/1/note", "met/person/1/share", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo"]
+             "met/scan", "met/1/note", "met/1/forget", "met/person/1/note", "met/person/1/share", "sc/handoff/day", "sc/handoff/1/received", "sc/checkin/1/undo", "selfie"]
     VALUES = [None, 0, -1, 1e308, True, "", [], {}, [1, "x", None], {"a": [1]}, "x" * 5000,
               "<script>alert(1)</script>", "' OR 1=1 -- ", "\x00\r\n", "1; DROP TABLE club_person"]
     KEYS = ["email", "code", "next", "credential", "name", "addresses", "interests", "sharing", "industry",
